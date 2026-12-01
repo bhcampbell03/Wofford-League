@@ -234,7 +234,7 @@ if(typeof MATCHUPS==="undefined"){
   .grid{display:grid;gap:16px;}
   .grid.cols-4{grid-template-columns:repeat(4,1fr);}
   .pulse-stack{display:flex;flex-direction:column;gap:10px;}
-  .kpi-grid{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:14px 12px;}
+  .kpi-grid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:14px 12px;}
   @media(max-width:1000px){.kpi-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
   @media(max-width:560px){.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr));}}
   .odds-tbl td,.odds-tbl th{vertical-align:middle}
@@ -499,6 +499,20 @@ if(typeof MATCHUPS==="undefined"){
   /* ---- polish: sticky jump-nav, collapsible sections, column toggle, motion ---- */
   .jump-nav{position:sticky;top:var(--jn-top,93px);z-index:40;background:var(--bg);padding-top:8px;margin-top:-8px;}
   .jump-nav a.active{color:var(--gold-deep);border-bottom-color:var(--gold);}
+  .seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden;}
+  .seg button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:700;padding:6px 12px;cursor:pointer;}
+  .seg button.active{background:var(--gold-deep,#9a7a2e);color:#fff;}
+  /* Dashboard: full-width grid (breaks out of the 1120px page column) */
+  .dash-wide{position:relative;width:min(98vw,2200px);left:50%;transform:translateX(-50%);}
+  .dash-grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;align-items:stretch;}
+  .dash-grid .dg{min-width:0;display:flex;flex-direction:column;gap:12px;}
+  .dash-grid .dg > .card, .dash-grid .dg > .dash-panel{flex:1;margin:0;}
+  .dash-grid .dstack > .card{flex:1;margin:0;}
+  .dash-grid .d12{grid-column:span 12;} .dash-grid .d8{grid-column:span 8;} .dash-grid .d5{grid-column:span 5;} .dash-grid .d4{grid-column:span 4;} .dash-grid .d3{grid-column:span 3;}
+  .dash-grid .dg .section-title{margin-top:0;}
+  .dash-grid .table-wrap{margin:0;}
+  @media(max-width:1099px){ .dash-grid{grid-template-columns:1fr 1fr;} .dash-grid .dg{grid-column:span 2 !important;} .dash-wide{width:100%;} }
+  @media(max-width:700px){ .dash-grid{grid-template-columns:1fr;} .dash-grid .dg{grid-column:auto !important;} }
   /* Analysis hub (feature picker) */
   .ah-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:14px}
   .ah-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;font:inherit;color:inherit;background:var(--panel,#fff);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:10px;padding:14px 16px;cursor:pointer;transition:transform .12s,box-shadow .12s,border-color .12s}
@@ -1152,6 +1166,22 @@ const SEASONS = {
     {owner:"wy",team:"Azz n TDs",conf:"West",w:5,l:9,pct:.357,titles:0,rank:12,pf:1423.12,pa:1704.16}
   ]
 };
+
+// Place-finish rule: the LAST-place finisher is always the team with the worst
+// regular-season record (a tie for worst goes to whoever the losers bracket put
+// lowest). Other places keep their bracket order. Applied to every season so a
+// bracket result can never move a better-record team into last.
+(function normalizeLastPlace(){
+  Object.keys(SEASONS).forEach(y=>{
+    const roster = SEASONS[y]; if(!roster||roster.length<2) return;
+    const n = roster.length, worstPct = Math.min(...roster.map(t=>t.pct));
+    const last = roster.filter(t=>Math.abs(t.pct-worstPct)<1e-9).sort((a,b)=>b.rank-a.rank)[0];
+    if(last.rank===n) return;
+    const old = last.rank;
+    roster.forEach(t=>{ if(t!==last && t.rank>old) t.rank -= 1; });
+    last.rank = n;
+  });
+})();
 
 // last place by REGULAR SEASON RECORD (per League Bylaws Article VI, 6.2) -- lowest win% each year
 // Year labels for section subtitles, so they follow the data instead of being typed in.
@@ -2181,6 +2211,7 @@ const SEASON_GRADE_COLUMNS = [
   {key:'pct',   label:'Win%',  get:r=>r.pct, num:true, heat:true, format:r=>pctFmt(r.pct)},
   {key:'rank',  label:'Finish', get:r=>r.rank, num:true, heat:true, invert:true, format:r=>`#${r.rank}${r.rank===SEASONS[r.year].length?' &#129348;':''}`},
   {key:'pf',    label:'PF',    get:r=>r.pf, num:true, heat:true, filterNull:true, format:r=>r.pf!=null?r.pf.toFixed(1):'&mdash;'},
+  {key:'pa',    label:'PA',    get:r=>r.pa, num:true, heat:true, invert:true, filterNull:true, format:r=>r.pa!=null?r.pa.toFixed(1):'&mdash;'},
   {key:'playoffs', label:'Playoffs', get:r=>r.madePlayoffs?1:0, num:true, format:r=>(r.madePlayoffs?'Yes':'No')+(r.titles>0?' &#127942;':'')},
   {key:'grade', label:'Grade', get:r=>r.grade, num:true, heat:true, format:r=>`${r.grade.toFixed(1)} (${letterGrade(r.grade)})`}
 ];
@@ -6384,6 +6415,75 @@ function computeRecordBook(){
   return {a, highGame, lowGame, closest, highCombo, lowCombo, winnerTeam, loserTeam};
 }
 
+
+// Playoff Points: points scored (For) and allowed (Against) in championship-bracket
+// games only (the elimination rounds; consolation and placement games excluded).
+// Three views: career total, one playoff run (a single season), one game.
+function computePlayoffPointRows(bracket){
+  const games = [];
+  const push = (year,round,oA,sA,oB,sB)=>{
+    if(!oA||!oB||oA==='rm2'||oB==='rm2') return;
+    games.push({year, round, o:oA, s:sA, opp:oB, os:sB});
+    games.push({year, round, o:oB, s:sB, opp:oA, os:sA});
+  };
+  Object.keys(PLAYOFF_QUALIFIERS).map(Number).forEach(year=>{
+    const {rounds} = buildChampionshipPath(year);
+    if(bracket==='losers'){
+      // Every playoff-week game that is NOT a title-path game: the consolation
+      // (losers) bracket plus third-place / placement games.
+      const winnersKeys = new Set();
+      rounds.forEach(r=>r.games.forEach(g=>winnersKeys.add([g.tA,g.tB,g.sA,g.sB].join('|'))));
+      (MATCHUPS[year]||[]).filter(w=>w.playoff).forEach(w=>w.g.forEach(([tA,sA,tB,sB])=>{
+        if(winnersKeys.has([tA,tB,sA,sB].join('|'))) return;
+        push(year, w.playoff, ownerForTeam(year,tA), sA, ownerForTeam(year,tB), sB);
+      }));
+    } else {
+      rounds.forEach(r=>r.games.forEach(g=>push(year, r.label, g.oA, g.sA, g.oB, g.sB)));
+    }
+  });
+  return games;
+}
+window.PP_STATE = window.PP_STATE || {};
+function renderPlayoffPointsHtml(bracket){
+  bracket = bracket || 'winners';
+  const st = window.PP_STATE[bracket] = window.PP_STATE[bracket] || {side:'for', view:'career'};
+  const games = computePlayoffPointRows(bracket), id = 'ppWrap-'+bracket;
+  if(!games.length) return `<div id="${id}"><p class="note">No ${bracket}-bracket games on file yet.</p></div>`;
+  const val = g => st.side==='for' ? g.s : g.os;
+  let rows;
+  if(st.view==='game'){
+    rows = games.slice().sort((a,b)=>val(b)-val(a)).slice(0,10).map(g=>({
+      name:currentTeamName(g.o), main:val(g), detail:`${g.year} ${g.round} &middot; ${g.s.toFixed(2)}&ndash;${g.os.toFixed(2)} vs ${currentTeamName(g.opp)}`}));
+  } else {
+    const grp = {};
+    games.forEach(g=>{
+      const k = st.view==='career' ? g.o : g.o+'|'+g.year;
+      const r = grp[k] = grp[k] || {o:g.o, year:g.year, n:0, pf:0, pa:0};
+      r.n++; r.pf+=g.s; r.pa+=g.os;
+    });
+    rows = Object.values(grp).map(r=>{ const m = st.side==='for'?r.pf:r.pa, pg = (m/r.n).toFixed(1);
+      return {name:currentTeamName(r.o), main:m, detail:(st.view==='career'?'':r.year+' &middot; ')+`${r.n} game${r.n===1?'':'s'} &middot; ${pg} per game`}; })
+      .sort((a,b)=>b.main-a.main).slice(0,10);
+  }
+  const btn = (g,key,label) => `<button type="button" class="${st[g]===key?'active':''}" onclick="ppSet('${bracket}','${g}','${key}')">${label}</button>`;
+  const note = bracket==='losers'
+    ? "Losers bracket: every playoff-week game that isn't part of the title path, including the consolation games and third-place and other placement games. Points Against is what a team's opponents scored against it in those games."
+    : "Winners bracket only (the title-path elimination games). Losers-bracket, consolation and third-place games are not counted. Points Against is what a team's opponents scored against it in those games.";
+  return `<div id="${id}">
+    <div class="pp-ctl" style="display:flex;gap:14px;flex-wrap:wrap;margin:8px 0 12px">
+      <span class="seg">${btn('side','for','Points For')}${btn('side','against','Points Against')}</span>
+      <span class="seg">${btn('view','career','Career total')}${btn('view','run','Single playoff run')}${btn('view','game','Single game')}</span>
+    </div>
+    <div class="table-wrap"><table><thead><tr><th class="num-cell">#</th><th>Team</th><th class="num-cell">${st.side==='for'?'Points For':'Points Against'}</th><th>Detail</th></tr></thead>
+    <tbody>${rows.map((r,i)=>`<tr><td class="num-cell">${i+1}</td><td class="team-name">${r.name}</td><td class="num-cell"><b>${r.main.toFixed(1)}</b></td><td class="note">${r.detail}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note" style="margin-top:6px">${note}</p>
+  </div>`;
+}
+window.ppSet = function(bracket,k,v){
+  window.PP_STATE[bracket][k]=v;
+  const w=document.getElementById('ppWrap-'+bracket); if(w) w.outerHTML = renderPlayoffPointsHtml(bracket);
+};
+
 // Rivalry Index -- mines every head-to-head pairing in league history
 // (regular season and playoffs both) into one row per pair, then calls out
 // the three extremes: the pair with the widest win-split (Most Lopsided),
@@ -6514,6 +6614,12 @@ function pageAwards(){
           </table>
         </div>
       </details>`).join("")}
+
+    <div class="section-title" style="margin-top:36px">Playoff Points <span class="sub">most points scored and allowed in the winners bracket</span></div>
+    ${renderPlayoffPointsHtml()}
+
+    <div class="section-title" style="margin-top:36px">Losers Bracket Points <span class="sub">most points scored and allowed in the losers bracket</span></div>
+    ${renderPlayoffPointsHtml('losers')}
 
     <div class="section-title" style="margin-top:36px">Best &amp; Worst Teams of All Time <span class="sub">every completed team-season, ${FINAL_YEARS}, ranked</span></div>
     ${renderSeasonGradesSection('awards')}
@@ -12029,14 +12135,11 @@ function computeLeagueKPIs(){
 
   return [
     {label:"Avg PPG", icon:'chart', season:num1(avgPPG(seasonGames)), allTime:num1(avgPPG(allRegGames)), note:"per team per game"},
-    {label:"Volatility", icon:'sos', season:num1(stdDev(seasonGames)), allTime:num1(stdDev(allRegGames)), note:"std. dev. of scores"},
     {label:"Parity Gap", icon:'grid', season:pct1(seasonBalance), allTime:pct1(allTimeBalance), note:"win% spread, top to bottom"},
     {label:"Blowout Rate", icon:'odds', season:pct1(blowoutRate(seasonGames)), allTime:pct1(blowoutRate(allRegGames)), note:"games decided by 30+"},
     {label:"Avg Margin", icon:'grid', season:num1(avgMargin(seasonGames)), allTime:num1(avgMargin(allRegGames)), note:"avg winning margin"},
-    {label:"Nail-Biters", icon:'odds', season:pct1(closeRate(seasonGames)), allTime:pct1(closeRate(allRegGames)), note:"games decided by under 5"},
     {label:"Median Score", icon:'chart', season:num1(medianScore(seasonGames)), allTime:num1(medianScore(allRegGames)), note:"the typical team week"},
-    {label:"Waiver Churn", icon:'trade', season:num1(churn([year])), allTime:num1(churn(Object.keys(PLAYER_SCORES).map(Number))), note:"new players per team per wk"},
-    {label:"Primetime PPG", icon:'schedule', season:num1(prime.season), allTime:num1(prime.all), note:prime.note}
+    {label:"Waiver Churn", icon:'trade', season:num1(churn([year])), allTime:num1(churn(Object.keys(PLAYER_SCORES).map(Number))), note:"new players per team per wk"}
   ];
 }
 
@@ -13345,8 +13448,10 @@ function buildDashboardPanelParts(year){
 
   // 4) ranked horizontal bars: scoring leaders
   const rawMax = Math.max(...d.ppgRecent.map(x=>x.v)), rawMin = Math.min(...d.ppgRecent.map(x=>x.v));
-  const minP = Math.floor(rawMin/5)*5 - 5, maxP = Math.ceil(rawMax/5)*5;
-  const ticks = []; for(let t=minP; t<=maxP; t+=5) ticks.push(t);
+  // Fixed 80-150 scale so the chart reads the same week to week; the range only
+  // widens (in steps of 10) when someone falls below 80 or goes above 150.
+  const minP = Math.min(80, Math.floor(rawMin/10)*10), maxP = Math.max(150, Math.ceil(rawMax/10)*10);
+  const ticks = []; for(let t=minP; t<=maxP; t+=10) ticks.push(t);
   const frac = v => (v-minP)/(maxP-minP);
   const bars = d.ppgRecent.map(x=>`<div style="display:flex;align-items:center;gap:6px;font-size:11px;margin:2px 0">
       <span style="width:104px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${currentTeamName(x.id)}</span>
@@ -13399,10 +13504,86 @@ function buildDashboardPanelParts(year){
     status: panel('Season Status & Margins','dashboard','var(--gold)',status + margins,'','Where the 2026 regular season stands and how games are being decided'),
     donut: panel('Points by Position','chart','var(--green)',donut,'','Share of all starter points, by position'),
     pfpa: panel('Top 3 in PF and PA','rise','var(--gold)',pfpa,'','Season totals: points scored and points allowed'),
-    leaders: panel(`Scoring Leaders (PPG, last ${d.recentN})`,'rise','var(--gold)',barGrid,'',`Points per game over each team's last ${d.recentN} game${d.recentN===1?'':'s'}. Axis marks every 5 points, starting at ${minP}, so the gaps are visible`),
+    leaders: panel(`Scoring Leaders (PPG, last ${d.recentN})`,'rise','var(--gold)',barGrid,'',`Points per game over each team's last ${d.recentN} game${d.recentN===1?'':'s'}. Fixed ${minP}&ndash;${maxP} scale (80&ndash;150 unless a team goes outside it)`),
     luck: panel('Luck Meter (wins vs expected)','star','var(--green)',lbars,'','Actual wins minus wins expected from weekly scoring. Green = lucky, red = unlucky'),
+    scores: panel('Top 5 Scores This Season','chart','var(--gold)',`<div class="table-wrap"><table class="table-compact"><thead><tr><th class="num-cell">Wk</th><th>Team</th><th class="num-cell">Score</th><th>Result</th></tr></thead><tbody>${topRows}</tbody></table></div>`,'',''),
+    closest: panel('Closest 5 Games','target','var(--gold)',`<div class="table-wrap"><table class="table-compact"><thead><tr><th class="num-cell">Wk</th><th>Winner</th><th class="num-cell">Margin</th><th>Opponent</th></tr></thead><tbody>${closeRows}</tbody></table></div>`,'',''),
     strip
   };
+}
+
+// ---- Dashboard: Playoff Race strip + Last-Place Race ---------------------
+// Playoff Race: every team's chance to make the 7-team field (same simulation
+// as Current Season), bar per team, dashed line at the cutoff. 100% / 0% only
+// appear when a spot is mathematically locked or lost.
+function computeLastPlaceRace(year, sims){
+  sims = sims || 6000;
+  const st = computeCurrentStandings(year).filter(r=>r.owner!=='rm2');
+  const reg = (MATCHUPS[year]||[]).filter(w=>!w.playoff);
+  const played = reg.length ? Math.max(...reg.map(w=>w.w)) : 0;
+  const games = [];
+  (FULL_SCHEDULE[year]||[]).filter(w=>w.w>played && !w.playoff).forEach(w=>w.g.forEach(([a,b])=>{
+    const A = ownerForTeam(year,a), B = ownerForTeam(year,b);
+    if(A && B && A!=='rm2' && B!=='rm2') games.push({w:w.w, a:A, b:B, p:matchupWinProb(A,B,year).pA});
+  }));
+  const cnt = {}; st.forEach(r=>{ cnt[r.owner]=0; });
+  for(let i=0;i<sims;i++){
+    const wins = {}; st.forEach(r=>{ wins[r.owner]=r.w; });
+    games.forEach(g=>{ if(Math.random()<g.p) wins[g.a]++; else wins[g.b]++; });
+    const min = Math.min(...st.map(r=>wins[r.owner]));
+    const tied = st.filter(r=>wins[r.owner]===min).sort((x,y)=>x.pf-y.pf); // tie: fewer points scored finishes lower
+    cnt[tied[0].owner]++;
+  }
+  const lastWins = Math.min(...st.map(r=>r.w));
+  return st.map(r=>{
+    const opps = games.filter(g=>g.a===r.owner||g.b===r.owner).sort((x,y)=>x.w-y.w).map(g=>{
+      const opp = g.a===r.owner ? g.b : g.a, pw = g.a===r.owner ? g.p : 1-g.p;
+      return {w:g.w, opp, pw};
+    });
+    return {owner:r.owner, w:r.w, l:r.l, pf:r.pf, pa:r.pa, pLast:cnt[r.owner]/sims, back:r.w-lastWins, opps};
+  }).sort((a,b)=>b.pLast-a.pLast || a.w-b.w || a.pf-b.pf);
+}
+function renderPlayoffRaceStripHtml(year){
+  let odds = (window.LAST_CHAMP_ODDS||{})[year];
+  if(!odds){ odds = simulateChampionshipOdds(year); window.LAST_CHAMP_ODDS = window.LAST_CHAMP_ODDS||{}; window.LAST_CHAMP_ODDS[year] = odds; }
+  const standings = computeCurrentStandings(year), recOf = {}; standings.forEach(r=>{ recOf[r.owner]=r; });
+  let statusOf = {};
+  try{ const sc = computePlayoffScenarios(year); if(sc && sc.rows) sc.rows.forEach(r=>{ statusOf[r.id]=r.status; }); }catch(e){}
+  const spots = CURRENT_SEASON_PLAYOFF_SPOTS;
+  const rows = odds.slice().filter(r=>r.owner!=='rm2').sort((a,b)=>b.playoffPct-a.playoffPct);
+  const pctTxt = (p, st)=>{ if(st==='in') return '100%'; if(st==='out') return '0%'; p = Math.min(0.999, Math.max(0.001, p)); return (p*100).toFixed(p<0.1||p>0.9?1:0)+'%'; };
+  const col = p => p>=0.75 ? 'var(--green)' : (p>=0.3 ? 'var(--gold-deep)' : 'var(--red)');
+  const chip = st => st==='in' ? '<span style="color:var(--green);font-weight:800;font-size:9.5px">IN</span>' : st==='out' ? '<span style="color:var(--red);font-weight:800;font-size:9.5px">OUT</span>' : '';
+  return rows.map((r,i)=>{
+    const rec = recOf[r.owner], st = statusOf[r.owner];
+    const p = st==='in' ? 1 : st==='out' ? 0 : r.playoffPct;
+    return `${i===spots?`<div style="border-top:2px dashed var(--line);margin:5px 0 5px;position:relative"><span style="position:absolute;right:0;top:-8px;background:var(--card, #fff);padding:0 6px;font-size:9px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted)">Playoff line &middot; top ${spots}</span></div>`:''}
+    <div style="display:grid;grid-template-columns:150px 46px 1fr 62px;gap:8px;align-items:center;padding:2.5px 0">
+      <span class="team-name" style="font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${currentTeamName(r.owner)}</span>
+      <span style="font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums">${rec?rec.w+'-'+rec.l:''}</span>
+      <span style="height:10px;background:var(--line);border-radius:5px;overflow:hidden;display:block"><span style="display:block;height:100%;width:${(p*100).toFixed(1)}%;background:${col(p)};border-radius:5px"></span></span>
+      <span style="font-size:12px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums">${pctTxt(r.playoffPct, st)} ${chip(st)}</span>
+    </div>`;
+  }).join('');
+}
+function renderLastPlaceRaceHtml(year){
+  const rows = computeLastPlaceRace(year).slice(0,5);
+  const pcol = p => p>=0.4 ? 'var(--red)' : (p>=0.1 ? 'var(--gold-deep)' : 'var(--muted)');
+  return `<table style="width:100%"><thead><tr><th>Team</th><th class="num-cell">Rec</th><th class="num-cell">PF</th><th class="num-cell">Finishes last</th><th>Remaining games (win chance)</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr>
+      <td class="team-name" style="white-space:nowrap;vertical-align:top">${currentTeamName(r.owner)}${r.back>0?` <span class="note">(+${r.back} W)</span>`:''}</td>
+      <td class="num-cell" style="vertical-align:top">${r.w}-${r.l}</td>
+      <td class="num-cell" style="vertical-align:top">${r.pf.toFixed(1)}</td>
+      <td class="num-cell" style="vertical-align:top;font-weight:800;color:${pcol(r.pLast)}">${r.pLast<0.001?'<0.1%':(r.pLast*100).toFixed(r.pLast<0.1||r.pLast>0.9?1:0)+'%'}</td>
+      <td style="font-size:11px;vertical-align:top">${r.opps.length ? r.opps.map(o=>`<span style="white-space:nowrap">Wk ${o.w} ${currentTeamName(o.opp)} <b>${Math.round(o.pw*100)}%</b></span>`).join(' &middot; ') : '<span class="note">season complete</span>'}</td>
+    </tr>`).join('')}
+  </tbody></table>
+  <p class="note" style="margin-top:6px;font-size:10.5px">Chance to finish with the worst regular-season record, from 6,000 simulated finishes. A tie for worst goes to the team with fewer points scored (the real tiebreaker is the losers bracket). (+N W) is how many wins above the current last-place team.</p>`;
+}
+function fillDashboardRaces(year){
+  const a = document.getElementById('dashPlayoffRace'), b = document.getElementById('dashLastPlace');
+  try{ if(a) a.innerHTML = renderPlayoffRaceStripHtml(year); }catch(e){ if(a) a.innerHTML = '<p class="note">Playoff race unavailable.</p>'; }
+  try{ if(b) b.innerHTML = renderLastPlaceRaceHtml(year); }catch(e){ if(b) b.innerHTML = '<p class="note">Last-place race unavailable.</p>'; }
 }
 
 function pageDashboard(){
@@ -13410,42 +13591,46 @@ function pageDashboard(){
   if(!years.length) return `<div class="section-title">Dashboard</div><p class="note">No data yet.</p>`;
   const year = Math.max(...years);
   const nxt = nextUnplayedWeek();
+  setTimeout(()=>fillDashboardRaces(year), 60);
 
+  const sn = buildSeasonSnapshotParts(year), pn = buildDashboardPanelParts(year);
+  if(!sn || !pn) return `<div class="section-title">Dashboard</div><p class="note">Not enough data yet.</p>`;
   return `
-    <div id="jump-dash-kpis">${(()=>{
-      const sn = buildSeasonSnapshotParts(year), pn = buildDashboardPanelParts(year);
-      if(!sn || !pn) return '';
-      return `
-      <div class="pulse-stack">${renderLeagueKPIsHtml(computeLeagueKPIs())}${sn.spark}${sn.split}</div>
-      <div class="grid cols-3" style="margin-top:10px">${sn.leaders}</div>
-      <div class="grid cols-3" style="margin-top:10px">${pn.status}${pn.donut}${pn.pfpa}</div>
-      <div class="grid cols-2" id="jump-dash-panels" style="margin-top:10px">${pn.leaders}${pn.luck}</div>
-      ${pn.strip}`;
-    })()}</div>
+    <div class="dash-wide"><div class="dash-grid" id="jump-dash-kpis">
+      <div class="dg d12">${renderLeagueKPIsHtml(computeLeagueKPIs())}</div>
+      <div class="dg d8">${sn.spark}</div>
+      <div class="dg d4">${sn.split}</div>
 
-    <div class="grid cols-2" style="align-items:start;gap:14px;margin-top:18px">
-      <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
+      <div class="dg d4">${pn.status}</div>
+      <div class="dg d3">${pn.donut}</div>
+      <div class="dg d5" id="jump-dash-panels">${pn.leaders}</div>
+
+      <div class="dg d4">${pn.luck}</div>
+      <div class="dg d4"><div class="card dash-panel" style="padding:10px 14px">
+        <div id="jump-dash-playoffrace" class="section-title minor" style="margin-bottom:8px">${iconSvg('rise')}Playoff Race <span class="sub">chance to make the top ${CURRENT_SEASON_PLAYOFF_SPOTS}</span></div>
+        <div id="dashPlayoffRace"><p class="note">Running the simulation&hellip;</p></div></div></div>
+      <div class="dg d4"><div class="card dash-panel" style="padding:10px 14px">
+        <div id="jump-dash-lastplace" class="section-title minor" style="margin-bottom:8px">${iconSvg('target')}Last-Place Race <span class="sub">who finishes with the worst record</span></div>
+        <div id="dashLastPlace"><p class="note">Running the simulation&hellip;</p></div></div></div>
+
+      <div class="dg d4 dstack">${pn.scores}${pn.closest}</div>
+      <div class="dg d4 dstack">
         <div>
           <div id="jump-dash-featured" class="section-title minor" style="margin-bottom:4px">${iconSvg('spotlight')}Most Interesting Game${nxt.week ? ` &mdash; Week ${nxt.week}` : ''}</div>
           ${nxt.week ? renderFeaturedGameHtml(pickFeaturedGame(year, nxt.games), year) : `<p class="note">No upcoming week on the schedule yet.</p>`}
         </div>
-
-        <div class="card" style="padding:12px 14px">
-          <div id="jump-dash-reach" class="section-title minor" style="margin-bottom:8px">${iconSvg('target')}Records Within Reach <span class="sub">streaks and milestones close to falling</span></div>
+        <div class="card" style="padding:10px 14px">
+          <div id="jump-dash-reach" class="section-title minor" style="margin-bottom:6px">${iconSvg('target')}Records Within Reach <span class="sub">streaks and milestones close to falling</span></div>
           ${renderRecordsWithinReachHtml(computeRecordsWithinReach(year))}
         </div>
-
       </div>
-      <div style="display:flex;flex-direction:column;gap:16px;min-width:0">
-        <div class="card" style="padding:12px 14px">
-          <div id="jump-dash-funfacts" class="section-title minor" style="margin-bottom:8px">${iconSvg('star')}Interesting This Week</div>
-          <p class="note" style="margin:-4px 0 8px;font-size:10.5px">Facts about last week's results and next week's games. New picks on every visit, or tap Show Me More.</p>
-          <div id="funFactsBody">${renderFunFactsHtml(drawFunFacts(year, 5))}</div>
-          <button type="button" class="toggle-btn" style="margin-top:10px;width:100%;border-radius:6px" onclick="cycleFunFacts()">Show Me More &rarr;</button>
-        </div>
-      </div>
-    </div>
-
+      <div class="dg d4"><div class="card" style="padding:10px 14px">
+        <div id="jump-dash-funfacts" class="section-title minor" style="margin-bottom:8px">${iconSvg('star')}Interesting This Week</div>
+        <p class="note" style="margin:-4px 0 8px;font-size:10.5px">Facts about last week's results and next week's games. New picks on every visit, or tap Show Me More.</p>
+        <div id="funFactsBody">${renderFunFactsHtml(drawFunFacts(year, 5))}</div>
+        <button type="button" class="toggle-btn" style="margin-top:10px;width:100%;border-radius:6px" onclick="cycleFunFacts()">Show Me More &rarr;</button>
+      </div></div>
+    </div></div>
   `;
 }
 
