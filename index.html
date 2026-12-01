@@ -513,6 +513,20 @@ if(typeof MATCHUPS==="undefined"){
   .dash-grid .table-wrap{margin:0;}
   @media(max-width:1099px){ .dash-grid{grid-template-columns:1fr 1fr;} .dash-grid .dg{grid-column:span 2 !important;} .dash-wide{width:100%;} }
   @media(max-width:700px){ .dash-grid{grid-template-columns:1fr;} .dash-grid .dg{grid-column:auto !important;} }
+  /* Playoff scenarios: games that matter most */
+  .sg-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;margin-top:8px;}
+  .sg-card{border:1px solid var(--line);border-left:4px solid var(--muted);border-radius:8px;background:var(--card, #fff);padding:9px 12px;}
+  .sg-card.sg-high{border-left-color:var(--red);} .sg-card.sg-mid{border-left-color:var(--gold-deep);} .sg-card.sg-low{border-left-color:var(--line);opacity:.8;}
+  .sg-head{display:flex;flex-direction:column;gap:2px;margin-bottom:7px;}
+  .sg-tag{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);}
+  .sg-high .sg-tag{color:var(--red);} .sg-mid .sg-tag{color:var(--gold-deep);}
+  .sg-title{font-family:var(--font-display);font-weight:800;font-size:14px;}
+  .sg-teams{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .sg-name{font-weight:700;font-size:12.5px;} .sg-now{font-size:11px;color:var(--muted);margin:2px 0 5px;}
+  .sg-out{display:grid;grid-template-columns:1fr 1fr;gap:5px;}
+  .sg-out > div{border-radius:6px;padding:4px 7px;display:flex;flex-direction:column;} .sg-out span{font-size:9.5px;text-transform:uppercase;letter-spacing:.04em;font-weight:700;} .sg-out b{font-size:16px;font-variant-numeric:tabular-nums;}
+  .sg-win{background:rgba(63,122,77,.14);color:var(--green);} .sg-loss{background:rgba(176,70,52,.13);color:var(--red);}
+  .sg-lock{font-size:12px;font-weight:800;padding:8px 0;} .sg-in{color:var(--green);} .sg-outt{color:var(--red);}
   /* Analysis hub (feature picker) */
   .ah-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px;margin-top:14px}
   .ah-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;font:inherit;color:inherit;background:var(--panel,#fff);border:1px solid var(--line);border-left:4px solid var(--gold);border-radius:10px;padding:14px 16px;cursor:pointer;transition:transform .12s,box-shadow .12s,border-color .12s}
@@ -3343,7 +3357,8 @@ function renderSiteMapContent(){
       {id:'jump-injury', label:'Injury Impact'},
       {id:'jump-bestworst', label:'Best/Worst'},
       {id:'jump-teamreports', label:'Team Reports'},
-      {id:'jump-oddscalc', label:'Playoff Odds by Start'}
+      {id:'jump-oddscalc', label:'Playoff Odds by Start'},
+      {id:'jump-whatif', label:'Schedule What-If'}
     ]},
     {page:"History", blurb:"League timeline, league parity over time, season-by-season recaps, career Team Grades, playoff brackets, and weekly box scores.", items:[]},
     {page:"Rivalries", blurb:"Head-to-head records, the full grid, and flagged rivalries with milestones.", items:[]},
@@ -4999,6 +5014,87 @@ function renderScoringTableBody(type, years){
 }
 
 
+// ---- Schedule What-If: replay a season on another team's schedule ----------
+// Every team keeps its own weekly scores but plays the opponents the chosen
+// team actually faced. In the week the chosen team played team X, X plays the
+// chosen team instead (it can't play itself). Regular season only.
+function whatIfYears(){
+  return Object.keys(MATCHUPS).map(Number).filter(y=>MATCHUPS[y].some(w=>!w.playoff && w.g.length)).sort((a,b)=>b-a);
+}
+function computeScheduleWhatIf(year, sched){
+  const sc = {}, opp = {};
+  const weeks = [];
+  (MATCHUPS[year]||[]).filter(w=>!w.playoff).forEach(w=>{
+    weeks.push(w.w);
+    w.g.forEach(([a,sa,b,sb])=>{
+      const A = ownerForTeam(year,a), B = ownerForTeam(year,b); if(!A||!B) return;
+      (sc[A]=sc[A]||{})[w.w]=sa; (sc[B]=sc[B]||{})[w.w]=sb;
+      (opp[A]=opp[A]||{})[w.w]=B; (opp[B]=opp[B]||{})[w.w]=A;
+    });
+  });
+  weeks.sort((a,b)=>a-b);
+  if(!sc[sched]) return null;
+  const rows = Object.keys(sc).filter(x=>x!=='rm2').map(x=>{
+    let w=0,l=0,t=0,aw=0,al=0,at=0,pf=0;
+    weeks.forEach(wk=>{
+      const mine = sc[x][wk]; if(mine==null) return; pf += mine;
+      const ao = opp[x][wk]; const as = ao!=null ? sc[ao][wk] : null;
+      if(as!=null){ if(mine>as) aw++; else if(mine<as) al++; else at++; }
+      let o = opp[sched][wk]; if(o===x) o = sched;
+      const theirs = o!=null ? sc[o][wk] : null; if(theirs==null) return;
+      if(mine>theirs) w++; else if(mine<theirs) l++; else t++;
+    });
+    return {owner:x, w, l, t, aw, al, at, pf};
+  }).sort((a,b)=>b.w-a.w || b.pf-a.pf);
+  const others = rows.filter(r=>r.owner!==sched);
+  const avgDelta = others.length ? others.reduce((n,r)=>n+(r.w-r.aw),0)/others.length : 0;
+  return {rows, weeks, opps: weeks.map(wk=>({wk, opp:opp[sched][wk]})), avgDelta};
+}
+window.WHATIF = window.WHATIF || {};
+function renderScheduleWhatIfHtml(){
+  const years = whatIfYears(); if(!years.length) return '<p class="note">No weekly results yet.</p>';
+  const st = window.WHATIF;
+  if(!st.year || !years.includes(st.year)) st.year = years[0];
+  const ids = allOwnerIdsSorted().filter(i=>i!=='rm2' && ownerForTeam && true);
+  const inYear = ids.filter(i=>{ try{ return MATCHUPS[st.year].some(w=>w.g.some(g=>ownerForTeam(st.year,g[0])===i||ownerForTeam(st.year,g[2])===i)); }catch(e){return false;} });
+  if(!st.sched || !inYear.includes(st.sched)){
+    const standing = (st.year===Math.max(...Object.keys(MATCHUPS).map(Number))) ? computeCurrentStandings(st.year).slice().sort((a,b)=>a.w-b.w||a.pf-b.pf) : null;
+    const rosterY = SEASONS[st.year], lastT = rosterY && rosterY.find(t=>t.rank===rosterY.length);
+    st.sched = (standing && standing[0] && inYear.includes(standing[0].owner)) ? standing[0].owner
+             : (lastT && inYear.includes(lastT.owner)) ? lastT.owner : inYear[0];
+  }
+  const res = computeScheduleWhatIf(st.year, st.sched);
+  const nm = id => { try{ return currentTeamName(id); }catch(e){ return id; } };
+  const pos = id => { const n = nm(id); return /s$/i.test(n) ? n+"'" : n+"'s"; };
+  const rec = (w,l,t)=>`${w}-${l}${t?'-'+t:''}`;
+  const sel = (idn, opts, val, fn)=>`<select id="${idn}" onchange="${fn}">${opts}</select>`;
+  const yOpts = years.map(y=>`<option value="${y}"${y===st.year?' selected':''}>${y}${y===years[0]&&years[0]===Math.max(...Object.keys(MATCHUPS).map(Number))?' (current)':''}</option>`).join('');
+  const sOpts = inYear.map(i=>`<option value="${i}"${i===st.sched?' selected':''}>${nm(i)}</option>`).join('');
+  const body = !res ? '<p class="note">No schedule on file.</p>' : `
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th class="num-cell">#</th><th>Team</th><th class="num-cell">Record on ${pos(st.sched)} schedule</th><th class="num-cell">Actual record</th><th class="num-cell">Change</th></tr></thead><tbody>
+    ${res.rows.map((r,i)=>{ const d = r.w-r.aw; const you = r.owner===st.sched;
+      return `<tr${you?' style="background:rgba(176,138,46,.16)"':''}><td class="num-cell">${i+1}</td><td class="team-name">${nm(r.owner)}${you?' <span class="note">(schedule owner)</span>':''}</td><td class="num-cell"><b>${rec(r.w,r.l,r.t)}</b></td><td class="num-cell">${rec(r.aw,r.al,r.at)}</td><td class="num-cell" style="font-weight:800;color:${d>0?'var(--green)':d<0?'var(--red)':'var(--muted)'}">${d>0?'+'+d:d<0?'&minus;'+Math.abs(d):'0'} ${Math.abs(d)===1?'win':'wins'}</td></tr>`; }).join('')}
+    </tbody></table></div>
+    <p class="note" data-keep="1" style="margin-top:6px">${pos(st.sched)} schedule is ${res.avgDelta<-0.05?`<b>harder</b> than average: the other teams average ${Math.abs(res.avgDelta).toFixed(1)} fewer wins on it than they actually won`:res.avgDelta>0.05?`<b>easier</b> than average: the other teams average ${res.avgDelta.toFixed(1)} more wins on it than they actually won`:'about average difficulty'}.</p>
+    <details style="margin-top:6px"><summary class="note" style="cursor:pointer">Show ${pos(st.sched)} opponents by week</summary>
+      <p class="note" data-keep="1" style="margin:6px 0">${res.opps.map(o=>`Wk ${o.wk}: ${o.opp?nm(o.opp):'bye'}`).join(' &middot; ')}</p></details>`;
+  return `<div id="whatifWrap">
+    <div class="chart-toolbar" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <label class="note">Season ${sel('whatifYear', yOpts, st.year, 'whatIfSet()')}</label>
+      <label class="note">Play the schedule of ${sel('whatifSched', sOpts, st.sched, 'whatIfSet()')}</label>
+    </div>
+    ${body}
+    <p class="note" data-keep="1" style="margin-top:6px">Every team keeps its own weekly scores and plays the opponents this team faced each week. The week this team played team X, X plays this team. Regular season only.</p>
+  </div>`;
+}
+window.whatIfSet = function(){
+  const y = document.getElementById('whatifYear'), s = document.getElementById('whatifSched');
+  const prevY = window.WHATIF.year;
+  if(y) window.WHATIF.year = +y.value;
+  if(s && window.WHATIF.year===prevY) window.WHATIF.sched = s.value; else if(window.WHATIF.year!==prevY) window.WHATIF.sched = null;
+  const w = document.getElementById('whatifWrap'); if(w) w.outerHTML = renderScheduleWhatIfHtml();
+};
+
 function pageAnalytics(){
   const radarIds = allOwnerIdsSorted().filter(o=>o!=="rm2" && careerStats()[o].years>0);
   const allAnalyticsYears = Object.keys(MATCHUPS).map(Number).sort((a,b)=>a-b);
@@ -5021,7 +5117,8 @@ function pageAnalytics(){
       {id:'jump-injury', label:'Injury Impact'},
       {id:'jump-bestworst', label:'Best/Worst'},
       {id:'jump-teamreports', label:'Team Reports'},
-      {id:'jump-oddscalc', label:'Playoff Odds by Start'}
+      {id:'jump-oddscalc', label:'Playoff Odds by Start'},
+      {id:'jump-whatif', label:'Schedule What-If'}
     ])}
     <div class="section-title">${iconSvg('chart')}Analytics <span class="sub">scoring, luck, charts, leaderboards, and draft value</span></div>
 
@@ -5192,6 +5289,9 @@ function pageAnalytics(){
       <select id="oddsLosses">${Array.from({length:9},(_,i)=>i).map(n=>`<option value="${n}">${n} loss${n===1?'':'es'}</option>`).join("")}</select>
     </div>
     <div id="oddsResult">${renderPlayoffOddsHtml(1,0)}</div>
+
+    <div id="jump-whatif" class="section-title" style="margin-top:32px;">${iconSvg('trade')}Schedule What-If <span class="sub">replay a season on another team's schedule</span></div>
+    ${renderScheduleWhatIfHtml()}
 
     <div class="footnotes">
       <p>Lowest single-game score excludes Week 18 &mdash; rosters sit starters that week, which skews low scores.</p>
@@ -14270,11 +14370,20 @@ function renderPlayoffScenariosHtml(year, scIn){
       const swing = Math.abs((aW||0)-(aL||0)) + Math.abs((bW||0)-(bL||0));
       return {g, gi, aW, aL, bW, bL, swing};
     }).sort((x,y)=>y.swing-x.swing);
-    gamesHtml = `<div class="section-title" style="margin-top:18px;font-size:14px">Week ${sw.week}: the games that move the playoff race <span class="sub">each team's playoff odds if it wins vs. if it loses</span></div>
-      <div class="table-wrap"><table class="table-compact"><thead><tr><th>Game</th><th>Team</th><th class="num-cell">Playoff now</th><th class="num-cell">If it wins</th><th class="num-cell">If it loses</th><th class="num-cell">Swing</th></tr></thead><tbody>
-      ${gl.map((x,i)=>[[x.g.a,x.aW,x.aL],[x.g.b,x.bW,x.bL]].map(([id,w,l],k)=>`<tr${k===1?' style="border-bottom:2px solid var(--line, #d8d0bc)"':''}>${k===0?`<td rowspan="2" class="num-cell" style="vertical-align:middle;white-space:nowrap">#${i+1}${i===0?' &#128293;':''}</td>`:''}<td class="team-name">${currentTeamName(id)} <span class="note">${recTxt(id)}</span></td><td class="num-cell">${scenarioPct(pOf(id))}</td><td class="num-cell" style="color:var(--green)">${scenarioPct(w)}</td><td class="num-cell" style="color:var(--red)">${scenarioPct(l)}</td><td class="num-cell"><b>${((w-l)*100).toFixed(0)} pts</b></td></tr>`).join('')).join('')}
-      </tbody></table></div>
-      <p class="note" style="margin-top:6px">Games are ranked by the combined swing for the two teams involved. "If it wins / loses" is the share of ${sw.sims.toLocaleString()} simulated seasons in which that team makes the field after that result.</p>`;
+    const tag = (x,i)=> i===0 ? ['Biggest game of the week','sg-high'] : x.swing>=0.8 ? ['High stakes','sg-high'] : x.swing>=0.3 ? ['Medium stakes','sg-mid'] : ['Low stakes','sg-low'];
+    const side = (id, w, l)=>{
+      const st = statusOf[id];
+      const body = st==='in' ? '<div class="sg-lock sg-in">Already in the playoffs</div>'
+                 : st==='out' ? '<div class="sg-lock sg-outt">Already eliminated</div>'
+                 : `<div class="sg-out"><div class="sg-win"><span>If they win</span><b>${scenarioPct(w)}</b></div><div class="sg-loss"><span>If they lose</span><b>${scenarioPct(l)}</b></div></div>`;
+      return `<div class="sg-team"><div class="sg-name">${currentTeamName(id)} <span class="note">${recTxt(id)}</span></div>
+        <div class="sg-now">Playoff chance now: <b>${st==='in'?'100%':st==='out'?'0%':scenarioPct(pOf(id))}</b></div>${body}</div>`;
+    };
+    gamesHtml = `<div class="section-title" style="margin-top:18px;font-size:14px">Week ${sw.week}: games that matter most <span class="sub">how each result changes a team's chance of making the playoffs</span></div>
+      <div class="sg-list">${gl.map((x,i)=>{ const [lab,cls]=tag(x,i); return `<div class="sg-card ${cls}">
+        <div class="sg-head"><span class="sg-tag">${lab}</span><span class="sg-title">${currentTeamName(x.g.a)} vs ${currentTeamName(x.g.b)}</span></div>
+        <div class="sg-teams">${side(x.g.a,x.aW,x.aL)}${side(x.g.b,x.bW,x.bL)}</div></div>`; }).join('')}</div>
+      <p class="note" style="margin-top:6px">Games are ordered by how much the result changes the two teams' playoff chances. Percentages come from ${sw.sims.toLocaleString()} simulated finishes of the season.</p>`;
   }
 
   // ---- per-team detail ------------------------------------------------------
@@ -18431,7 +18540,8 @@ const AH_FEATURES = [
   {key:'draft',   icon:'draft',    title:'Draft Value',       blurb:'Pick grades, value curve, draft skill, steals and busts, and every team\'s draft report.', years:false,
      secs:[['jump-pickvalue','Pick Value'],['jump-curve','Value Curve'],['jump-skill','Draft Skill'],['jump-phase','By Phase'],['jump-position','By Position'],['jump-diamonds','Diamonds & Worst'],['jump-diamondspos','Diamonds by Pos'],['jump-bestworst','Best & Worst Picks'],['jump-teamreports','Team Reports']]},
   {key:'injury',  icon:'bench',    title:'Injury Impact',     blurb:'What missed games cost each team.',                                                 years:false, secs:[['jump-injury','Injury Impact']]},
-  {key:'odds',    icon:'odds',     title:'Playoff Odds by Start', blurb:'How often a given start (like 1-0 or 0-2) leads to the playoffs.',               years:false, secs:[['jump-oddscalc','Playoff Odds by Start']]}
+  {key:'odds',    icon:'odds',     title:'Playoff Odds by Start', blurb:'How often a given start (like 1-0 or 0-2) leads to the playoffs.',               years:false, secs:[['jump-oddscalc','Playoff Odds by Start']]},
+  {key:'whatif',  icon:'trade',    title:'Schedule What-If',  blurb:'Replay a season on any other team\'s schedule and see how every record changes.', years:false, secs:[['jump-whatif','Schedule What-If']]}
 ];
 window.AH = window.AH || {open:null, sub:null};
 function analyticsHubInit(app){
