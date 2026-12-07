@@ -623,6 +623,8 @@ if(typeof MATCHUPS==="undefined"){
   }
 
   .bylaw-article{margin-bottom:22px;}
+  table.bw-trades .bw-extra{display:none;}
+  table.bw-trades.show-all .bw-extra{display:table-row;}
   .bylaw-article h3{font-size:16px;margin:0 0 8px;color:var(--gold-deep);border-bottom:2px solid var(--gold);padding-bottom:6px;}
   .bylaw-article ol{margin:0;padding-left:20px;}
   .bylaw-article li{margin-bottom:8px;font-size:14px;line-height:1.5;}
@@ -915,6 +917,11 @@ if(typeof MATCHUPS==="undefined"){
   .trophy-item .trophy-type{font-size:9px;line-height:1.2;color:#EFDFBB;margin-top:1px;}
   .trophy-empty{position:relative;z-index:1;padding:26px 10px;text-align:center;color:#C9B896;
     font-family:var(--font-body);font-style:italic;font-size:13px;}
+.pr-table{table-layout:fixed;width:100%;min-width:640px}
+.pr-table th,.pr-table td{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;height:34px;padding-top:0;padding-bottom:0;vertical-align:middle}
+.riv-tabs{margin:2px 0 16px}
+.riv-pane[hidden]{display:none}
+.rv-flag{display:inline-block;font-size:11px;font-weight:700;color:var(--gold-deep);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:2px 9px;white-space:nowrap}
 .gm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px;margin:10px 0 14px}
 .gm-tile{display:flex;flex-direction:column;gap:4px;text-align:left;padding:12px 14px;border:1px solid var(--line,#ddd);border-radius:var(--card-radius,8px);background:var(--panel,#fff);color:var(--text,#222);cursor:pointer;font:inherit;transition:transform .12s,border-color .12s}
 .gm-tile:hover{transform:translateY(-2px);border-color:var(--gold,#c90)}
@@ -1056,12 +1063,6 @@ if(typeof MATCHUPS==="undefined"){
     <div class="search-wrap">
       <input type="text" id="teamSearch" placeholder="Search teams or features..." autocomplete="off">
       <div class="search-results" id="searchResults"></div>
-    </div>
-    <div class="admin-bubble" id="helpBubble" title="Guide">
-      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="2"/><path d="M9.5 9.5a2.5 2.5 0 114.3 1.8c-.7.6-1.8 1.1-1.8 2.4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17" r="0.9" fill="currentColor"/></svg>
-    </div>
-    <div class="admin-bubble" id="adminBubble" title="Admin login">
-      <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" stroke-width="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4" stroke="currentColor" stroke-width="2"/></svg>
     </div>
   </div>
   <nav class="tabs" id="tabs"></nav>
@@ -2600,20 +2601,21 @@ function consistentScorerByOwner(year){
   });
   return out;
 }
-// Net Site Model value gained or lost across EVERY trade an owner made
-// this season, priced today, summed (not just their single best deal).
-// Every owner starts at 0 -- an owner who made no trades sits at a neutral
-// 0, below a good trader and above a bad one, instead of being dropped
-// from the ranking entirely. This is what makes a bad trade cost more
-// than making no trade at all.
+// Net Trade Value for the Cup: the same Net Value shown on the Trades page
+// (PAR received minus PAR given up), summed over every trade an owner made
+// this season. For the Cup only that season's own weeks count, so a past
+// season's Cup stays fixed instead of shifting as later seasons are played.
+// Every owner starts at 0 -- an owner who made no trades sits at a neutral 0,
+// below a good trader and above a bad one, instead of being dropped from the
+// ranking entirely.
 function netTradeValueThisSeasonByOwner(year){
   const owners = allOwnerIdsSorted().filter(id=>id!=="rm2");
   const out = {}; owners.forEach(o=>{ out[o]=0; });
   TRADES.filter(t=>t.year===year).forEach(t=>{
-    const grade = gradeTradeByValue(t);
-    if(!grade) return;
-    if(out[t.teamA]!=null) out[t.teamA] += grade.aDiff;
-    if(out[t.teamB]!=null) out[t.teamB] += grade.bDiff;
+    const g = gradeTrade(t, {maxYear:year});
+    if(!g) return;
+    if(out[t.teamA]!=null) out[t.teamA] += g.aNet;
+    if(out[t.teamB]!=null) out[t.teamB] += g.bNet;
   });
   return out;
 }
@@ -2673,7 +2675,7 @@ function divisionSweepBonusByOwner(year){
   return {bonus, sweeps};
 }
 // Only years with real draft and trade data on file -- 2022 and 2023 pre-date
-// this league's Site Model tracking, so Net Trade Value and Best Draft Class
+// this league's trade and draft tracking, so Net Trade Value and Best Draft Class
 // would both be empty categories. Rather than run a "Commissioner's Cup" that's
 // missing two of its seven categories for those years, it just doesn't exist
 // for them.
@@ -2797,7 +2799,7 @@ function renderCommissionersCupTabHtml(year){
 // seasons live on the History page instead (renderCommissionersCupHistoryHtml).
 function renderCommissionersCupHtml(year){
   return `
-    <div id="jump-cup" class="section-title" style="margin-top:24px;">${iconSvg('power')}Commissioner's Cup <span class="info-i" data-tip="A second competition, separate from the real standings. Teams earn points for finishing high in six categories (best week, points scored, consistency, win streak, trade value, draft class), plus a bonus for sweeping a division.">&#9432;</span></div>
+    <div id="jump-cup" class="section-title" style="margin-top:24px;">${iconSvg('power')}Commissioner's Cup <span class="info-i" data-tip="A second competition, separate from the real standings. Teams earn points for finishing high in six categories (best week, points scored, consistency, win streak, trade value in points above replacement, draft class), plus a bonus for sweeping a division.">&#9432;</span></div>
     
     ${renderCommissionersCupTabHtml(year)}
   `;
@@ -3066,10 +3068,10 @@ const LAUREL_SVG = `<svg width="150" height="58" viewBox="0 0 150 58" fill="none
 
 // Set SHOW_ODDS to true to bring the Odds tab (and its menu, directory and search entries) back.
 const SHOW_ODDS = false;
-const PAGES = ["Home","Dashboard","Current Season","Odds","Analytics","History","Rivalries","Transactions","Trade Calculator","Franchise","Games"].filter(p=>SHOW_ODDS || p!=="Odds");
+const PAGES = ["Home","Dashboard","Current Season","Odds","Analytics","History","Rivalries","Transactions","Franchise","Bylaws","Games"].filter(p=>SHOW_ODDS || p!=="Odds");
 // Shorter label for the nav bar only -- the page id (routing, search index,
 // PLAYOFF_QUALIFIERS lookups, etc.) stays "Records & Awards" everywhere else.
-const NAV_LABELS = {"Trade Calculator": "Calculator"};
+const NAV_LABELS = {};
 let currentPage = "Home";
 // Sub-tab state for the two merged nav tabs -- History now holds the old
 // Records & Awards page as a second sub-tab, Transactions holds Draft and
@@ -3078,18 +3080,7 @@ let currentPage = "Home";
 // those named pages' own content and icons are referenced.
 let _historySubTab = "Timeline";
 let _transactionsSubTab = "Draft";
-let adminAuthed = false;
 let _heroRotateTimer = null;
-// Light deterrent only -- this is a static file with no backend, so this is
-// NOT real security. The password is stored as a salted SHA-256 hash so it is
-// not readable in page source, but the check still runs in the browser.
-const ADMIN_USERNAME = "bhcampbell";
-const ADMIN_SALT = "wofford-league-admin-v1";
-const ADMIN_HASH = "1dac223d8c17d7b3899739c57a169c8470dceaa5e1b268a502d82ab537717acf";
-async function adminHash(pw){
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ADMIN_SALT + pw));
-  return Array.from(new Uint8Array(buf)).map(b=>b.toString(16).padStart(2,"0")).join("");
-}
 
 const NAV_ICONS = {
   "Games": '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5"/><circle cx="16" cy="11.5" r="1"/><circle cx="18.5" cy="14" r="1"/>',
@@ -3104,7 +3095,7 @@ const NAV_ICONS = {
   "Draft": '<path d="M9 4h11v3H9z"/><path d="M4 12l5-5 5 5-5 5z"/><path d="M9 17h11"/>',
   "Trades": '<path d="M7 8h13l-4-4"/><path d="M17 16H4l4 4"/>',
   "Transactions": '<path d="M4 4h16v6H4z"/><path d="M4 14h16v6H4z"/><path d="M8 10v4M16 10v4"/>',
-  "Trade Calculator": '<path d="M12 2v16"/><path d="M5 6h14"/><path d="M5 6l-3 6a3 3 0 006 0z"/><path d="M19 6l-3 6a3 3 0 006 0z"/><path d="M8 22h8"/>',
+  "Bylaws": '<path d="M4 4.5A2.5 2.5 0 016.5 2H20v17H6.5A2.5 2.5 0 004 21.5v-17z"/><path d="M20 19H6.5a2.5 2.5 0 00-2.5 2.5"/>',
   "Franchise": '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>',
   "Guide": '<path d="M4 4.5A2.5 2.5 0 016.5 2H20v17H6.5A2.5 2.5 0 004 21.5v-17z"/><path d="M20 19H6.5a2.5 2.5 0 00-2.5 2.5"/>'
 };
@@ -3242,7 +3233,7 @@ function closeMobileMoreSheet(){
 }
 
 /* ---- URL routing: #/page[/sub-tab-or-team] so refresh, back/forward, and shared links land on the right tab ---- */
-const ROUTE_PAGES = [...PAGES, "Guide", "Admin"];
+const ROUTE_PAGES = [...PAGES];
 const ROUTE_HISTORY_TABS = ["Timeline","Records & Awards"];
 const ROUTE_TRANSACTIONS_TABS = ["Draft","Trades"];
 function routeSlug(s){ return String(s).toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); }
@@ -3301,22 +3292,13 @@ function renderPage(){
   else if(currentPage==="History") app.innerHTML = pageHistoryHub();
   else if(currentPage==="Rivalries") app.innerHTML = pageRecords();
   else if(currentPage==="Transactions") app.innerHTML = pageTransactions();
-  else if(currentPage==="Trade Calculator") app.innerHTML = pageTradeCalculator();
   else if(currentPage==="Franchise") app.innerHTML = pageTeamHub(_hubOwnerId || undefined);
   else if(currentPage==="Games") app.innerHTML = pageGames();
-  else if(currentPage==="Guide") app.innerHTML = pageReference();
-  else if(currentPage==="Admin") app.innerHTML = pageAdmin();
+  else if(currentPage==="Bylaws") app.innerHTML = pageBylaws();
   attachPageHandlers();
   if(currentPage==="Games") gamesInit(); else GM.stopAll();
   const brandText = document.getElementById("brandText");
   if(brandText) brandText.style.display = currentPage==="Home" ? "none" : "inline";
-  const adminBubble = document.getElementById("adminBubble");
-  if(adminBubble){
-    adminBubble.classList.toggle("authed", adminAuthed);
-    adminBubble.classList.toggle("active", currentPage==="Admin");
-  }
-  const helpBubble = document.getElementById("helpBubble");
-  if(helpBubble) helpBubble.classList.toggle("active", currentPage==="Guide");
   wrapBareTables(app);
   document.querySelectorAll('.jump-nav a').forEach(a=>{ if(!document.getElementById(a.getAttribute('href').slice(1))) a.remove(); });
   syncRouteHash();
@@ -3348,29 +3330,29 @@ function renderSiteMapContent(){
       {id:'jump-statslab', label:'Stats Lab'},
       {id:'jump-finder', label:'Finder'},
       {id:'jump-pickvalue', label:'Draft Value'},
+      {id:'jump-pickrank', label:'Best/Worst All Time'},
       {id:'jump-curve', label:'Value Curve'},
       {id:'jump-skill', label:'Draft Skill'},
       {id:'jump-phase', label:'By Phase'},
       {id:'jump-position', label:'By Position'},
-      {id:'jump-diamonds', label:'Diamonds/Worst'},
-      {id:'jump-diamondspos', label:'Diamonds by Pos'},
       {id:'jump-injury', label:'Injury Impact'},
       {id:'jump-bestworst', label:'Best/Worst'},
       {id:'jump-teamreports', label:'Team Reports'},
       {id:'jump-oddscalc', label:'Playoff Odds by Start'},
-      {id:'jump-whatif', label:'Schedule What-If'}
+      {id:'jump-whatif', label:'Schedule What-If'},
+      {id:'jump-war', label:'Player WAR'},
+      {id:'jump-warteam', label:'Team WAR'}
     ]},
     {page:"History", blurb:"League timeline, league parity over time, season-by-season recaps, career Team Grades, playoff brackets, and weekly box scores.", items:[]},
-    {page:"Rivalries", blurb:"Head-to-head records, the full grid, and flagged rivalries with milestones.", items:[]},
+    {page:"Rivalries", blurb:"One page for head-to-head: compare any two teams, the rivalry network, the full grid, and every series with flagged rivalries.", items:[]},
     {page:"History", subTab:"Records & Awards", blurb:"Records & Awards sub-tab: league records, awards, and league leaders by position.", items:[]},
-    {page:"Transactions", subTab:"Draft", blurb:"Draft sub-tab: player search, Draft Capital Grades, and the draft order/board for every year.", items:[
-      {id:'jump-playersearch', label:'Player Search'},
+    {page:"Transactions", subTab:"Draft", blurb:"Draft sub-tab: Draft Capital Grades, and the draft order/board for every year.", items:[
       {id:'jump-capital', label:'Draft Capital Grades'},
       {id:'jump-draft', label:'Draft Board'}
     ]},
     {page:"Transactions", subTab:"Trades", blurb:"Trades sub-tab: leaderboard, Trade Grades, Trade Network, and every trade on record, filterable by year.", items:[]},
-    {page:"Trade Calculator", blurb:"Build a deal between two teams and see who comes out ahead.", items:[]},
-    {page:"Franchise", blurb:"Each franchise's full career page &mdash; grades, rank-over-time, draft history, trade history, and profile. Pick an owner from the dropdown once you're there.", items:[]}
+    {page:"Franchise", blurb:"Each franchise's full career page &mdash; grades, rank-over-time, draft history, trade history, and profile. Pick an owner from the dropdown once you're there.", items:[]},
+    {page:"Bylaws", blurb:"The Wofford League constitution, article by article.", items:[]}
   ];
   const sections = sectionsAll.filter(sec=>SHOW_ODDS || sec.page!=="Odds");
 
@@ -4091,10 +4073,15 @@ function setupRivalryNetworkClicks(){
   svg.addEventListener("click", ()=>{ if(selected) clear(); });
 }
 
+window.RIVTAB = window.RIVTAB || 'compare';
+window.rivTab = function(k){
+  window.RIVTAB = k;
+  document.querySelectorAll('.riv-pane').forEach(p=>{ p.hidden = p.dataset.pane!==k; });
+  document.querySelectorAll('#rivTabs button').forEach(b=>b.classList.toggle('active', b.dataset.riv===k));
+};
 function pageRecords(){
   const ids = allOwnerIdsSorted().filter(id=>id!=="rm2");
   const games = allGames().filter(g=>g.oA&&g.oB);
-  const rivalries = computeRivalries();
 
   let closest=null, biggest=null, highest=null, lowest=null;
   games.forEach(g=>{
@@ -4111,7 +4098,9 @@ function pageRecords(){
   }
 
   return `
-    <div class="section-title">${iconSvg('h2h')}Head-to-Head Records <span class="sub">${DATA_YEARS} matchup data</span></div>
+    <div class="section-title">${iconSvg('h2h')}Rivalries <span class="sub">${DATA_YEARS} matchup data</span></div>
+    <div class="riv-tabs"><span class="seg" id="rivTabs">${[['compare','Head-to-Head'],['network','Network'],['grid','Full Grid'],['series','All Series']].map(([k,l])=>`<button type="button" data-riv="${k}" class="${window.RIVTAB===k?'active':''}" onclick="rivTab('${k}')">${l}</button>`).join('')}</span></div>
+    <div class="riv-pane" data-pane="compare"${window.RIVTAB==='compare'?'':' hidden'}>
     <p class="note">Pick two teams to see their record against each other and how they compare career-wide.</p>
     <div class="grid cols-2" style="margin:14px 0 24px">
       <select id="ownerA">${ids.map(id=>`<option value="${id}">${currentTeamName(id)}</option>`).join("")}</select>
@@ -4120,11 +4109,13 @@ function pageRecords(){
     <div id="h2h-result"></div>
     <div id="rivalryReport"></div>
 
-    <div class="section-title" style="margin-top:32px">${iconSvg('scout')}Rivalry Network <span class="sub">line thickness = meetings played, color = how lopsided the series is</span></div>
+    </div>
+    <div class="riv-pane" data-pane="network"${window.RIVTAB==='network'?'':' hidden'}>
     <p class="note" style="margin-bottom:10px">Every team that's played every other team at least once, as a network &mdash; hover a line for the series record, or click a team to isolate its rivalries. Green lines are close series, gold is a real edge, red is dominance.</p>
     <div class="rivalry-network-wrap">${renderRivalryNetworkSvg(ids)}</div>
 
-    <div class="section-title" style="margin-top:32px">${iconSvg('grid')}Full Grid <span class="sub">green = winning record, red = losing record</span></div>
+    </div>
+    <div class="riv-pane" data-pane="grid"${window.RIVTAB==='grid'?'':' hidden'}>
     <div class="h2h-wrap freeze-col">
     <table>
       <thead><tr><th></th>${ids.map(id=>`<th>${abbrev(currentTeamName(id))}</th>`).join("")}</tr></thead>
@@ -4142,27 +4133,11 @@ function pageRecords(){
       </tbody>
     </table>
     </div>
-    <div id="jump-rivalries" class="section-title" style="margin-top:32px">Rivalries <span class="sub">4+ meetings, one side's win% under .400 or over .600</span></div>
-    ${rivalries.length ? `<div class="grid cols-2">
-      ${rivalries.map(r=>{
-        const otherId = r.domId===r.a ? r.b : r.a;
-        const domWins = r.domId===r.a ? r.aWins : r.bWins;
-        const otherWins = r.domId===r.a ? r.bWins : r.aWins;
-        return `<div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span class="team-name">${currentTeamName(r.a)}</span>
-            <span class="note">${r.aWins}-${r.bWins}</span>
-            <span class="team-name">${currentTeamName(r.b)}</span>
-          </div>
-          <div class="note" style="margin-top:6px;text-align:center">${r.meetings.length} meetings &middot; ${currentTeamName(r.domId)} leads ${domWins}-${otherWins} (${pctFmt(r.domPct)})</div>
-          ${r.milestones.length ? `<div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:6px">
-            ${r.milestones.map(m=>`<span style="font-size:11px;font-weight:700;color:var(--gold-deep);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:3px 9px;" title="${m.detail}">${m.label}</span>`).join("")}
-          </div>` : ''}
-        </div>`;
-      }).join("")}
-    </div>` : `<p class="note">No pairing yet meets the 4-meeting, .400/.600 rivalry threshold.</p>`}
-
-    <div class="section-title" style="margin-top:32px">Notable Games</div>
+    </div>
+    <div class="riv-pane" data-pane="series"${window.RIVTAB==='series'?'':' hidden'}>
+      <p class="note" style="margin-bottom:10px">Every pairing with 3+ meetings. Pairs flagged <b>Rivalry</b> have met at least 4 times with one side's win% under .400 or over .600; hover the flag for milestones.</p>
+      ${renderRivalryIndexHtml()}
+    <div class="section-title" style="margin-top:28px">Notable Games</div>
     <div class="grid cols-4">
       <div class="card"><div style="font-weight:800;font-size:13px;margin-bottom:8px">Closest margin ever</div>${gameLine(closest)}</div>
       <div class="card"><div style="font-weight:800;font-size:13px;margin-bottom:8px">Biggest blowout</div>${gameLine(biggest)}</div>
@@ -4170,8 +4145,10 @@ function pageRecords(){
       <div class="card"><div style="font-weight:800;font-size:13px;margin-bottom:8px">Lowest combined score</div>${gameLine(lowest)}</div>
     </div>
 
+    </div>
+
     <div class="footnotes">
-      <p>Head-to-head, Full Grid, Rivalries, and Notable Games cover every season with matchup data (${DATA_YEARS}). Full Grid rows show the row team's record against the column team. Ryan Methot (2022&ndash;2023 only) isn't listed as a team here; his games still count in each opponent's records.</p>
+      <p>Head-to-Head, Full Grid, All Series, and Notable Games cover every season with matchup data (${DATA_YEARS}). Full Grid rows show the row team's record against the column team. Ryan Methot (2022&ndash;2023 only) isn't listed as a team here; his games still count in each opponent's records.</p>
       <p>A pairing counts as a Rivalry once they've met at least 4 times and one side's all-time head-to-head win% is under .400 or over .600 &mdash; this flags lopsided series, not close ones, so a pairing with a near-even record never shows here even with many meetings. Milestones only compute for flagged pairs: 10th/20th meeting, a point in the series where it was tied 5-5, the longest win streak either side has put together in the matchup (3+ games), and the first meeting after the two teams last made a trade with each other. "Series tied 5-5" and "First meeting since a trade" only show when the series' own history actually produced that moment &mdash; a lopsided series won't always have passed through a 5-5 tie, and "first meeting since a trade" only checks whether a later season's meeting followed a trade year, not same-season sequencing (matchup data has no calendar dates, only week numbers).</p>
     </div>
   `;
@@ -5108,17 +5085,18 @@ function pageAnalytics(){
       {id:'jump-statslab', label:'Stats Lab'},
       {id:'jump-finder', label:'Finder'},
       {id:'jump-pickvalue', label:'Draft Value'},
+      {id:'jump-pickrank', label:'Best/Worst All Time'},
       {id:'jump-curve', label:'Value Curve'},
       {id:'jump-skill', label:'Draft Skill'},
       {id:'jump-phase', label:'By Phase'},
       {id:'jump-position', label:'By Position'},
-      {id:'jump-diamonds', label:'Diamonds/Worst'},
-      {id:'jump-diamondspos', label:'Diamonds by Pos'},
       {id:'jump-injury', label:'Injury Impact'},
       {id:'jump-bestworst', label:'Best/Worst'},
       {id:'jump-teamreports', label:'Team Reports'},
       {id:'jump-oddscalc', label:'Playoff Odds by Start'},
-      {id:'jump-whatif', label:'Schedule What-If'}
+      {id:'jump-whatif', label:'Schedule What-If'},
+      {id:'jump-war', label:'Player WAR'},
+      {id:'jump-warteam', label:'Team WAR'}
     ])}
     <div class="section-title">${iconSvg('chart')}Analytics <span class="sub">scoring, luck, charts, leaderboards, and draft value</span></div>
 
@@ -5292,6 +5270,12 @@ function pageAnalytics(){
 
     <div id="jump-whatif" class="section-title" style="margin-top:32px;">${iconSvg('trade')}Schedule What-If <span class="sub">replay a season on another team's schedule</span></div>
     ${renderScheduleWhatIfHtml()}
+
+    <div id="jump-war" class="section-title" style="margin-top:32px;">${iconSvg('power')}Player WAR <span class="sub">wins above replacement by player season</span></div>
+    ${renderWarPlayersHtml()}
+
+    <div id="jump-warteam" class="section-title" style="margin-top:32px;">${iconSvg('standings')}Team WAR <span class="sub">roster wins above replacement, built up week by week</span></div>
+    ${renderWarTeamsHtml()}
 
     <div class="footnotes">
       <p>Lowest single-game score excludes Week 18 &mdash; rosters sit starters that week, which skews low scores.</p>
@@ -6579,6 +6563,111 @@ function renderPlayoffPointsHtml(bracket){
     <p class="note" style="margin-top:6px">${note}</p>
   </div>`;
 }
+// Top-Week Faces: how many times each team played against a player in one of
+// his three best STARTED weeks of that season. Rules: top 3 are chosen within
+// one season from weeks he was started; QB/RB/WR/TE only (no K, D/ST); the
+// player needs 7+ started weeks that season; the opponent must have started
+// him that week; regular season and playoffs count; games against Methot
+// count (his starters qualify) but Methot himself is not listed.
+const TOPWEEK_MIN_STARTS = 7;
+let _topWeekFaced = null;
+function computeTopWeekFaced(){
+  if(_topWeekFaced) return _topWeekFaced;
+  const owners = allOwnerIdsSorted().filter(id=>id!=='rm2');
+  const years = Object.keys(PLAYER_SCORES).map(Number).sort((a,b)=>a-b);
+  const counts = {}; owners.forEach(o=>{ counts[o] = {all:0}; });
+  const seen = {}; owners.forEach(o=>{ seen[o] = {}; });
+  years.forEach(y=>{
+    const by = {};
+    Object.entries(PLAYER_SCORES[y]).forEach(([wk,teams])=>Object.values(teams).forEach(arr=>arr.forEach(p=>{
+      if(p.bench || p.pts==null || p.pos==='K' || p.pos==='D/ST') return;
+      (by[p.name+'|'+p.pos] = by[p.name+'|'+p.pos] || []).push({wk:+wk, pts:p.pts});
+    })));
+    const top = {};
+    Object.entries(by).forEach(([k,a])=>{
+      if(a.length < TOPWEEK_MIN_STARTS) return;
+      a.sort((x,z)=>z.pts-x.pts || x.wk-z.wk);
+      top[k] = new Set(a.slice(0,3).map(x=>x.wk));
+    });
+    owners.forEach(o=>{ counts[o][y] = 0; });
+    (MATCHUPS[y]||[]).forEach(wkObj=>wkObj.g.forEach(([tA,sA,tB,sB])=>{
+      const oA = ownerForTeam(y,tA), oB = ownerForTeam(y,tB); if(!oA || !oB) return;
+      [[oA,tB],[oB,tA]].forEach(([me,opp])=>{
+        if(!counts[me]) return;
+        seen[me][y] = true;
+        ((PLAYER_SCORES[y][wkObj.w]||{})[opp]||[]).forEach(p=>{
+          if(p.bench || p.pts==null || p.pos==='K' || p.pos==='D/ST') return;
+          const t = top[p.name+'|'+p.pos];
+          if(t && t.has(wkObj.w)){ counts[me][y]++; counts[me].all++; }
+        });
+      });
+    }));
+  });
+  return _topWeekFaced = {owners, years, counts, seen};
+}
+function renderTopWeekFacedHtml(){
+  const d = computeTopWeekFaced();
+  const live = currentSeasonInProgressYear();
+  const rows = d.owners.slice().sort((a,b)=>d.counts[b].all-d.counts[a].all);
+  return `<div class="table-wrap"><table class="sortable table-compact"><thead><tr>
+    <th>Team</th>${d.years.map(y=>`<th class="num-cell">${y}${y===live?'*':''}</th>`).join('')}
+    <th class="num-cell" data-tip="Total across every season on file.">All-time</th>
+  </tr></thead><tbody>
+    ${rows.map(o=>`<tr><td class="team-name">${currentTeamName(o)}</td>${d.years.map(y=>`<td class="num-cell">${d.seen[o][y]?d.counts[o][y]:'&ndash;'}</td>`).join('')}<td class="num-cell" style="font-weight:700">${d.counts[o].all}</td></tr>`).join('')}
+  </tbody></table></div>
+  <p class="note" data-keep="1" style="margin-top:6px">Each number is how many times the team played against a player in one of his three best started weeks of that season. A player's top three come only from weeks he was started, within that one season, and he needs ${TOPWEEK_MIN_STARTS}+ started weeks to qualify. QB, RB, WR and TE only (no kickers or D/ST). The opponent must have started him that week. Regular season and playoffs count; games against Methot count, but he is not listed.${live?` * ${live} is still in progress.`:''}</p>`;
+}
+
+// Win & Loss Profile: how each team scores and wins/loses -- average score in
+// wins, average score in losses, and the average margin of victory and defeat.
+// Regular season and playoffs both count; ties and Methot are left out.
+window.WLP = window.WLP || {year:'all'};
+function computeWinLossProfile(year){
+  const owners = allOwnerIdsSorted().filter(id=>id!=='rm2');
+  const r = {}; owners.forEach(o=>{ r[o] = {owner:o, w:0, l:0, sw:0, sl:0, mw:0, ml:0}; });
+  const years = year==='all' ? Object.keys(MATCHUPS).map(Number) : [Number(year)];
+  years.forEach(y=>(MATCHUPS[y]||[]).forEach(wk=>wk.g.forEach(([tA,sA,tB,sB])=>{
+    const a = ownerForTeam(y,tA), b = ownerForTeam(y,tB);
+    if(!a || !b || !r[a] || !r[b] || sA===sB) return;
+    const win = sA>sB ? a : b, lose = sA>sB ? b : a, ws = Math.max(sA,sB), ls = Math.min(sA,sB), m = ws-ls;
+    r[win].w++; r[win].sw += ws; r[win].mw += m;
+    r[lose].l++; r[lose].sl += ls; r[lose].ml += m;
+  })));
+  return Object.values(r).filter(x=>x.w+x.l>0).map(x=>({owner:x.owner, w:x.w, l:x.l,
+    scoreW: x.w ? x.sw/x.w : null, scoreL: x.l ? x.sl/x.l : null,
+    marginW: x.w ? x.mw/x.w : null, marginL: x.l ? x.ml/x.l : null}));
+}
+function renderWinLossProfileHtml(){
+  const st = window.WLP;
+  const years = Object.keys(MATCHUPS).map(Number).sort((a,b)=>b-a);
+  const rows = computeWinLossProfile(st.year).sort((a,b)=>(b.scoreW||0)-(a.scoreW||0));
+  const f = v=>v==null?'&mdash;':v.toFixed(1);
+  const sg = v=>v==null?'&mdash;':(v>0?'+':v<0?'\u2212':'')+Math.abs(v).toFixed(1);
+  const opts = [['all','All seasons'],...years.map(y=>[y,y])].map(o=>`<option value="${o[0]}"${String(o[0])===String(st.year)?' selected':''}>${o[1]}</option>`).join('');
+  return `<div id="wlpWrap">
+    <div class="chart-toolbar"><label class="note">Season <select id="wlpYear" onchange="wlpSet()">${opts}</select></label></div>
+    <div class="table-wrap"><table class="sortable table-compact"><thead><tr>
+      <th>Team</th><th class="num-cell">W</th><th class="num-cell">L</th>
+      <th class="num-cell" data-tip="The team's own average score in games it won.">Avg score in wins</th>
+      <th class="num-cell" data-tip="The team's own average score in games it lost.">Avg score in losses</th>
+      <th class="num-cell" data-tip="Average score in wins minus average score in losses: how much better the team scores when it wins.">Score gap</th>
+      <th class="num-cell" data-tip="Average winning margin in games the team won.">Avg win margin</th>
+      <th class="num-cell" data-tip="Average losing margin in games the team lost.">Avg loss margin</th>
+      <th class="num-cell" data-tip="Average win margin minus average loss margin. Positive means wins are bigger than losses.">Net margin</th>
+    </tr></thead><tbody>
+    ${rows.map(x=>{ const net = (x.marginW!=null && x.marginL!=null) ? x.marginW-x.marginL : null;
+      return `<tr><td class="team-name">${currentTeamName(x.owner)}</td><td class="num-cell">${x.w}</td><td class="num-cell">${x.l}</td><td class="num-cell">${f(x.scoreW)}</td><td class="num-cell">${f(x.scoreL)}</td><td class="num-cell">${(x.scoreW!=null&&x.scoreL!=null)?(x.scoreW-x.scoreL).toFixed(1):'&mdash;'}</td><td class="num-cell">${f(x.marginW)}</td><td class="num-cell">${f(x.marginL)}</td><td class="num-cell ${net==null?'':net>=0?'luck-pos':'luck-neg'}">${sg(net)}</td></tr>`; }).join('')}
+    </tbody></table></div>
+    <p class="note" style="margin-top:6px">Regular season and playoff games both count; ties and Ryan Methot are left out. Click any column to sort.</p>
+  </div>`;
+}
+window.wlpSet = function(){
+  const y = document.getElementById('wlpYear'); if(y) window.WLP.year = y.value;
+  const w = document.getElementById('wlpWrap'); if(!w) return;
+  w.outerHTML = renderWinLossProfileHtml();
+  const nw = document.getElementById('wlpWrap'); if(nw) nw.querySelectorAll('table.sortable').forEach(makeSortable);
+};
+
 window.ppSet = function(bracket,k,v){
   window.PP_STATE[bracket][k]=v;
   const w=document.getElementById('ppWrap-'+bracket); if(w) w.outerHTML = renderPlayoffPointsHtml(bracket);
@@ -6626,6 +6715,13 @@ function renderRivalryIndexHtml(){
   const leader = p => p.winsA>=p.winsB ? p.ownerA : p.ownerB;
   const trailer = p => p.winsA>=p.winsB ? p.ownerB : p.ownerA;
   const seriesRecord = p => `${Math.max(p.winsA,p.winsB)}-${Math.min(p.winsA,p.winsB)}`;
+  const flagged = {}; computeRivalries().forEach(r=>{ flagged[[r.a,r.b].sort().join('|')] = r; });
+  const flagCell = p=>{
+    const r = flagged[p.ownerA+'|'+p.ownerB]; if(!r) return '';
+    const dom = currentTeamName(r.domId), domWins = r.domId===r.a ? r.aWins : r.bWins, other = r.meetings.length-domWins;
+    const tip = [`${dom} leads ${domWins}-${other}`].concat(r.milestones.map(m=>m.label+' ('+m.detail+')')).join('; ').replace(/"/g,'&quot;');
+    return `<span class="rv-flag" title="${tip}">Rivalry &middot; ${dom} ${domWins}-${other}</span>`;
+  };
   const card = (icon,title,names,ctx) => `<div class="card award-card">${icon}<div><div class="title">${title}</div><div class="val">${names}</div><div class="ctx">${ctx}</div></div></div>`;
   return `
     <div class="grid cols-3">
@@ -6635,9 +6731,9 @@ function renderRivalryIndexHtml(){
     </div>
     <div class="table-wrap" style="margin-top:12px">
     <table class="sortable">
-      <thead><tr><th>Matchup</th><th class="num-cell">Meetings</th><th>Record</th><th class="num-cell">Avg Margin</th><th class="num-cell" data-tip="Standard deviation of the margin across every meeting -- how much the series swings game to game.">Margin Swing</th></tr></thead>
+      <thead><tr><th>Matchup</th><th class="num-cell">Meetings</th><th>Record</th><th class="num-cell">Avg Margin</th><th class="num-cell" data-tip="Standard deviation of the margin across every meeting -- how much the series swings game to game.">Margin Swing</th><th data-tip="Flagged when the teams have met at least 4 times and one side's all-time win% is under .400 or over .600.">Rivalry</th></tr></thead>
       <tbody>
-        ${rivalries.map(p=>`<tr><td>${currentTeamName(p.ownerA)} vs ${currentTeamName(p.ownerB)}</td><td class="num-cell">${p.games}</td><td class="num-cell">${p.winsA}-${p.winsB}</td><td class="num-cell">${p.avgAbsMargin.toFixed(1)}</td><td class="num-cell">${p.marginStdev.toFixed(1)}</td></tr>`).join("")}
+        ${rivalries.map(p=>`<tr><td>${currentTeamName(p.ownerA)} vs ${currentTeamName(p.ownerB)}</td><td class="num-cell">${p.games}</td><td class="num-cell">${p.winsA}-${p.winsB}</td><td class="num-cell">${p.avgAbsMargin.toFixed(1)}</td><td class="num-cell">${p.marginStdev.toFixed(1)}</td><td>${flagCell(p)}</td></tr>`).join("")}
       </tbody>
     </table>
     </div>
@@ -6724,6 +6820,12 @@ function pageAwards(){
     <div class="section-title" style="margin-top:36px">Best &amp; Worst Teams of All Time <span class="sub">every completed team-season, ${FINAL_YEARS}, ranked</span></div>
     ${renderSeasonGradesSection('awards')}
 
+    <div class="section-title" style="margin-top:36px">Win &amp; Loss Profile <span class="sub">average score and margin in wins and in losses</span></div>
+    ${renderWinLossProfileHtml()}
+
+    <div class="section-title" style="margin-top:36px">Facing Top Weeks <span class="sub">times played against a player's top-3 started week of the season</span></div>
+    ${renderTopWeekFacedHtml()}
+
     <div class="section-title" style="margin-top:36px">League Leaders by Position <span class="sub">top 5 at a position, by season or career</span></div>
     ${renderLeagueLeadersSectionHtml()}
 
@@ -6743,11 +6845,7 @@ function pageAwards(){
     </table>
     </div>
 
-    <div id="jump-rivalry" class="section-title" style="margin-top:36px">Rivalry Index <span class="sub">every head-to-head pairing with 3+ meetings</span></div>
-    ${renderRivalryIndexHtml()}
-
     <div class="footnotes">
-      <p>Rivalry Index pools every regular-season and playoff meeting on file between the same two teams, current team names only. Margin Swing is the standard deviation of the margin across the series -- a high number means the series alternates between blowouts and nailbiters rather than staying close (or lopsided) every time.</p>
       <p>Career PPG, single-season scoring, and weeks-above-average are scoped to ${DATA_YEARS}, the only seasons with weekly and points data on record. Most Improved/Biggest Decline compare only consecutive seasons for the same owner. Playoff appearances and wins are restricted to real bracket qualifiers each year (4 teams in 2022 and 2023, 6 in 2024, 7 in 2025), excluding the non-qualifier consolation ladder. Every award refers to a franchise by its current team name, even if it happened under an older name.</p>
       <p>Record Book covers every all-time single-game and single-season best, ${DATA_YEARS} unless noted.</p>
       <p>Bench Management compares, for every week, what a team actually started to the best lineup it could have set at the same position counts it used that week. Sorted best (least left on the bench) to worst.</p>
@@ -6759,77 +6857,6 @@ function pageAwards(){
 
 function stripPlayerLabel(s){ return s.replace(/\s*\([^)]*\)\s*$/,'').trim(); }
 
-// Every player whose name contains the query: everywhere they were rostered
-// (year, owner, started points/games), every draft pick that selected them,
-// and every trade that moved them.
-function playerSearch(query){
-  const q = query.trim().toLowerCase();
-  if(q.length<2) return [];
-  const found = {};
-  Object.keys(PLAYER_SCORES).forEach(year=>{
-    const weeks = PLAYER_SCORES[year];
-    Object.keys(weeks).forEach(wk=>{
-      const teams = weeks[wk];
-      Object.keys(teams).forEach(teamName=>{
-        const owner = ownerForTeam(Number(year), teamName);
-        teams[teamName].forEach(p=>{
-          if(!p.name.toLowerCase().includes(q)) return;
-          found[p.name] = found[p.name] || {};
-          found[p.name][year] = found[p.name][year] || {};
-          const o = found[p.name][year][owner] = found[p.name][year][owner] || {pts:0, games:0};
-          if(!p.bench && p.pts!=null){ o.pts += p.pts; o.games++; }
-        });
-      });
-    });
-  });
-  const names = Object.keys(found).sort();
-  return names.slice(0,15).map(name=>{
-    const draftHits = [];
-    Object.keys(DRAFTS).forEach(year=>{
-      const picks = DRAFTS[year].picks;
-      if(!picks) return;
-      picks.forEach(p=>{ if(p.player===name) draftHits.push({year:Number(year), round:p.round, pick:p.pick, teamOwner:p.teamOwner}); });
-    });
-    const tradeHits = [];
-    TRADES.forEach(t=>{
-      if(t.sentA.some(s=>stripPlayerLabel(s)===name)) tradeHits.push({...t, direction:'A'});
-      if(t.sentB.some(s=>stripPlayerLabel(s)===name)) tradeHits.push({...t, direction:'B'});
-    });
-    tradeHits.sort((a,b)=>a.date.localeCompare(b.date));
-    return {name, rosterHistory: found[name], draftHits, tradeHits};
-  });
-}
-
-function renderPlayerSearchResults(query){
-  if(!query || query.trim().length<2) return `<p class="note">Type at least 2 characters.</p>`;
-  const results = playerSearch(query);
-  if(!results.length) return `<p class="note">No matches for "${query}".</p>`;
-  return results.map(r=>{
-    const yearsSorted = Object.keys(r.rosterHistory).map(Number).sort((a,b)=>a-b);
-    const rosterLines = yearsSorted.map(y=>
-      Object.keys(r.rosterHistory[y]).map(o=>{
-        const d = r.rosterHistory[y][o];
-        return `${y}: ${currentTeamName(o)} &mdash; ${d.pts.toFixed(1)} pts (${d.games} started game${d.games===1?'':'s'})`;
-      }).join('<br>')
-    ).join('<br>');
-    const draftLines = r.draftHits.map(d=>`${d.year} Draft: Rd ${d.round}, Pick ${d.pick} by ${currentTeamName(d.teamOwner)}`).join('<br>')
-      || '<span class="note">Not drafted in a tracked draft (2024&ndash;2025).</span>';
-    const tradeLines = r.tradeHits.map(t=>{
-      const from = t.direction==='A' ? t.teamA : t.teamB;
-      const to = t.direction==='A' ? t.teamB : t.teamA;
-      return `${t.date}: ${currentTeamName(from)} &rarr; ${currentTeamName(to)}`;
-    }).join('<br>') || '<span class="note">No trades on record.</span>';
-    return `<div class="card" style="margin-bottom:14px">
-      <div class="team-name" style="margin-bottom:8px">${r.name}</div>
-      <div class="note" style="font-weight:700;margin-bottom:2px">Rostered</div>
-      <div style="font-size:13px;margin-bottom:8px">${rosterLines}</div>
-      <div class="note" style="font-weight:700;margin-bottom:2px">Draft</div>
-      <div style="font-size:13px;margin-bottom:8px">${draftLines}</div>
-      <div class="note" style="font-weight:700;margin-bottom:2px">Trades</div>
-      <div style="font-size:13px">${tradeLines}</div>
-    </div>`;
-  }).join("");
-}
 
 // One season's worth of draft content -- the Draft Order table plus the
 // expandable Full Draft Board -- used inside the single season-filtered
@@ -6898,11 +6925,9 @@ function pageDraftTrades(){
 
   return `
     ${renderJumpNav([
-      {id:'jump-playersearch', label:'Player Search'},
       {id:'jump-capital', label:'Draft Capital Grades'},
       {id:'jump-draft', label:'Draft Board'}
     ])}
-    ${renderPlayerSearchHtml()}
 
     <div id="jump-capital" class="section-title" style="margin-top:20px">${iconSvg('draft')}Draft Capital Grades <span class="sub">pick it turned into, priced in the Site Model dynasty market</span></div>
     <p class="note" style="margin:-4px 0 10px">Different question than the Analytics page's draft grade: that one asks whether a pick outproduced its round at the time it was made. This one asks whether the player it turned into was (or still is) worth something. Pick a season above: 2024 and 2025 are frozen at that season's own end -- graded only against that year's own round-by-round field, not pooled across years -- and feed the "Draft" grade on each team's Franchise page (averaged with the production-based grade). The Live tab pools every past pick and prices it in today's market instead, moving week to week as the season plays out. Click any team to see the grade pick by pick.</p>
@@ -6957,55 +6982,155 @@ function playerGameLogForOwner(year, ownerId, playerName){
   return {pts, games: byWeek.length, byWeek, benchWeeks};
 }
 
-// Trade grade: for each side, pool EVERY started week of EVERY player they
-// RECEIVED into one combined dataset -- total started points and total
-// games -- and get that side's own rate (points started per game). Compared
-// against the OTHER side's own rate over the same kind of window, within
-// that trade's season only (no carryover into later years, per definition).
-// aDiff/bDiff is this ONE trade's own rate minus the other side's rate --
-// positive means that side won this trade. (The all-time, team-level Net
-// Value shown on the Trades page is NOT a sum of these per-trade diffs --
-// see teamTradeSummary() below, which pools every trade's points/games
-// together first and only then takes rates, so it can't disagree with its
-// own Value/Game the way summing per-trade rates could.) Returns null if the
-// trade's year has no weekly PLAYER_SCORES data to grade against.
-function gradeTrade(t){
-  if(!PLAYER_SCORES[t.year]) return null;
-  function stripLabel(s){ return s.replace(/\s*\([^)]*\)\s*$/,'').trim(); }
-  function combineSide(names, ownerId){
-    let pts = 0, games = 0, benchWeeks = 0;
-    const details = names.map(raw=>{
-      const name = stripLabel(raw);
-      const r = playerGameLogForOwner(t.year, ownerId, name);
-      pts += r.pts;
-      games += r.games;
-      benchWeeks += r.benchWeeks;
-      return {name, pts:r.pts, games:r.games, byWeek:r.byWeek, benchWeeks:r.benchWeeks};
+// ===== Trade value, in points above replacement (PAR) =====
+// A trade is judged on what each side actually got from it versus what it
+// gave up, in PAR: a started player-week is worth his points minus that
+// week's replacement line at his position (same weekly lines as Player WAR:
+// QB12, RB30, WR30, TE12, K12).
+//   RECEIVED  -- PAR from the players a team got, counted only while that
+//                owner still rosters them, starting the week the trade took
+//                effect and running through every later season until he
+//                leaves that roster. Started week = PAR (can be negative);
+//                benched week = 0 (the lost roster spot is the cost).
+//   GIVEN UP  -- PAR from the players a team sent away, counted in every
+//                week any other team starts them after the trade, wherever
+//                they end up.
+//   NET VALUE -- received minus given up. Draft picks are ignored.
+// The week a trade took effect comes from the rosters themselves (the first
+// week the player shows up with the new owner after sitting with the old
+// one); the calendar date is only the fallback.
+// 'anywhere' = a player a team gave up keeps counting against it wherever he goes
+// (the default); 'receiver' = only while the team that got him still has him.
+const TRADE_GIVEN_FOLLOW = 'anywhere';
+let _tradeReplCache = {}, _tradeRosterIdx = null;
+function tradeWeekRepl(year, wk){
+  const key = year+'|'+wk;
+  if(_tradeReplCache[key]) return _tradeReplCache[key];
+  const teams = (PLAYER_SCORES[year]||{})[wk] || {};
+  const pool = {};
+  Object.values(teams).forEach(arr=>arr.forEach(p=>{ if(p.pos!=='D/ST' && p.pts!=null) (pool[p.pos]=pool[p.pos]||[]).push(p.pts); }));
+  const line = {};
+  Object.keys(WAR_CFG.replRank).forEach(pos=>{
+    const a = (pool[pos]||[]).slice().sort((x,y)=>y-x);
+    line[pos] = a.length ? a[Math.min(WAR_CFG.replRank[pos], a.length)-1] : null;
+  });
+  return _tradeReplCache[key] = line;
+}
+function tradeRosterIndex(){
+  if(_tradeRosterIdx) return _tradeRosterIdx;
+  const by = {};
+  Object.keys(PLAYER_SCORES).map(Number).forEach(year=>{
+    Object.keys(PLAYER_SCORES[year]).map(Number).forEach(wk=>{
+      Object.entries(PLAYER_SCORES[year][wk]).forEach(([team,arr])=>{
+        const owner = ownerForTeam(year, team); if(!owner) return;
+        arr.forEach(p=>{ (by[p.name]=by[p.name]||[]).push({year, wk, owner, pos:p.pos, pts:p.pts, bench:!!p.bench}); });
+      });
     });
-    return {pts, games, benchWeeks, rate: games ? pts/games : 0, details};
+  });
+  Object.values(by).forEach(a=>a.sort((x,y)=>x.year-y.year||x.wk-y.wk));
+  return _tradeRosterIdx = by;
+}
+function tradeAssetParse(raw){
+  const s = String(raw).trim();
+  const m = s.match(/^(.+?)\s\([A-Z]{2,4}\s([A-Z\/]+)\)$/);
+  if(m) return {name:m[1].trim(), pos:m[2]};
+  if(/\b(19|20)\d\d\b.*\b(round|1st|2nd|3rd|\dth)\b/i.test(s) || /^\d{4}\s/.test(s)) return null; // draft pick
+  return {name:s.replace(/\s*\([^)]*\)\s*$/,'').trim(), pos:null};
+}
+function tradeCalendarWeek(t){
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(t.date||'')) return null;
+  const y = t.year, lab = new Date(Date.UTC(y,8,1));
+  while(lab.getUTCDay()!==1) lab.setUTCDate(lab.getUTCDate()+1);       // Labor Day
+  const kick = new Date(lab); kick.setUTCDate(kick.getUTCDate()+3);      // Thursday after
+  const d = new Date(t.date+'T00:00:00Z');
+  return Math.max(1, Math.floor((d-kick)/(7*864e5)) + 2);
+}
+function tradeRowsFor(raw){
+  const a = tradeAssetParse(raw); if(!a) return null;
+  const rows = (tradeRosterIndex()[a.name]||[]).filter(r=>!a.pos || r.pos===a.pos);
+  return {a, rows};
+}
+function tradeStartWeek(t){
+  const found = [];
+  [[t.sentA,t.teamB,t.teamA],[t.sentB,t.teamA,t.teamB]].forEach(([list,recv,giver])=>(list||[]).forEach(raw=>{
+    const r = tradeRowsFor(raw); if(!r) return;
+    for(let i=1;i<r.rows.length;i++){
+      const x = r.rows[i], p = r.rows[i-1];
+      if(x.year===t.year && p.year===t.year && x.owner===recv && p.owner===giver){ found.push(x.wk); break; }
+    }
+  }));
+  const cal = tradeCalendarWeek(t);
+  if(cal!=null){
+    const near = found.filter(w=>Math.abs(w-cal)<=2).sort((a,b)=>Math.abs(a-cal)-Math.abs(b-cal));
+    return near.length ? near[0] : cal;
   }
-  const aReceived = combineSide(t.sentB, t.teamA); // what teamA got, for teamA
-  const bReceived = combineSide(t.sentA, t.teamB); // what teamB got, for teamB
-  return {
-    aGainedPts: aReceived.pts, aGainedGames: aReceived.games, aValuePerGame: aReceived.rate, aBenchWeeks: aReceived.benchWeeks, aDetails: aReceived.details,
-    bGainedPts: bReceived.pts, bGainedGames: bReceived.games, bValuePerGame: bReceived.rate, bBenchWeeks: bReceived.benchWeeks, bDetails: bReceived.details,
-    aDiff: aReceived.rate - bReceived.rate, bDiff: bReceived.rate - aReceived.rate
+  return found.length ? Math.min(...found) : null;
+}
+const _tradeGradeMemo = new Map();
+function gradeTrade(t, opts){
+  const maxYear = (opts && opts.maxYear) || 9999;
+  const memoKey = maxYear;
+  let m = _tradeGradeMemo.get(t); if(!m){ m = {}; _tradeGradeMemo.set(t, m); }
+  if(m[memoKey]!==undefined) return m[memoKey];
+  if(!PLAYER_SCORES[t.year]) return m[memoKey] = null;
+  const startWk = tradeStartWeek(t);
+  if(startWk==null) return m[memoKey] = null;
+  const startKey = t.year*100 + startWk;
+  function side(received, giver, recvOwner, partnerOwner){
+    // received: assets this owner got; giver: assets this owner sent away
+    const recv = {par:0, games:0, bench:0, rows:[]}, gave = {par:0, games:0, rows:[]};
+    const recvDetails = [], gaveDetails = [];
+    received.forEach(raw=>{
+      const r = tradeRowsFor(raw); if(!r) return;
+      const d = {name:r.a.name, par:0, games:0, bench:0, byWeek:[]};
+      let on = false;
+      for(const x of r.rows){
+        if(x.year>maxYear) break;
+        if(x.year*100+x.wk < startKey) continue;
+        if(x.owner!==recvOwner){ if(on) break; else continue; }
+        on = true;
+        if(x.pts==null) continue;
+        const line = tradeWeekRepl(x.year, x.wk)[x.pos];
+        if(x.bench){ d.bench++; d.byWeek.push({year:x.year, week:x.wk, pos:x.pos, pts:x.pts, par:0, bench:true}); continue; }
+        if(line==null) continue;
+        const par = x.pts - line;
+        d.par += par; d.games++; d.byWeek.push({year:x.year, week:x.wk, pos:x.pos, pts:x.pts, par, bench:false});
+      }
+      recv.par += d.par; recv.games += d.games; recv.bench += d.bench; recvDetails.push(d);
+    });
+    giver.forEach(raw=>{
+      const r = tradeRowsFor(raw); if(!r) return;
+      const d = {name:r.a.name, par:0, games:0, byWeek:[]};
+      for(const x of r.rows){
+        if(x.year>maxYear) break;
+        if(x.year*100+x.wk < startKey) continue;
+        if(x.owner===recvOwner || x.bench || x.pts==null) continue;
+        if(TRADE_GIVEN_FOLLOW==='receiver' && x.owner!==partnerOwner) break;
+        const line = tradeWeekRepl(x.year, x.wk)[x.pos]; if(line==null) continue;
+        const par = x.pts - line;
+        d.par += par; d.games++; d.byWeek.push({year:x.year, week:x.wk, pos:x.pos, pts:x.pts, par, owner:x.owner});
+      }
+      gave.par += d.par; gave.games += d.games; gaveDetails.push(d);
+    });
+    return {recv, gave, recvDetails, gaveDetails, net: recv.par - gave.par};
+  }
+  const A = side(t.sentB||[], t.sentA||[], t.teamA, t.teamB), B = side(t.sentA||[], t.sentB||[], t.teamB, t.teamA);
+  const live = currentSeasonInProgressYear();
+  const out = {
+    startYear:t.year, startWeek:startWk, inProgress: live!=null && t.year===live,
+    aRecvPar:A.recv.par, aRecvGames:A.recv.games, aBenchWeeks:A.recv.bench, aGivenPar:A.gave.par, aGivenGames:A.gave.games, aNet:A.net,
+    bRecvPar:B.recv.par, bRecvGames:B.recv.games, bBenchWeeks:B.recv.bench, bGivenPar:B.gave.par, bGivenGames:B.gave.games, bNet:B.net,
+    aDetails:A.recvDetails, aGaveDetails:A.gaveDetails, bDetails:B.recvDetails, bGaveDetails:B.gaveDetails,
+    aDiff:A.net, bDiff:B.net, margin: Math.abs(A.net-B.net)
   };
+  return m[memoKey] = out;
 }
 
-// One team's whole trade history (optionally restricted to a set of years --
-// pass null for all-time). Everything here is built from just two pooled
-// totals: every started point and started game from every player this team
-// has ever RECEIVED in a trade (-> Value/Game), and every started point and
-// game from every player this team has ever GIVEN UP, measured on the roster
-// that actually got them (-> the rate given up). Net Value is simply
-// Value/Game minus that given-up rate -- both sides of the comparison are
-// pooled the SAME way, so (unlike summing each trade's own diff) Value/Game
-// and Net Value can never point in different directions for a mysterious
-// reason; Net Value being negative always means the given-up rate was
-// higher than the gained rate, full stop.
+// One team's whole trade history (optionally limited to some seasons of trades --
+// pass null for all of them). Totals first, then rates, so the columns can't
+// disagree with each other.
 function teamTradeSummary(owner, yearsFilter){
-  let trades=0, gainedPts=0, gainedGames=0, givenPts=0, givenGames=0, benchWeeks=0;
+  let trades=0, recvPar=0, recvGames=0, gavePar=0, gaveGames=0, benchWeeks=0, inProgress=0;
   TRADES.forEach(t=>{
     if(yearsFilter && !yearsFilter.includes(t.year)) return;
     if(t.teamA!==owner && t.teamB!==owner) return;
@@ -7013,20 +7138,31 @@ function teamTradeSummary(owner, yearsFilter){
     if(!g) return;
     trades++;
     const isA = t.teamA===owner;
-    gainedPts += isA ? g.aGainedPts : g.bGainedPts;
-    gainedGames += isA ? g.aGainedGames : g.bGainedGames;
-    givenPts += isA ? g.bGainedPts : g.aGainedPts; // what the OTHER side got is what this owner gave up
-    givenGames += isA ? g.bGainedGames : g.aGainedGames;
+    recvPar += isA ? g.aRecvPar : g.bRecvPar;   recvGames += isA ? g.aRecvGames : g.bRecvGames;
+    gavePar += isA ? g.aGivenPar : g.bGivenPar; gaveGames += isA ? g.aGivenGames : g.bGivenGames;
     benchWeeks += isA ? g.aBenchWeeks : g.bBenchWeeks;
+    if(g.inProgress) inProgress++;
   });
-  const valuePerGame = gainedGames ? gainedPts/gainedGames : 0;
-  const givenRate = givenGames ? givenPts/givenGames : 0;
+  const net = recvPar - gavePar;
   return {
-    owner, trades, startedPtsGained: gainedPts, gainedGames,
-    valuePerGame, givenRate, givenPts, givenGames,
-    netValue: valuePerGame - givenRate,
-    benchWeeks
+    owner, trades, inProgress, recvPar, gavePar, recvGames, gaveGames,
+    valuePerGame: recvGames ? recvPar/recvGames : 0, givenRate: gaveGames ? gavePar/gaveGames : 0,
+    netValue: net, netPerTrade: trades ? net/trades : 0, benchWeeks,
+    startedPtsGained: recvPar, givenPts: gavePar, givenGames: gaveGames, gainedGames: recvGames
   };
+}
+// Every graded trade, one row per side (so "best" and "worst" can both be read
+// off the same list).
+function tradeSideRows(){
+  const rows = [];
+  TRADES.forEach(t=>{
+    const g = gradeTrade(t); if(!g) return;
+    [[t.teamA, t.teamB, g.aNet, g.aRecvPar, g.aGivenPar, t.sentB, t.sentA, g.aRecvGames, g.aGivenGames],
+     [t.teamB, t.teamA, g.bNet, g.bRecvPar, g.bGivenPar, t.sentA, t.sentB, g.bRecvGames, g.bGivenGames]].forEach(([owner, partner, net, rp, gp, got, gave, rg, gg])=>{
+      rows.push({t, owner, partner, net, recvPar:rp, gavePar:gp, got, gave, recvGames:rg, gaveGames:gg, inProgress:g.inProgress});
+    });
+  });
+  return rows;
 }
 
 /* ============ TRADE FINDER (build-your-own trade query) ============ */
@@ -7043,9 +7179,9 @@ function tradeFinderRows(){
       ownerA:t.teamA, ownerB:t.teamB,
       teamA:currentTeamName(t.teamA), teamB:currentTeamName(t.teamB),
       sentA:t.sentA||[], sentB:t.sentB||[],
-      aValuePerGame: g ? g.aValuePerGame : null,
-      bValuePerGame: g ? g.bValuePerGame : null,
-      diff: g ? g.aDiff : null,
+      aValuePerGame: g ? g.aNet : null,
+      bValuePerGame: g ? g.bNet : null,
+      diff: g ? g.aNet - g.bNet : null,
       note: t.note||null
     };
   });
@@ -7075,7 +7211,7 @@ function renderTradeFinderTable(rows){
     <table class="sortable table-compact">
       <thead><tr>
         <th>Date</th><th>Team A</th><th>Sent by A</th><th>Team B</th><th>Sent by B</th>
-        <th>A Value/Gm</th><th>B Value/Gm</th><th>Diff (A&minus;B)</th>
+        <th>A Net PAR</th><th>B Net PAR</th><th>Diff (A&minus;B)</th>
       </tr></thead>
       <tbody>
         ${rows.map(r=>`<tr>
@@ -7241,23 +7377,61 @@ function renderTradeValueGradeHtml(){
 function renderTeamTradeLeaderboardHtml(){
   const rows = computeTeamTradeLeaderboard();
   if(!rows.length) return `<p class="note">No graded trades yet.</p>`;
+  const sg = v=>(v>0?'+':v<0?'\u2212':'')+Math.abs(v).toFixed(1);
   return `
     <div class="table-wrap">
-    <table class="sortable">
-      <thead><tr><th>Team</th><th class="num-cell">Trade Count</th><th class="num-cell">Started Points Gained</th><th class="num-cell">Games Not Started by Traded for Players</th><th class="num-cell">Value per Game</th><th class="num-cell">Net Value</th></tr></thead>
+    <table class="sortable table-compact">
+      <thead><tr>
+        <th>Team</th>
+        <th class="num-cell" data-tip="Trades this team was part of that can be graded.">Trades</th>
+        <th class="num-cell" data-tip="Points above replacement from every player this team got, counted only while it kept him on its roster. Started weeks only; a benched week is 0.">PAR Received</th>
+        <th class="num-cell" data-tip="Points above replacement from every player this team sent away, counted whenever any other team started him after the trade.">PAR Given Up</th>
+        <th class="num-cell" data-tip="PAR Received minus PAR Given Up, summed over every trade. Positive means the team came out ahead.">Net Value</th>
+        <th class="num-cell" data-tip="Net Value divided by trades.">Net / Trade</th>
+        <th class="num-cell" data-tip="Started games from the players this team got, and started games from the players it gave up.">Games In / Out</th>
+        <th class="num-cell" data-tip="Weeks a player this team traded for sat on its bench.">Benched Wks</th>
+      </tr></thead>
       <tbody>
         ${rows.map(r=>`<tr>
-          <td class="team-name">${currentTeamName(r.owner)}</td>
+          <td class="team-name">${currentTeamName(r.owner)}${r.inProgress?` <span class="note" data-tip="${r.inProgress} of these trades happened this season and are still being graded.">*</span>`:''}</td>
           <td class="num-cell">${r.trades}</td>
-          <td class="num-cell">${r.startedPtsGained.toFixed(1)}</td>
+          <td class="num-cell">${r.recvPar.toFixed(1)}</td>
+          <td class="num-cell">${r.gavePar.toFixed(1)}</td>
+          <td class="num-cell ${r.netValue>0?'luck-pos':r.netValue<0?'luck-neg':''}" style="font-weight:700">${sg(r.netValue)}</td>
+          <td class="num-cell ${r.netPerTrade>0?'luck-pos':r.netPerTrade<0?'luck-neg':''}">${sg(r.netPerTrade)}</td>
+          <td class="num-cell">${r.gainedGames} / ${r.givenGames}</td>
           <td class="num-cell ${r.benchWeeks>0?'luck-neg':''}">${r.benchWeeks}</td>
-          <td class="num-cell">${r.valuePerGame.toFixed(2)}</td>
-          <td class="num-cell ${r.netValue>0?'luck-pos':r.netValue<0?'luck-neg':''}">${r.netValue>0?'+':''}${r.netValue.toFixed(2)}</td>
         </tr>`).join("")}
       </tbody>
     </table>
     </div>
+    <p class="note" data-keep="1" style="margin-top:6px">* includes trades from the season in progress, which keep updating weekly.</p>
   `;
+}
+
+// Best and worst single sides of any trade, by Net Value. Top 10 shown, the rest
+// behind "Show all".
+window.tradeShowAll = function(btn){
+  const t = btn.parentNode.querySelector('table'); if(!t) return;
+  const open = t.classList.toggle('show-all');
+  btn.textContent = open ? 'Show top 10' : 'Show all';
+};
+function renderBestWorstTradesHtml(){
+  const rows = tradeSideRows();
+  if(!rows.length) return '';
+  const sg = v=>(v>0?'+':v<0?'\u2212':'')+Math.abs(v).toFixed(1);
+  const mk = (list,title)=>`
+    <div>
+      <div class="note" style="font-weight:700;margin-bottom:6px">${title}</div>
+      <div class="table-wrap"><table class="table-compact bw-trades">
+        <thead><tr><th class="num-cell">#</th><th>Team</th><th>Date</th><th>Got</th><th>Gave</th><th class="num-cell" data-tip="PAR received minus PAR given up for this side of the trade.">Net</th></tr></thead>
+        <tbody>${list.map((r,i)=>`<tr class="${i>=10?'bw-extra':''}"><td class="num-cell">${i+1}</td><td class="team-name">${currentTeamName(r.owner)}</td><td>${r.t.date||r.t.year}${r.inProgress?' *':''}</td><td style="font-size:12px">${r.got.map(stripPlayerLabel).join(', ')}</td><td style="font-size:12px">${r.gave.map(stripPlayerLabel).join(', ')}</td><td class="num-cell ${r.net>0?'luck-pos':'luck-neg'}" style="font-weight:700">${sg(r.net)}</td></tr>`).join('')}</tbody>
+      </table></div>
+      ${list.length>10?`<button class="toggle-btn" style="margin-top:6px" onclick="tradeShowAll(this)">Show all</button>`:''}
+    </div>`;
+  const best = rows.slice().sort((a,b)=>b.net-a.net), worst = rows.slice().sort((a,b)=>a.net-b.net);
+  return `<div class="grid cols-2">${mk(best,'Best trades')}${mk(worst,'Worst trades')}</div>
+    <p class="note" data-keep="1" style="margin-top:6px">One row per team per trade, ranked on Net Value in PAR. The single best and worst earn the Best Trade and Worst Trade trophies (finished seasons only). * = season in progress.</p>`;
 }
 
 function renderTradeLeaderboardHtml(year){
@@ -7265,10 +7439,10 @@ function renderTradeLeaderboardHtml(year){
   const graded = yearTrades.map(t=>{
     const grade = gradeTrade(t);
     if(!grade) return null;
-    const aWon = grade.aDiff >= grade.bDiff;
+    const aWon = grade.aNet >= grade.bNet;
     return {
-      t, margin: Math.abs(grade.aDiff),
-      winner: aWon ? t.teamA : t.teamB, winnerDiff: aWon ? grade.aDiff : grade.bDiff,
+      t, margin: Math.abs(grade.aNet-grade.bNet),
+      winner: aWon ? t.teamA : t.teamB, winnerDiff: aWon ? grade.aNet : grade.bNet,
       loser: aWon ? t.teamB : t.teamA, loserDiff: aWon ? grade.bDiff : grade.aDiff
     };
   }).filter(Boolean).sort((a,b)=>b.margin-a.margin);
@@ -7295,10 +7469,10 @@ function renderTradeLeaderboardHtml(year){
         ">
           <td>${g.t.date}</td>
           <td class="team-name">${currentTeamName(g.winner)}</td>
-          <td class="num-cell luck-pos">${g.winnerDiff>0?'+':''}${g.winnerDiff.toFixed(2)}/g</td>
+          <td class="num-cell luck-pos">${g.winnerDiff>0?'+':''}${g.winnerDiff.toFixed(1)}</td>
           <td class="team-name">${currentTeamName(g.loser)}</td>
-          <td class="num-cell luck-neg">${g.loserDiff>0?'+':''}${g.loserDiff.toFixed(2)}/g</td>
-          <td class="num-cell">${g.margin.toFixed(2)}</td>
+          <td class="num-cell luck-neg">${g.loserDiff>0?'+':''}${g.loserDiff.toFixed(1)}</td>
+          <td class="num-cell">${g.margin.toFixed(1)}</td>
         </tr>
         <tr class="tl-detail-row" id="tldetail-${year}-${i}" style="display:none;">
           <td colspan="6" style="background:var(--panel2);font-size:13px;line-height:1.6;padding:10px 14px;">
@@ -7771,460 +7945,6 @@ function renderPositionSurplusReportHtml(){
       </tbody>
     </table>
     </div>
-  `;
-}
-
-function renderTradeCalcTeamOptions(selectedId){
-  return allOwnerIdsSorted().filter(id=>id!=="rm2").map(id=>`<option value="${id}" ${id===selectedId?'selected':''}>${currentTeamName(id)}</option>`).join("");
-}
-
-// Values are standardized on a 100.0-pivot index, so they always print
-// with one decimal.
-function formatTradeValue(value){
-  return value.toFixed(1);
-}
-
-// Each side's current picks, keyed by player name, independent of whatever
-// the search box happens to be showing right now -- so picking a player
-// doesn't require their row to stay visible in a filtered list. Picks for
-// a side not currently active (see _tcSides) simply don't exist yet.
-let _tcSelected = { A: new Map(), B: new Map() };
-// Which sides are active, in display order -- ['A','B'] for a normal
-// two-team trade, ['A','B','C'] once a third team's been added. Each
-// selected player's `dest` field (the side they're going TO) only matters
-// once there are 3+ sides; with exactly 2, a player's destination is
-// always "whichever side isn't theirs," so it's inferred rather than
-// stored.
-let _tcSides = ['A', 'B'];
-// Which owner is picked for each active side -- the source of truth (not
-// the <select> element itself), so a destination dropdown can show a
-// team's name without having to read another side's DOM.
-let _tcSideOwner = {};
-
-function renderTradeCalcPlayerRowHtml(side, p, checked){
-  const info = tradeCalcPlayerValueInfo(p.name, p.pos, p.bench);
-  const rankLabel = info.rank ? ' #'+info.rank : '';
-  return `
-    <label style="display:flex;justify-content:space-between;gap:8px;font-size:12px;padding:3px 0;cursor:pointer;">
-      <span><input type="checkbox" data-name="${p.name}" data-pos="${p.pos}" data-bench="${p.bench?1:0}" ${checked?'checked':''} style="margin-right:6px;vertical-align:middle">${p.name} <span class="note">(${p.pos}${rankLabel}${p.bench?', bench':''})</span></span>
-      <span class="note" style="white-space:nowrap">${formatTradeValue(info.value)}</span>
-    </label>`;
-}
-
-// Search results for one side's box -- empty until something's typed, so
-// the panel opens on a search bar rather than dumping a whole roster.
-function renderTradeCalcSearchResultsHtml(side, ownerId, query){
-  const q = (query||'').trim().toLowerCase();
-  if(!q) return `<p class="note" style="font-size:12px;margin:4px 0 0">Type a player's name to add them.</p>`;
-  const selected = _tcSelected[side];
-  const matches = tradeCalcRoster(ownerId).filter(p=>p.name.toLowerCase().includes(q));
-  if(!matches.length) return `<p class="note" style="font-size:12px;margin:4px 0 0">No match on this roster.</p>`;
-  return matches.slice(0,8).map(p=>renderTradeCalcPlayerRowHtml(side, p, selected.has(p.name))).join("");
-}
-
-// The chips for whatever's actually been added to this side, regardless of
-// what the search box is currently showing.
-function renderTradeCalcSelectedHtml(side){
-  const selected = [..._tcSelected[side].values()];
-  if(!selected.length) return `<p class="note" style="font-size:12px;margin:0">Nothing added yet.</p>`;
-  const otherSides = _tcSides.filter(s=>s!==side);
-  const showDest = _tcSides.length>=3;
-  return selected.map(p=>{
-    const info = tradeCalcPlayerValueInfo(p.name, p.pos, p.bench);
-    const dest = p.dest || otherSides[0];
-    const destSelect = showDest ? `
-      <select class="tc-dest-select" data-side="${side}" data-name="${p.name}" style="font-size:11px;margin-left:6px">
-        ${otherSides.map(s=>`<option value="${s}" ${dest===s?'selected':''}>&rarr; ${currentTeamName(_tcSideOwner[s])}</option>`).join("")}
-      </select>` : '';
-    return `
-    <div class="tc-chip" data-name="${p.name}">
-      <span>${p.name} <span class="note">(${p.pos}${p.bench?', bench':''})</span> <span class="note">${formatTradeValue(info.value)}</span>${destSelect}</span>
-      <button type="button" class="tc-chip-remove" data-side="${side}" data-name="${p.name}" aria-label="Remove ${p.name}">&times;</button>
-    </div>`;
-  }).join("");
-}
-
-function renderTradeCalcPanelHtml(side, defaultOwner){
-  // Suggest a Package matches one side's total against "the other side" --
-  // unambiguous for a 2-team trade, not for a 3-team one, so it's only
-  // offered when there are exactly two sides.
-  const showSuggest = _tcSides.length===2;
-  return `
-    <div>
-      <select id="tcTeam${side}" style="margin-bottom:10px;width:100%">${renderTradeCalcTeamOptions(defaultOwner)}</select>
-      <div class="note" style="font-weight:700;margin-bottom:2px">Sends:</div>
-      <div id="tcSelected${side}" class="tc-selected-list">${renderTradeCalcSelectedHtml(side)}</div>
-      <input type="text" id="tcSearch${side}" class="tc-search-input" placeholder="Search ${currentTeamName(defaultOwner)}'s roster&hellip;" style="width:100%;margin-top:8px;">
-      <div id="tcRoster${side}" class="tc-roster-list" style="max-height:200px;overflow-y:auto;padding-right:4px;margin-top:2px;">${renderTradeCalcSearchResultsHtml(side, defaultOwner, '')}</div>
-      ${showSuggest ? `<button type="button" class="toggle-btn tc-suggest-btn" data-side="${side}" style="margin-top:8px;width:100%">Suggest a Package to Match &rarr;</button>
-      <div id="tcSuggestMsg${side}" class="note" style="margin-top:4px;font-size:11px;min-height:14px"></div>` : ''}
-    </div>
-  `;
-}
-
-// What `side` currently gets from the OTHER active sides' picks. With
-// exactly 2 sides a player's destination is always "the other side," so it
-// doesn't need to be stored; with 3, it's read off each pick's own `dest`
-// (defaulting to the first other side if somehow unset).
-function tradeCalcSideReceivedTotal(side){
-  let total = 0;
-  _tcSides.forEach(s=>{
-    if(s===side) return;
-    _tcSelected[s].forEach(p=>{
-      const dest = p.dest || (_tcSides.length===2 ? side : _tcSides.filter(x=>x!==s)[0]);
-      if(dest===side) total += tradeCalcPlayerValue(p.name, p.pos, p.bench);
-    });
-  });
-  return total;
-}
-
-function renderTradeCalcResultHtml(){
-  const totals = _tcSides.map(side=>({
-    side, owner: _tcSideOwner[side],
-    sent: tradeCalcSideTotal(side),
-    received: tradeCalcSideReceivedTotal(side)
-  }));
-  const pool = totals.reduce((a,t)=>a+t.sent,0);
-  const owners = new Set(totals.map(t=>t.owner));
-  const duplicateTeams = owners.size < totals.length;
-
-  if(totals.length===2){
-    const [a,b] = totals;
-    const shareA = pool ? (a.sent/pool*100) : 50;
-    const diffPct = pool ? Math.abs(a.sent-b.sent)/Math.max(a.sent,b.sent,1)*100 : 0;
-    const fair = pool>0 && diffPct<=10;
-    const favored = a.sent===b.sent ? null : (a.sent>b.sent ? a.owner : b.owner);
-    let verdict;
-    if(pool===0) verdict = `<span class="note">Add players to either side to evaluate the trade.</span>`;
-    else if(duplicateTeams) verdict = `<span class="note">Pick two different teams to run a trade.</span>`;
-    else if(fair) verdict = `Fair Trade <span class="note">(within 10%)</span>`;
-    else verdict = `${currentTeamName(favored)} favored by ${formatTradeValue(Math.abs(a.sent-b.sent))} <span class="note">(${diffPct.toFixed(0)}%)</span>`;
-    return `
-      <div style="display:flex;justify-content:space-between;font-size:14px;font-weight:700;margin-bottom:6px">
-        <span>${currentTeamName(a.owner)} <span class="note" style="font-weight:400">sends value</span> ${formatTradeValue(a.sent)}</span>
-        <span>${currentTeamName(b.owner)} <span class="note" style="font-weight:400">sends value</span> ${formatTradeValue(b.sent)}</span>
-      </div>
-      <div class="tc-bar-track">
-        <div class="tc-bar-fair-zone"></div>
-        <div class="tc-bar-needle" style="left:${shareA.toFixed(1)}%"></div>
-      </div>
-      <p class="note" style="text-align:center;margin-top:10px;font-weight:700;font-size:13px;color:${fair?'var(--green)':'var(--gold-deep)'}">${verdict}</p>
-    `;
-  }
-
-  // 3 teams: no single bar captures a 3-way deal, so show each side's own
-  // sent/received/net instead.
-  const maxAbsNet = Math.max(0, ...totals.map(t=>Math.abs(t.received-t.sent)));
-  const fair = pool>0 && !duplicateTeams && (maxAbsNet/Math.max(pool,1)*100)<=10;
-  let footer;
-  if(pool===0) footer = `<span class="note">Add players on any side to evaluate the trade.</span>`;
-  else if(duplicateTeams) footer = `<span class="note">Pick three different teams to run a trade.</span>`;
-  else if(fair) footer = `Fair Trade <span class="note">(every side's net within 10% of total value in play)</span>`;
-  else footer = `Lopsided <span class="note">(one side nets more than 10% of total value in play)</span>`;
-  return `
-    <div class="grid cols-3" style="gap:12px">
-      ${totals.map(t=>{
-        const net = t.received - t.sent;
-        const color = net>0 ? 'var(--green)' : (net<0 ? 'var(--gold-deep)' : 'inherit');
-        return `
-        <div class="card" style="padding:10px 12px;text-align:center">
-          <div class="team-name" style="font-size:13px">${currentTeamName(t.owner)}</div>
-          <div class="note" style="margin-top:4px">Sends ${formatTradeValue(t.sent)} &middot; Receives ${formatTradeValue(t.received)}</div>
-          <div style="font-weight:700;margin-top:4px;color:${color}">${net>0?'+':''}${formatTradeValue(net)}</div>
-        </div>`;
-      }).join("")}
-    </div>
-    <p class="note" style="text-align:center;margin-top:10px;font-weight:700;font-size:13px;color:${fair?'var(--green)':'var(--gold-deep)'}">${footer}</p>
-  `;
-}
-
-// The "+ Add a Third Team" / "- Remove Third Team" toggle above the panels.
-function renderTradeSideControlsHtml(){
-  return _tcSides.length>=3
-    ? `<button type="button" id="tcRemoveThird" class="toggle-btn">&minus; Remove Third Team</button>`
-    : `<button type="button" id="tcAddThird" class="toggle-btn">+ Add a Third Team</button>`;
-}
-
-// Adds a third side to an in-progress trade. Existing picks keep flowing
-// to whichever side they already went to (2-side math is unchanged); the
-// new side starts empty and everyone's destination can be reassigned from
-// its chip's dropdown.
-function addThirdTeam(){
-  if(_tcSides.length>=3) return;
-  _tcSides.push('C');
-  if(!_tcSelected.C) _tcSelected.C = new Map();
-  _tcSides.forEach(s=>{
-    if(s==='C') return;
-    _tcSelected[s].forEach(p=>{ if(!p.dest) p.dest = _tcSides.find(x=>x!==s && x!=='C'); });
-  });
-  renderPage();
-}
-
-// Drops the third side. Its own picks go with it; anything left on the
-// other two sides has its destination cleared so it falls back to the
-// ordinary 2-side inference rather than possibly still pointing at the
-// side that just disappeared.
-function removeThirdTeam(){
-  if(_tcSides.length<3) return;
-  const removed = _tcSides.pop();
-  delete _tcSelected[removed];
-  delete _tcSideOwner[removed];
-  _tcSides.forEach(s=>{ _tcSelected[s].forEach(p=>{ delete p.dest; }); });
-  renderPage();
-}
-
-function renderTradeCalculatorHtml(){
-  const owners = allOwnerIdsSorted().filter(id=>id!=="rm2");
-  const preferred = {A:'bc', B:'jt', C:'mm'};
-  const used = new Set();
-  _tcSides.forEach(side=>{
-    let pick = _tcSideOwner[side];
-    if(!pick || used.has(pick)){
-      pick = (preferred[side] && !used.has(preferred[side])) ? preferred[side] : owners.find(id=>!used.has(id));
-    }
-    _tcSideOwner[side] = pick;
-    used.add(pick);
-  });
-  return `
-    <div class="card" style="margin-bottom:24px;padding:16px">
-      <div style="text-align:right;margin-bottom:14px">${renderTradeSideControlsHtml()}</div>
-      <div class="grid cols-${_tcSides.length}" style="gap:20px">
-        ${_tcSides.map(side=>renderTradeCalcPanelHtml(side, _tcSideOwner[side])).join("")}
-      </div>
-      <div id="tcResult" style="margin-top:20px">${renderTradeCalcResultHtml()}</div>
-    </div>
-    <ul class="note" style="margin:-10px 0 24px;padding-left:18px;line-height:1.6">
-      <li>100.0 = exactly average at that position, for every position, so a QB and a TE compare directly.</li>
-      <li>Scarcer positions get a bigger boost for the same above-average performance; WR is the 1.0 baseline.</li>
-      <li>Being above average pays off on a curve, not a straight line &mdash; truly elite production is worth disproportionately more.</li>
-      <li>Anyone on their own team's current bench is knocked down another 15%.</li>
-      <li>Values floor at 10.0 so nobody hits zero.</li>
-      <li>"Suggest a Package to Match" sticks to real pieces &mdash; no stacking bench filler, nothing under 50.0 &mdash; and only runs for a 2-team trade.</li>
-      <li>"+ Add a Third Team" turns this into a 3-team trade; each picked player gets a destination dropdown once there are three sides.</li>
-      <li>Draft picks aren't included; this league's bylaws don't allow trading them.</li>
-    </ul>
-  `;
-}
-
-// Re-renders both sides' selected-chip lists and search results in place
-// (fresh prices, current checked state) without touching the search text
-// or which players are picked -- used whenever a selection changes.
-function refreshTradeCalcSideLists(side){
-  const teamSel = document.getElementById('tcTeam'+side);
-  const searchInput = document.getElementById('tcSearch'+side);
-  const selectedEl = document.getElementById('tcSelected'+side);
-  const resultsEl = document.getElementById('tcRoster'+side);
-  if(selectedEl) selectedEl.innerHTML = renderTradeCalcSelectedHtml(side);
-  if(resultsEl && teamSel) resultsEl.innerHTML = renderTradeCalcSearchResultsHtml(side, teamSel.value, searchInput?searchInput.value:'');
-  wireTradeCalcResultCheckboxes(side);
-  wireTradeCalcChipRemovers(side);
-  wireTradeCalcDestSelectors(side);
-}
-
-// Clears one side's picks and search box -- used when its team changes,
-// since a roster search for the old team no longer makes sense.
-function resetTradeCalcSide(side){
-  _tcSelected[side] = new Map();
-  const teamSel = document.getElementById('tcTeam'+side);
-  const searchInput = document.getElementById('tcSearch'+side);
-  if(searchInput){
-    searchInput.value = '';
-    if(teamSel) searchInput.placeholder = `Search ${currentTeamName(teamSel.value)}'s roster…`;
-  }
-  refreshTradeCalcSideLists(side);
-}
-
-// Wires the checkboxes currently showing in a side's search results --
-// re-run after every re-render since the rows themselves are rebuilt.
-function wireTradeCalcResultCheckboxes(side){
-  const container = document.getElementById('tcRoster'+side);
-  if(!container) return;
-  container.querySelectorAll('input[type="checkbox"]').forEach(cb=>{
-    cb.addEventListener('change', ()=>{
-      const name = cb.dataset.name, pos = cb.dataset.pos, bench = cb.dataset.bench==='1';
-      if(cb.checked){
-        const dest = _tcSides.length>=3 ? _tcSides.find(s=>s!==side) : undefined;
-        _tcSelected[side].set(name, {name, pos, bench, dest});
-        // Once a name is picked, clear the search box rather than leaving
-        // the just-added player (and whatever else matched) sitting there.
-        const searchInput = document.getElementById('tcSearch'+side);
-        const teamSel = document.getElementById('tcTeam'+side);
-        if(searchInput && teamSel){
-          searchInput.value = '';
-          container.innerHTML = renderTradeCalcSearchResultsHtml(side, teamSel.value, '');
-          wireTradeCalcResultCheckboxes(side);
-        }
-      } else {
-        _tcSelected[side].delete(name);
-      }
-      const selectedEl = document.getElementById('tcSelected'+side);
-      if(selectedEl) selectedEl.innerHTML = renderTradeCalcSelectedHtml(side);
-      wireTradeCalcChipRemovers(side);
-      updateTradeCalc();
-    });
-  });
-}
-
-// Wires each selected chip's remove (&times;) button -- re-run after every
-// re-render of the chip list.
-function wireTradeCalcChipRemovers(side){
-  const selectedEl = document.getElementById('tcSelected'+side);
-  if(!selectedEl) return;
-  selectedEl.querySelectorAll('.tc-chip-remove').forEach(btn=>{
-    btn.addEventListener('click', ()=>{
-      _tcSelected[side].delete(btn.dataset.name);
-      refreshTradeCalcSideLists(side);
-      updateTradeCalc();
-    });
-  });
-}
-
-// Wires each chip's destination dropdown (3-team trades only) -- re-run
-// after every re-render of the chip list.
-function wireTradeCalcDestSelectors(side){
-  const selectedEl = document.getElementById('tcSelected'+side);
-  if(!selectedEl) return;
-  selectedEl.querySelectorAll('.tc-dest-select').forEach(sel=>{
-    sel.addEventListener('change', ()=>{
-      const p = _tcSelected[side].get(sel.dataset.name);
-      if(p) p.dest = sel.value;
-      updateTradeCalc();
-    });
-  });
-}
-
-function tradeCalcSideTotal(side){
-  let total = 0;
-  _tcSelected[side].forEach(p=>{ total += tradeCalcPlayerValue(p.name, p.pos, p.bench); });
-  return total;
-}
-
-// Nobody trades a pile of bench filler for a real difference-maker, even
-// when the math says the total adds up -- so beyond the single best
-// sub-baseline ("filler") player in a combo, every additional one stacked
-// on top adds a penalty scaled by how far below the 100.0 baseline it
-// sits, pushing the search toward fewer, bigger pieces instead of
-// quantity-over-quality. (The one exemption goes to the BEST of the
-// fillers, not the worst -- a combo shouldn't get a free pass for
-// including its weakest piece.)
-const TRADE_CALC_FILLER_VALUE_THRESHOLD = 100;
-const TRADE_CALC_FILLER_PENALTY_RATE = 1.5;
-
-function tradeComboFillerPenalty(combo){
-  const fillers = combo.filter(p=>p.value < TRADE_CALC_FILLER_VALUE_THRESHOLD).sort((a,b)=>b.value-a.value);
-  return fillers.slice(1).reduce((a,p)=>a + (TRADE_CALC_FILLER_VALUE_THRESHOLD - p.value) * TRADE_CALC_FILLER_PENALTY_RATE, 0);
-}
-
-// Best 1-3 player combination from `items` (each {name,pos,value}) whose
-// total is closest to `target`, after the filler penalty above -- a small
-// brute-force search, cheap enough for a ~15-player bench (at most a few
-// hundred combinations).
-function bestTradeCombo(items, target){
-  let best = null, bestScore = Infinity;
-  const n = items.length;
-  const consider = combo=>{
-    const diff = Math.abs(combo.reduce((a,p)=>a+p.value,0) - target);
-    const score = diff + tradeComboFillerPenalty(combo);
-    if(score < bestScore){ bestScore = score; best = combo; }
-  };
-  for(let i=0;i<n;i++){
-    consider([items[i]]);
-    for(let j=i+1;j<n;j++){
-      consider([items[i],items[j]]);
-      for(let k=j+1;k<n;k++) consider([items[i],items[j],items[k]]);
-    }
-  }
-  return best;
-}
-
-// Below this, a player doesn't score enough to be anything but a bench
-// body -- "Suggest a Package" won't reach for one just because the math
-// happens to land on the right number. (The per-player floor of 10 further
-// up exists so nobody prices at zero; this is a separate, higher bar for
-// "worth including in a trade at all.")
-const TRADE_CALC_MIN_SUGGEST_VALUE = 50;
-
-// Fills `side`'s unchecked roster with whichever 1-3 players get it closest
-// to the other side's current total -- the "generate a potential trade"
-// button next to each roster.
-function suggestTradePackage(side){
-  const otherSide = side==='A' ? 'B' : 'A';
-  const msg = document.getElementById('tcSuggestMsg'+side);
-  const otherTotal = tradeCalcSideTotal(otherSide);
-  const thisTotal = tradeCalcSideTotal(side);
-  if(otherTotal<=0){ if(msg) msg.textContent = `Add what ${currentTeamName(document.getElementById('tcTeam'+otherSide).value)} is sending first.`; return; }
-  const gap = otherTotal - thisTotal;
-  if(gap<=0){ if(msg) msg.textContent = 'This side already matches or exceeds the other side -- nothing to add.'; return; }
-  const teamSel = document.getElementById('tcTeam'+side);
-  const selected = _tcSelected[side];
-  const available = tradeCalcRoster(teamSel.value)
-    .filter(p=>!selected.has(p.name))
-    .map(p=>({name:p.name, pos:p.pos, bench:p.bench, value:tradeCalcPlayerValue(p.name,p.pos,p.bench)}))
-    .filter(p=>p.value>=TRADE_CALC_MIN_SUGGEST_VALUE);
-  const combo = bestTradeCombo(available, gap);
-  if(!combo || !combo.length){ if(msg) msg.textContent = 'No good match found on this roster.'; return; }
-  combo.forEach(p=>selected.set(p.name, {name:p.name, pos:p.pos, bench:p.bench}));
-  refreshTradeCalcSideLists(side);
-  if(msg) msg.textContent = `Added: ${combo.map(p=>p.name).join(", ")}.`;
-  updateTradeCalc();
-}
-
-function updateTradeCalc(){
-  const wrap = document.getElementById('tcResult');
-  if(wrap) wrap.innerHTML = renderTradeCalcResultHtml();
-}
-
-// Wires the Trade Calculator: the "+ Add a Third Team" / "- Remove Third
-// Team" toggle, team pickers that reset that side's search and picks, the
-// search box filtering that team's roster as you type, checking a result
-// (or removing a chip, or reassigning a destination) recomputing the
-// result, and each side's Suggest button auto-filling a matching package.
-function wireTradeCalculator(){
-  const calc = document.getElementById('tcTeamA');
-  if(!calc) return; // not on this page
-
-  const addThirdBtn = document.getElementById('tcAddThird');
-  if(addThirdBtn) addThirdBtn.addEventListener('click', addThirdTeam);
-  const removeThirdBtn = document.getElementById('tcRemoveThird');
-  if(removeThirdBtn) removeThirdBtn.addEventListener('click', removeThirdTeam);
-
-  _tcSides.forEach(side=>{
-    const teamSel = document.getElementById('tcTeam'+side);
-    if(!teamSel) return;
-    teamSel.addEventListener('change', ()=>{
-      _tcSideOwner[side] = teamSel.value;
-      resetTradeCalcSide(side);
-      const msg = document.getElementById('tcSuggestMsg'+side);
-      if(msg) msg.textContent = '';
-      updateTradeCalc();
-    });
-    const searchInput = document.getElementById('tcSearch'+side);
-    if(searchInput){
-      searchInput.addEventListener('input', ()=>{
-        const resultsEl = document.getElementById('tcRoster'+side);
-        resultsEl.innerHTML = renderTradeCalcSearchResultsHtml(side, teamSel.value, searchInput.value);
-        wireTradeCalcResultCheckboxes(side);
-      });
-    }
-    wireTradeCalcResultCheckboxes(side);
-    wireTradeCalcChipRemovers(side);
-    wireTradeCalcDestSelectors(side);
-  });
-
-  document.querySelectorAll('.tc-suggest-btn').forEach(btn=>{
-    btn.addEventListener('click', ()=>suggestTradePackage(btn.dataset.side));
-  });
-
-  updateTradeCalc();
-}
-
-function pageTradeCalculator(){
-  return `
-    <div class="section-title">${iconSvg('trade')}Trade Calculator <span class="sub">build a deal between two teams and see who comes out ahead</span></div>
-    ${renderTradeCalculatorHtml()}
-    <div class="section-title" style="margin-top:28px">${iconSvg('roster')}Positional Surplus / Need <span class="sub">who's stacked at a position vs. who's thin, in current Site Model value</span></div>
-    <div style="margin-bottom:12px">${renderPositionSurplusReportHtml()}</div>
-    <p class="note" style="margin:-4px 0 24px">"Surplus" means real extra depth: more than one player priced above the 100.0 baseline at that position, with the extras' combined value at least 30 points above it. "Need" means not even one player there is priced above 100. Everything else is "Even."</p>
   `;
 }
 
@@ -9540,8 +9260,11 @@ function pageTrades(){
   return `
     <div class="section-title">${iconSvg('trade')}Trades</div>
 
-    <div class="section-title">${iconSvg('trade')}All-Time Trade Leaderboard <span class="sub">one row per team, every trade on record</span></div>
+    <div class="section-title">${iconSvg('trade')}All-Time Trade Leaderboard <span class="sub">one row per team, Net Value in points above replacement</span></div>
     <div style="margin-bottom:24px">${renderTeamTradeLeaderboardHtml()}</div>
+
+    <div class="section-title">${iconSvg('trade')}Best &amp; Worst Trades <span class="sub">every side of every trade, ranked on Net Value</span></div>
+    <div style="margin-bottom:24px">${renderBestWorstTradesHtml()}</div>
 
     <div class="section-title">${iconSvg('trade')}Trade Grades (Today's Value) <span class="sub">every trade, re-priced with current Site Model dynasty value -- hindsight, not production since the deal</span></div>
     <div style="margin-bottom:8px">${renderTradeValueGradeHtml()}</div>
@@ -9583,9 +9306,10 @@ function pageTrades(){
 
     ${sorted.map((t,i)=>{
       const grade = gradeTrade(t);
-      const sideLine = (owner, receivedList, diff, games) => `<div><b>${currentTeamName(owner)}</b> got ${receivedList.join(", ")}${grade?` <span class="${diff>0?'luck-pos':diff<0?'luck-neg':''}" style="font-weight:700">(${diff>0?'+':''}${diff.toFixed(2)}/g, ${games} gm)</span>`:''}</div>`;
-      const weekRows = details => details.flatMap(d => d.byWeek.map(w=>
-        `<tr><td>${d.name}</td><td>${w.pos}</td><td class="num-cell">Wk${w.week}</td><td class="num-cell">${w.pts}</td></tr>`
+      const sg = v=>(v>0?'+':v<0?'\u2212':'')+Math.abs(v).toFixed(1);
+      const sideLine = (owner, receivedList, net, recv, gave) => `<div><b>${currentTeamName(owner)}</b> got ${receivedList.join(", ")}${grade?` <span class="${net>0?'luck-pos':net<0?'luck-neg':''}" style="font-weight:700">(Net ${sg(net)} PAR</span><span class="note"> &middot; received ${recv.toFixed(1)}, gave up ${gave.toFixed(1)})</span>`:''}</div>`;
+      const weekRows = (details, role) => details.flatMap(d => d.byWeek.map(w=>
+        `<tr><td>${d.name}</td><td>${role}</td><td>${w.pos}</td><td class="num-cell">${w.year} Wk${w.week}</td><td class="num-cell">${w.bench?'bench':w.pts}</td><td class="num-cell">${w.bench?'0.0':sg(w.par)}</td></tr>`
       )).join("");
       return `
       <div class="card trade-card" id="tradecard-${i}" style="margin-bottom:8px;padding:9px 14px;border-top:2px solid var(--gold);${i===defaultIndex?'':'display:none'}">
@@ -9594,8 +9318,9 @@ function pageTrades(){
           <span class="note" style="font-size:11px">${t.date}</span>
         </div>
         <div style="font-size:13px;line-height:1.5">
-          ${sideLine(t.teamA, t.sentB, grade?grade.aDiff:0, grade?grade.aGainedGames:0)}
-          ${sideLine(t.teamB, t.sentA, grade?grade.bDiff:0, grade?grade.bGainedGames:0)}
+          ${sideLine(t.teamA, t.sentB, grade?grade.aNet:0, grade?grade.aRecvPar:0, grade?grade.aGivenPar:0)}
+          ${sideLine(t.teamB, t.sentA, grade?grade.bNet:0, grade?grade.bRecvPar:0, grade?grade.bGivenPar:0)}
+          ${grade&&grade.inProgress?`<div class="note" style="font-size:11px;margin-top:3px">In progress &mdash; still being graded as the season plays out.</div>`:''}
         </div>
         ${!grade?`<p class="note" style="margin-top:5px;font-size:12px">No weekly scoring data on record for ${t.year} to grade this trade.</p>`:''}
         ${t.note?`<p class="note" style="margin-top:5px;font-size:12px">${t.note}</p>`:''}
@@ -9606,15 +9331,16 @@ function pageTrades(){
         ">Week-by-week <span class="tw-arrow" style="display:inline-block;transition:transform .15s">&#9662;</span></div>
         <div style="display:none;margin-top:6px">
           <div class="table-wrap"><table class="sortable">
-            <thead><tr><th>Player</th><th>Pos</th><th>Week</th><th class="num-cell">Pts</th></tr></thead>
-            <tbody>${weekRows(grade.aDetails)}${weekRows(grade.bDetails)}</tbody>
+            <thead><tr><th>Player</th><th>Role</th><th>Pos</th><th class="num-cell">Week</th><th class="num-cell">Pts</th><th class="num-cell" data-tip="Points minus that week's replacement line at his position.">PAR</th></tr></thead>
+            <tbody>${weekRows(grade.aDetails,'Got (A)')}${weekRows(grade.bDetails,'Got (B)')}</tbody>
           </table></div>
+          <div class="note" style="font-size:12px;margin-top:6px">Gave up (counted wherever they played afterward): ${[...grade.aGaveDetails.map(d=>`${currentTeamName(t.teamA)}: ${d.name} ${d.games} started gm, ${d.par>=0?'+':'\u2212'}${Math.abs(d.par).toFixed(1)} PAR`),...grade.bGaveDetails.map(d=>`${currentTeamName(t.teamB)}: ${d.name} ${d.games} started gm, ${d.par>=0?'+':'\u2212'}${Math.abs(d.par).toFixed(1)} PAR`)].join(' &middot; ')||'none'}</div>
         </div>`:''}
       </div>
     `;}).join("")}
 
     <div class="footnotes">
-      <p><b>Value per Game:</b> how many points per game, on average, the players you've traded FOR have scored for you. <b>Net Value:</b> that number minus how many points per game the players you traded AWAY are scoring for their new teams. Positive Net Value means you're winning your trades overall; negative means the players you gave up are outscoring the players you got.</p>
+      <p><b>Net Value</b> is measured in points above replacement (PAR): a started week is worth the player's points minus that week's replacement line at his position (QB12, RB30, WR30, TE12, K12, the same lines as Player WAR). <b>Received:</b> PAR from the players a team got, counted while that team keeps them on its roster, starting the week the trade took effect. A benched week counts 0. <b>Given up:</b> PAR from the players a team sent away, counted whenever another team starts them after the trade, in this season and every later one. <b>Net Value</b> = received minus given up; positive means the team came out ahead. Because given-up players keep counting after they leave the other team and received players stop counting when they leave yours, most trades read negative. Compare teams with each other, not against zero. Draft picks are ignored.</p>
     </div>
   `;
 }
@@ -9665,6 +9391,9 @@ function renderDraftBigBoard(picks, order){
 }
 
 /* ============ PAGE: BYLAWS ============ */
+function pageBylaws(){
+  return `<div class="section-title" style="margin-top:6px">League Bylaws</div>${renderRefSection('bylaws')}`;
+}
 
 /* ============ PAGE: WEEKLY REPORT (+ playoff bracket) ============ */
 
@@ -10398,13 +10127,27 @@ function runnerUpTrophies(){
     return r ? {year, owner:r.owner, detail:'Lost the title game'} : null;
   }).filter(Boolean);
 }
+// Best / Worst Trade Ever: the single best and single worst side of any trade
+// on record by Net Value (PAR received minus PAR given up). Trades from the
+// season still in progress can't hold either trophy yet.
+function tradeExtremeTrophy(best){
+  const live = currentSeasonInProgressYear();
+  const rows = tradeSideRows().filter(r=>r.t.year!==live && r.owner!=='rm2');
+  if(!rows.length) return [];
+  const r = rows.sort((a,b)=>best ? b.net-a.net : a.net-b.net)[0];
+  return [{year:r.t.year, owner:r.owner, detail:`${r.net>0?'+':'\u2212'}${Math.abs(r.net).toFixed(1)} PAR net, ${r.t.date||r.t.year}`}];
+}
+function bestTradeTrophies(){ return tradeExtremeTrophy(true); }
+function worstTradeTrophies(){ return tradeExtremeTrophy(false); }
 const TROPHY_TYPES = [
   {key:'league', label:'League Champion', getAll:leagueTitleTrophies, color:'#C79A3C', shape:'chalice'},
   {key:'cup', label:"Commissioner's Cup", getAll:cupTitleTrophies, color:'#8A5FC2', shape:'cup'},
   {key:'division', label:'Division Champion', getAll:divisionTitleTrophies, color:'#4F86B8', shape:'shield'},
   {key:'scoring', label:'Scoring Champion', getAll:scoringTitleChampions, color:'#C24B4B', shape:'star'},
   {key:'runner', label:'Runner-Up', getAll:runnerUpTrophies, color:'#9AA3AD', shape:'chalice'},
-  {key:'worst', label:'Last Place', getAll:lastPlaceTrophies, color:'#D2A867', shape:'spoon'}
+  {key:'worst', label:'Last Place', getAll:lastPlaceTrophies, color:'#D2A867', shape:'spoon'},
+  {key:'besttrade', label:'Best Trade Ever', getAll:bestTradeTrophies, color:'#2E9E6B', shape:'gem'},
+  {key:'worsttrade', label:'Worst Trade Ever', getAll:worstTradeTrophies, color:'#8C3B2E', shape:'crackedgem'}
 ];
 // Lighten (positive amt) or darken (negative amt) a #rrggbb hex color by amt
 // per channel (0-255), for building a metallic highlight/shadow gradient out
@@ -10467,6 +10210,21 @@ function trophyShapeSvg(shape, color, uid){
       <rect x="17" y="25" width="6" height="10" fill="url(#${g})"/>
       <path d="M9,36 L31,36 L27,42 L13,42 Z" fill="url(#${g})" stroke="${deep}" stroke-width="0.8"/>
       <rect x="6" y="42" width="28" height="5" rx="1.2" fill="url(#${g})" stroke="${deep}" stroke-width="0.8"/>
+    </svg>`;
+  }
+  if(shape==='gem' || shape==='crackedgem'){
+    // Best Trade: a faceted gem on a pedestal. Worst Trade: the same gem, cracked in two.
+    const crack = shape==='crackedgem' ? `<path d="M17,3 L14,12 L19,17 L15,26" fill="none" stroke="#1d0d09" stroke-width="1.6" stroke-linejoin="round"/>` : '';
+    return `<svg width="32" height="46" viewBox="0 0 34 46" xmlns="http://www.w3.org/2000/svg">
+      <defs>${grad}</defs>
+      <polygon points="8,3 26,3 32,12 17,29 2,12" fill="url(#${g})" stroke="${deep}" stroke-width="1.2" stroke-linejoin="round"/>
+      <polygon points="8,3 17,12 26,3" fill="${light}" opacity="0.55"/>
+      <polygon points="2,12 17,12 17,29" fill="${deep}" opacity="0.22"/>
+      <path d="M2,12 L32,12" stroke="${light}" stroke-width="0.8" opacity="0.7"/>
+      ${crack}
+      <rect x="14" y="29" width="6" height="6" fill="url(#${g})"/>
+      <path d="M8,36 L26,36 L22,41 L12,41 Z" fill="url(#${g})" stroke="${deep}" stroke-width="0.9"/>
+      <rect x="5" y="41" width="24" height="4" rx="1.2" fill="url(#${g})" stroke="${deep}" stroke-width="0.9"/>
     </svg>`;
   }
   if(shape==='spoon'){
@@ -13926,71 +13684,6 @@ function computeStandingsThroughWeek(year, week){
     return {owner:id, ...s, games, pct: games?s.w/games:0};
   }).filter(r=>r.games>0).sort((a,b)=>b.pct-a.pct || b.pf-a.pf).map((r,i)=>({...r, rank:i+1}));
 }
-function buildWeekRecapHtml(year, week){
-  const wk = (MATCHUPS[year]||[]).find(w=>w.w===week && !w.playoff);
-  if(!wk) return `<div class="print-recap"><p class="note">No results for ${year} Week ${week} yet.</p></div>`;
-  const games = wk.g.map(([tA,sA,tB,sB])=>{
-    const oA=ownerForTeam(year,tA), oB=ownerForTeam(year,tB);
-    return {tA: oA?currentTeamName(oA):tA, sA, tB: oB?currentTeamName(oB):tB, sB, margin: Math.abs(sA-sB)};
-  });
-  let highScorer=null, lowScorer=null;
-  games.forEach(g=>{
-    [[g.tA,g.sA],[g.tB,g.sB]].forEach(([t,s])=>{
-      if(!highScorer || s>highScorer.s) highScorer={t,s};
-      if(!lowScorer || s<lowScorer.s) lowScorer={t,s};
-    });
-  });
-  const closest = [...games].sort((a,b)=>a.margin-b.margin)[0];
-  const biggest = [...games].sort((a,b)=>b.margin-a.margin)[0];
-  const standings = computeStandingsThroughWeek(year, week);
-  const gbsW = gbSplit(standings, year===currentSeasonInProgressYear() ? CURRENT_SEASON_PLAYOFF_SPOTS : null);
-  return `
-    <div class="print-recap">
-      <h2>${year} &middot; Week ${week} Recap</h2>
-      <div class="prsub">Wofford League</div>
-      <table>
-        <thead><tr><th>Matchup</th><th>Score</th></tr></thead>
-        <tbody>
-          ${games.map(g=>`<tr><td>${g.tA} vs ${g.tB}</td><td>${g.sA} &ndash; ${g.sB}</td></tr>`).join("")}
-        </tbody>
-      </table>
-      <p style="font-size:13px;line-height:1.7">
-        <b>High score:</b> ${highScorer.t} (${highScorer.s})<br>
-        <b>Low score:</b> ${lowScorer.t} (${lowScorer.s})<br>
-        <b>Closest game:</b> ${closest.tA} ${closest.sA} &ndash; ${closest.sB} ${closest.tB} (margin ${closest.margin.toFixed(2)})<br>
-        <b>Biggest blowout:</b> ${biggest.tA} ${biggest.sA} &ndash; ${biggest.sB} ${biggest.tB} (margin ${biggest.margin.toFixed(2)})
-      </p>
-      <div class="section-title minor" style="margin-top:14px">Standings Through Week ${week}</div>
-      <table>
-        <thead><tr><th>#</th><th>Team</th><th>W</th><th>L</th>${gbHeadHtml(gbsW)}<th>PF</th><th>PA</th></tr></thead>
-        <tbody>
-          ${standings.map(r=>`<tr><td>${r.rank}</td><td>${currentTeamName(r.owner)}</td><td>${r.w}</td><td>${r.l}</td>${gbCellsHtml(gbsW, r.owner)}<td>${r.pf.toFixed(1)}</td><td>${r.pa.toFixed(1)}</td></tr>`).join("")}
-        </tbody>
-      </table>
-    </div>
-  `;
-}
-function buildSeasonRecapHtml(year){
-  const finished = !!SEASONS[year];
-  const roster = finished ? [...SEASONS[year]].sort((a,b)=>a.rank-b.rank) : computeCurrentStandings(year).map(r=>({owner:r.owner, team:currentTeamName(r.owner), w:r.w, l:r.l, pf:r.pf, pa:r.pa, rank:r.rank}));
-  if(!roster.length) return `<div class="print-recap"><p class="note">No data for ${year} yet.</p></div>`;
-  const champ = roster[0];
-  const gbsR = gbSplit(roster, gbSpotsFor(year), PLAYOFF_QUALIFIERS[year]);
-  const recapText = finished ? generateRecap(year) : `Season in progress. Currently leading the regular season: ${champ.team||currentTeamName(champ.owner)} at ${champ.w}-${champ.l}.`;
-  return `
-    <div class="print-recap">
-      <h2>${year} Season Recap</h2>
-      <div class="prsub">Wofford League &middot; ${finished ? 'Champion' : 'Current Leader'}: ${champ.team||currentTeamName(champ.owner)}</div>
-      <p style="font-size:13px;line-height:1.7">${recapText}</p>
-      <table>
-        <thead><tr><th>#</th><th>Team</th><th>W</th><th>L</th>${gbHeadHtml(gbsR)}${roster[0].pf!=null?'<th>PF</th><th>PA</th>':''}</tr></thead>
-        <tbody>
-          ${roster.map(t=>`<tr><td>${t.rank}</td><td>${t.team||currentTeamName(t.owner)}</td><td>${t.w}</td><td>${t.l}</td>${gbCellsHtml(gbsR, t.owner)}${t.pf!=null?`<td>${t.pf.toFixed(1)}</td><td>${t.pa.toFixed(1)}</td>`:''}</tr>`).join("")}
-        </tbody>
-      </table>
-    </div>
-  `;
-}
 
 // Magic number / elimination number for the current playoff race, relative
 // to the single cutoff line at CURRENT_SEASON_PLAYOFF_SPOTS. For a team
@@ -14507,7 +14200,7 @@ function pageLiveSeason(){
       {id:'jump-cs-standings',label:'Standings'},{id:'jump-cs-scenarios',label:'Scenarios'},
       {id:'jump-cs-tiers',label:'Contender Tiers'},{id:'jump-cs-trajectory',label:'Odds Trajectory'},{id:'jump-cs-power',label:'Power Rankings'},{id:'jump-primetime',label:'Primetime'},{id:'jump-cs-positional',label:'Positional Strength'},
       {id:'jump-cup',label:"Commissioner's Cup"},{id:'jump-cs-bracket',label:'Bracket'},{id:'jump-cs-scout',label:'Scouting'},
-      {id:'jump-cs-bench',label:'Bench'},{id:'jump-cs-rosters',label:'Rosters'},{id:'jump-cs-print',label:'Print Recaps'}
+      {id:'jump-cs-bench',label:'Bench'},{id:'jump-cs-rosters',label:'Rosters'}
     ])}
     <div id="jump-cs-standings" class="section-title">${iconSvg('standings')}Standings <span class="sub">record, points and playoff position</span></div>
     ${(()=>{
@@ -14712,6 +14405,10 @@ function pageLiveSeason(){
     
     ${renderPositionalHeatmapHtml()}
 
+    <div class="section-title" style="margin-top:18px">${iconSvg('roster')}Positional Surplus / Need <span class="sub">who's stacked at a position vs. who's thin, in current Site Model value</span></div>
+    <div style="margin-bottom:12px">${renderPositionSurplusReportHtml()}</div>
+    <p class="note" style="margin:-4px 0 24px">"Surplus" means real extra depth: more than one player priced above the 100.0 baseline at that position, with the extras' combined value at least 30 points above it. "Need" means not even one player there is priced above 100. Everything else is "Even."</p>
+
     ${renderCommissionersCupHtml(year)}
 
     <div id="jump-cs-bracket" class="section-title" style="margin-top:24px;">${iconSvg('power')}Playoff Bracket <span class="info-i" data-tip="Seeds, matchups and results for the playoffs.">&#9432;</span></div>
@@ -14739,33 +14436,11 @@ function pageLiveSeason(){
     <div id="jump-cs-rosters" class="section-title" style="margin-top:24px;">${iconSvg('roster')}Team Rosters <span class="sub">current lineups by team</span></div>
     ${renderRostersHtml(year)}
 
-    <div id="jump-cs-print" class="section-title" style="margin-top:24px;">${iconSvg('print')}Print Recaps <span class="sub">printable weekly recap sheets</span></div>
-    <div class="no-print" style="display:flex;flex-wrap:wrap;gap:20px;align-items:flex-end;margin-bottom:8px">
-      <div>
-        <div class="note" style="font-weight:700;margin-bottom:4px">Week Recap</div>
-        <div style="display:flex;gap:8px;align-items:center">
-          <select id="recapWeekYear">${Object.keys(MATCHUPS).map(Number).sort((a,b)=>b-a).map(y=>`<option value="${y}" ${y===year?'selected':''}>${y}</option>`).join("")}</select>
-          <select id="recapWeekNum">${regWeeksPlayed.slice().sort((a,b)=>b-a).map(w=>`<option value="${w}" ${w===lastWeekNum?'selected':''}>Week ${w}</option>`).join("")}</select>
-          <button type="button" id="printWeekBtn" class="toggle-btn">Print</button>
-        </div>
-      </div>
-      <div>
-        <div class="note" style="font-weight:700;margin-bottom:4px">Season Recap</div>
-        <div style="display:flex;gap:8px;align-items:center">
-          <select id="recapSeasonYear">${Object.keys(MATCHUPS).map(Number).sort((a,b)=>b-a).map(y=>`<option value="${y}" ${y===year?'selected':''}>${y}</option>`).join("")}</select>
-          <button type="button" id="printSeasonBtn" class="toggle-btn">Print</button>
-        </div>
-      </div>
-    </div>
-    <div id="printWeekRecap">${lastWeekNum?buildWeekRecapHtml(year, lastWeekNum):''}</div>
-    <div id="printSeasonRecap">${buildSeasonRecapHtml(year)}</div>
-
     <div class="footnotes">
       <p>SOS measures how well every other team would have done on this team's schedule so far, replaying its opponents week by week with the real scores. 100 is a league-average schedule; above 100 is tougher, below 100 is easier (each 1% drop in the other teams' win rate adds 1.5 points).</p>
       <p>All-Play Record compares each team's weekly score against every OTHER team's score that week, not just their actual opponent &mdash; a truer read on who's really playing well than the schedule-dependent real record, especially early in a season.</p>
       <p>Power Rankings are a composite Power Score -- 40% actual win%, 25% last-3 average points for, 20% Pythagorean win% (the win% implied by points for and against, exponent 2.4), and 15% all-play win% (record against all 11 teams every week). Each input is standardized across the league and rescaled so 100 is average. The up/down arrow compares to the ranking as of the prior week.</p>
       <p>Championship Odds run 5,000 simulated seasons using this season's data only: each remaining game is scored using each team's own projected points-per-game (blended from this season's actual PPG and their current roster's Site Model-implied scoring, weighted toward the roster the fewer games they've played) and that team's own week-to-week scoring volatility, shrunk toward the league-wide figure for small samples -- so a historically streaky roster is simulated with wider variance than a steady one. Standings are ranked by simulated wins (ties by points for). Each division's leader auto-qualifies and gets a top-two seed per League Bylaws Article V.1, with the remaining ${CURRENT_SEASON_PLAYOFF_SPOTS-2} spots going to the next-best records league-wide; that ${CURRENT_SEASON_PLAYOFF_SPOTS}-team field plays out a simulated single-elimination bracket. Hover a team's Playoff Odds cell for their projected final record and how often they land the overall 1-seed. Divisions for the season in progress are entered by hand and the format is an assumption until the real bracket is set &mdash; treat these as rough odds, not certainties, especially in the season's first few weeks when there's little current-season data to project from.</p>
-      <p>Print Recaps: pick a week or season above and click Print &mdash; only the recap prints, not the rest of the page.</p>
     </div>
   `;
 }
@@ -15029,7 +14704,7 @@ const GLOSS_TIPS = {
   "ELO": "Elo rating: a strength score that rises with wins and moves more after a blowout than a close game."
 };
 const GLOSS_INLINE = {
-  "Site Model": "The site's own player-value scale, a dynasty-market style price for every rostered player. The same value chain drives the Trade Calculator, Positional Strength and trade grades.",
+  "Site Model": "The site's own player-value scale, a dynasty-market style price for every rostered player. The same value chain drives Positional Strength and trade grades.",
   "All-Play": "All-play record: the record a team would have if it played all 11 other teams every week.",
   "All-play": "All-play record: the record a team would have if it played all 11 other teams every week.",
   "Elo": "Elo rating: a strength score that rises with wins and moves more after a blowout than a close game.",
@@ -15098,21 +14773,6 @@ const FAQS = [
   {q:"Why are some Team Profile locations missing?", a:"Only the locations that have actually been provided are shown. Any team without one on file is noted plainly rather than guessed at."}
 ];
 
-function pageReference(){
-  return `
-    <div class="section-title">Guide</div>
-    <div style="margin-bottom:20px;max-width:340px">
-      <select id="refSection">
-        <option value="sitemap">Site Map</option>
-        <option value="bylaws">League Bylaws</option>
-        <option value="glossary">Stats Glossary</option>
-        <option value="faq">FAQs</option>
-        <option value="suggestions">Suggestions</option>
-      </select>
-    </div>
-    <div id="refContent">${renderRefSection('sitemap')}</div>
-  `;
-}
 
 function renderRefSection(section){
   if(section==='sitemap'){
@@ -15167,101 +14827,6 @@ function renderRefSection(section){
     </div>`;
 }
 
-/* ============ PAGE: ADMIN (score entry helper) ============ */
-
-function pageAdmin(){
-  if(!adminAuthed){
-    return `
-      <div class="section-title">Admin</div>
-      <div class="card" style="max-width:380px;margin:40px auto 0;text-align:center;">
-        <p class="note" style="margin-bottom:14px">Log in to add this week's scores.</p>
-        <input type="text" id="adminUsername" placeholder="Username" autocomplete="username" style="width:100%;margin-bottom:10px;">
-        <input type="password" id="adminPassword" placeholder="Password" autocomplete="current-password" style="width:100%;margin-bottom:10px;">
-        <button type="button" id="adminLoginBtn" class="toggle-btn active" style="width:100%">Log In</button>
-        <p class="note" id="adminLoginError" style="margin-top:10px;color:var(--red);display:none">Wrong username or password.</p>
-      </div>
-      <p class="note" style="text-align:center;max-width:420px;margin:16px auto 0;">This is a light deterrent, not real security &mdash; this is a static file with no server, so the credentials live in the page itself. Don't use them to protect anything sensitive.</p>
-    `;
-  }
-
-  const teamIds = allOwnerIdsSorted().filter(id=>id!=="rm2");
-  const teamOptions = teamIds.map(id=>`<option value="${id}">${currentTeamName(id)}</option>`).join("");
-  const nextYear = Math.max(...Object.keys(SEASONS).map(Number)) + 1;
-
-  return `
-    <div class="section-title">Add This Week's Scores</div>
-    <p class="note" style="margin-bottom:18px">Fill in the six matchups below, hit Generate, then copy the snippet and send it to Claude to have it built into the site. <b>This form doesn't save anything on its own</b> &mdash; there's no backend for it to save to, so nothing here updates the live site by itself.</p>
-
-    <div class="grid cols-2" style="margin-bottom:14px">
-      <div>
-        <label class="note" style="display:block;margin-bottom:4px">Year</label>
-        <input type="number" id="admYear" value="${nextYear}" style="width:100%">
-      </div>
-      <div>
-        <label class="note" style="display:block;margin-bottom:4px">Week</label>
-        <input type="number" id="admWeek" value="1" style="width:100%">
-      </div>
-    </div>
-    <div style="margin-bottom:20px">
-      <label class="note" style="display:block;margin-bottom:4px">Playoff round label (leave blank for a regular-season week)</label>
-      <input type="text" id="admPlayoff" placeholder="e.g. Round 1" style="width:100%">
-    </div>
-
-    <div id="admGames">
-      ${[0,1,2,3,4,5].map(i=>`
-        <div class="card admin-game-row" style="margin-bottom:10px;padding:14px">
-          <div class="grid cols-2">
-            <div style="display:flex;gap:8px;align-items:center;">
-              <select class="admTeamA" data-row="${i}" style="flex:1">${teamOptions}</select>
-              <input type="number" step="0.01" class="admScoreA" data-row="${i}" placeholder="Score" style="width:85px">
-            </div>
-            <div style="display:flex;gap:8px;align-items:center;">
-              <select class="admTeamB" data-row="${i}" style="flex:1">${teamOptions}</select>
-              <input type="number" step="0.01" class="admScoreB" data-row="${i}" placeholder="Score" style="width:85px">
-            </div>
-          </div>
-          <label class="note" style="display:block;margin-top:10px"><input type="checkbox" class="admIsChamp" data-row="${i}"> This is the championship game</label>
-        </div>
-      `).join("")}
-    </div>
-
-    <button type="button" id="admGenerateBtn" class="toggle-btn active" style="margin-top:8px">Generate Data Snippet</button>
-    <button type="button" id="admLogoutBtn" class="toggle-btn" style="margin-top:8px;margin-left:8px">Log Out</button>
-
-    <div id="admOutput" style="display:none;margin-top:16px">
-      <div class="section-title minor">Copy this and send it to Claude</div>
-      <textarea id="admOutputText" readonly style="width:100%;height:200px;font-family:monospace;font-size:12px;padding:10px;border:1px solid var(--line);border-radius:6px;"></textarea>
-      <button type="button" id="admCopyBtn" class="toggle-btn active" style="margin-top:8px">Copy to Clipboard</button>
-      <p class="note" id="admCopyStatus" style="margin-top:6px"></p>
-    </div>
-
-    <div class="section-title" style="margin-top:40px">Update a Team Profile</div>
-    <p class="note" style="margin-bottom:16px">Pick a team, update its location and/or bio, then generate a snippet to send to Claude. A city name is all the location needs &mdash; it gets placed precisely on the map when I bake it in.</p>
-    <div style="margin-bottom:14px">
-      <label class="note" style="display:block;margin-bottom:4px">Team</label>
-      <select id="admProfileTeam" style="width:100%">${teamOptions}</select>
-    </div>
-    <div style="margin-bottom:14px">
-      <label class="note" style="display:block;margin-bottom:4px">Location</label>
-      <input type="text" id="admProfileLocation" placeholder="e.g. Nashville, TN" style="width:100%">
-    </div>
-    <div style="margin-bottom:16px">
-      <label class="note" style="display:block;margin-bottom:4px">Bio / tagline</label>
-      <textarea id="admProfileBio" placeholder="A line or two about this franchise..." style="width:100%;height:80px;padding:8px;border:1px solid var(--line);border-radius:6px;"></textarea>
-    </div>
-    <button type="button" id="admProfileGenerateBtn" class="toggle-btn active">Generate Profile Snippet</button>
-
-    <div id="admProfileOutput" style="display:none;margin-top:20px">
-      <div class="section-title minor">Copy this and send it to Claude</div>
-      <textarea id="admProfileOutputText" readonly style="width:100%;height:120px;font-family:monospace;font-size:12px;padding:10px;border:1px solid var(--line);border-radius:6px;"></textarea>
-      <button type="button" id="admProfileCopyBtn" class="toggle-btn active" style="margin-top:8px">Copy to Clipboard</button>
-      <p class="note" id="admProfileCopyStatus" style="margin-top:6px"></p>
-    </div>
-  `;
-}
-
-
-// Per-position draft profile for one owner, across every draft year with a full board.
 // Builds playerName -> [{week, pts, bench}] for one season, pooling across every
 // team's roster that week (a player can be found on different rosters across the
 // season via waivers/trades -- this indexes by the real athlete, not by team).
@@ -15325,6 +14890,304 @@ function draftRoundBaseline(){
   });
   return baseline;
 }
+
+// ---- Pick Score: best & worst draft picks of all time --------------------
+// Blend of two parts, each standardized (z-score) across every qualifying pick:
+//   Jump (weight 0.7): position rank at the draft minus position rank at the
+//     finish, as a share of the players drafted at that position that year.
+//     League draft order stands in for ADP (no national ADP on file).
+//   PAR  (weight 0.3): season PPG minus the PPG of the replacement-level
+//     player at the position (QB12, RB30, WR30, TE12 for a 1QB/2RB/2WR/1TE/1FLEX lineup).
+// QB scores are then multiplied by 0.7, because QB points are bunched and
+// waiver QBs sit close to drafted ones.
+const PICK_SCORE_CFG = { wJump:0.7, wPar:0.3, qbMult:0.7, minGameShare:0.6,
+                         replRank:{QB:12, RB:30, WR:30, TE:12} };
+let _pickScoreCache = null;
+function computePickScores(){
+  if(_pickScoreCache) return _pickScoreCache;
+  const cfg = PICK_SCORE_CFG, rows = [];
+  Object.keys(DRAFTS).map(Number).sort((a,b)=>a-b).forEach(year=>{
+    if(!PLAYER_SCORES[year]) return;
+    const picks = draftPicksWithPPG(year);
+    if(!picks.length) return;
+    const seen = {};
+    Object.keys(PLAYER_SCORES[year]).forEach(w=>Object.keys(PLAYER_SCORES[year][w]).forEach(t=>PLAYER_SCORES[year][w][t].forEach(p=>{
+      if(p.pos==='K'||p.pos==='D/ST') return;
+      const k = p.name+'|'+p.pos, r = seen[k] = seen[k] || {name:p.name,pos:p.pos,pts:0,g:0};
+      r.pts += p.pts; r.g++;
+    })));
+    const maxG = Math.max(...Object.keys(PLAYER_SCORES[year]).map(Number));
+    const minG = Math.max(6, Math.round(maxG*cfg.minGameShare));
+    const byPos = {};
+    Object.values(seen).forEach(r=>{ if(r.g>=minG) (byPos[r.pos] = byPos[r.pos] || []).push({...r, ppg:r.pts/r.g}); });
+    Object.values(byPos).forEach(a=>a.sort((x,z)=>z.ppg-x.ppg));
+    const repPpg = {};
+    Object.keys(cfg.replRank).forEach(pos=>{ const a = byPos[pos] || []; repPpg[pos] = a.length ? a[Math.min(cfg.replRank[pos], a.length)-1].ppg : 0; });
+    const dpos = {};
+    picks.slice().sort((a,b)=>(a.round-b.round)||(a.pick-b.pick)).forEach(p=>{ dpos[p.position] = (dpos[p.position]||0)+1; p.posDraftRank = dpos[p.position]; });
+    picks.forEach(p=>{
+      if(p.ppg==null || p.games<minG || repPpg[p.position]==null) return;
+      const fr = (byPos[p.position]||[]).findIndex(r=>r.name===p.player)+1;
+      if(!fr) return;
+      rows.push({year, player:p.player, pos:p.position, round:p.round, pick:p.pick, owner:p.teamOwner,
+        ppg:p.ppg, games:p.games, draftRank:p.posDraftRank, finishRank:fr, n:dpos[p.position],
+        jump:(p.posDraftRank-fr)/dpos[p.position], par:p.ppg-repPpg[p.position]});
+    });
+  });
+  const mean = a=>a.reduce((x,y)=>x+y,0)/a.length;
+  const sd = a=>{ const m = mean(a); return Math.sqrt(mean(a.map(x=>(x-m)**2))) || 1; };
+  if(rows.length){
+    const mj = mean(rows.map(r=>r.jump)), sj = sd(rows.map(r=>r.jump));
+    const mp = mean(rows.map(r=>r.par)),  sp = sd(rows.map(r=>r.par));
+    rows.forEach(r=>{
+      r.score = (cfg.wJump*((r.jump-mj)/sj) + cfg.wPar*((r.par-mp)/sp)) * (r.pos==='QB' ? cfg.qbMult : 1);
+    });
+  }
+  _pickScoreCache = rows;
+  return rows;
+}
+
+// ---- WAR (Wins Above Replacement) -----------------------------------------
+// For every started player in every week:  points above replacement (PAR) =
+// points scored minus that week's replacement line at the player's slot, where
+// the line is the QB12 / RB30 / WR30 / TE12 / K12 score among every rostered
+// player that week. A FLEX start is measured against the best of the RB, WR and
+// TE lines. Points become wins through a win-probability curve fit from the
+// league's own results (logistic regression of a win on points above that
+// week's league average, over every regular-season game): a team's WAR that
+// week is its win probability at its real score minus its win probability if
+// its starters had scored at the replacement line, shared among the starters
+// by points above replacement. D/ST has no WAR.
+// Credit goes to the owner who started the player. Regular-season and
+// winners-bracket playoff games are tracked separately; consolation and
+// placement games are not counted. Weekly results are kept so season totals
+// build up week by week (cumulative arrays on every team).
+const WAR_CFG = { replRank:{QB:12, RB:30, WR:30, TE:12, K:12}, base:{QB:1, RB:2, WR:2, TE:1} };
+let _warCache = null;
+function computeWar(){
+  if(_warCache) return _warCache;
+  const cfg = WAR_CFG, FLEXPOS = ['RB','WR','TE'];
+  const weekRows = [];            // one per started player-week
+  const fitRows = [];             // {x, y} regular-season team-games
+  const teamGames = {};           // year|week|owner -> {bracket, win}
+  Object.keys(PLAYER_SCORES).map(Number).sort((a,b)=>a-b).forEach(year=>{
+    const weeks = MATCHUPS[year] || [];
+    let winnersKeys = new Set();
+    try{ buildChampionshipPath(year).rounds.forEach(r=>r.games.forEach(g=>winnersKeys.add([g.tA,g.tB,g.sA,g.sB].join('|')))); }catch(e){}
+    weeks.forEach(wk=>{
+      const teams = PLAYER_SCORES[year][wk.w]; if(!teams) return;
+      // which teams played, and in which bracket
+      const bracketOf = {};
+      const scoresThisWeek = [];
+      wk.g.forEach(([tA,sA,tB,sB])=>{
+        const br = !wk.playoff ? 'reg' : (winnersKeys.has([tA,tB,sA,sB].join('|')) ? 'po' : null);
+        bracketOf[tA] = {br, score:sA}; bracketOf[tB] = {br, score:sB};
+        scoresThisWeek.push(sA, sB);
+        if(br==='reg') { fitRows.push({wk, year, tA, sA, tB, sB}); }
+      });
+      const meanScore = scoresThisWeek.reduce((x,y)=>x+y,0)/scoresThisWeek.length;
+      // weekly replacement lines from every rostered player that week
+      const pool = {};
+      Object.values(teams).forEach(arr=>arr.forEach(p=>{ if(p.pos!=='D/ST') (pool[p.pos] = pool[p.pos] || []).push(p.pts); }));
+      const line = {};
+      Object.keys(cfg.replRank).forEach(pos=>{ const a = (pool[pos]||[]).slice().sort((x,y)=>y-x); line[pos] = a.length ? a[Math.min(cfg.replRank[pos], a.length)-1] : 0; });
+      line.FLEX = Math.max(line.RB, line.WR, line.TE);
+      Object.keys(teams).forEach(team=>{
+        const b = bracketOf[team]; if(!b || !b.br) return;
+        const owner = ownerForTeam(year, team); if(!owner || owner==='rm2') return;
+        const starters = teams[team].filter(p=>!p.bench && p.pos!=='D/ST');
+        // find the FLEX starter: by slot id where recorded, otherwise the lowest scorer in the group that has a surplus
+        let flexP = starters.find(p=>p.slotId===23) || null;
+        if(!flexP && !starters.some(p=>p.slotId!=null)){
+          const grp = {}; starters.forEach(p=>{ if(FLEXPOS.includes(p.pos)) (grp[p.pos] = grp[p.pos] || []).push(p); });
+          const surplus = FLEXPOS.filter(pos=>(grp[pos]||[]).length > cfg.base[pos]);
+          if(surplus.length) flexP = grp[surplus[0]].slice().sort((x,y)=>x.pts-y.pts)[0];
+        }
+        starters.forEach(p=>{
+          if(line[p.pos]==null) return;
+          const rep = (p===flexP) ? line.FLEX : line[p.pos];
+          weekRows.push({year, wk:wk.w, owner, team, name:p.name, pos:p.pos, flex:p===flexP, pts:p.pts, rep, par:p.pts-rep, br:b.br, S:b.score, m:meanScore});
+        });
+      });
+    });
+  });
+  // points per win: logistic fit of win on (score - league mean that week)
+  const byWk = {};
+  fitRows.forEach(r=>{ const k = r.year+'|'+r.wk; (byWk[k] = byWk[k] || []).push(r.sA, r.sB); });
+  const xs = [], ys = [];
+  fitRows.forEach(r=>{
+    const a = byWk[r.year+'|'+r.wk], m = a.reduce((x,y)=>x+y,0)/a.length;
+    if(r.sA===r.sB) return;
+    xs.push(r.sA-m, r.sB-m); ys.push(r.sA>r.sB?1:0, r.sB>r.sA?1:0);
+  });
+  let beta = 0.01;
+  for(let it=0; it<50; it++){
+    let g=0, h=0;
+    xs.forEach((x,i)=>{ const p = 1/(1+Math.exp(-beta*x)); g += x*(ys[i]-p); h -= x*x*p*(1-p); });
+    const step = g/h; beta -= step; if(Math.abs(step)<1e-10) break;
+  }
+  if(!(beta>0)) beta = 0.0718;
+  // Convert points to wins team-week by team-week: a team's WAR that week is its
+  // win probability at its real score minus its win probability had every
+  // starter (except D/ST) scored at the replacement line. That keeps the
+  // conversion honest at the extremes, then it is shared among the starters in
+  // proportion to their points above replacement.
+  const sig = x=>1/(1+Math.exp(-beta*x));
+  const tw = {};
+  weekRows.forEach(r=>{ const k = r.year+'|'+r.wk+'|'+r.team; const g = tw[k] = tw[k] || {S:r.S, m:r.m, par:0, rows:[]}; g.par += r.par; g.rows.push(r); });
+  let sumPar = 0, sumWar = 0;
+  Object.values(tw).forEach(g=>{
+    const warTw = sig(g.S-g.m) - sig((g.S-g.par)-g.m);
+    const k = Math.abs(g.par)>1e-6 ? warTw/g.par : beta/4;
+    g.rows.forEach(r=>{ r.war = r.par*k; if(r.br==='reg'){ sumPar += r.par; sumWar += r.war; } });
+  });
+  const ppw = sumWar>0 ? sumPar/sumWar : 4/beta;
+  // aggregate: players, teams (weekly cumulative)
+  const players = {}, teams = {};
+  weekRows.forEach(r=>{
+    const pk = r.year+'|'+r.name+'|'+r.pos;
+    const P = players[pk] = players[pk] || {year:r.year, name:r.name, pos:r.pos, owners:{}, reg:{par:0,war:0,starts:0}, po:{par:0,war:0,starts:0}, weeks:[]};
+    P.owners[r.owner] = (P.owners[r.owner]||0)+1;
+    const bucket = P[r.br]; bucket.par += r.par; bucket.war += r.war; bucket.starts++;
+    P.weeks.push({wk:r.wk, owner:r.owner, pts:r.pts, rep:r.rep, par:r.par, war:r.war, br:r.br, flex:r.flex});
+    const T = (teams[r.year] = teams[r.year] || {}); const t = T[r.owner] = T[r.owner] || {owner:r.owner, year:r.year, reg:{par:0,war:0}, po:{par:0,war:0}, byWeek:{}};
+    t[r.br].par += r.par; t[r.br].war += r.war;
+    const bw = t.byWeek[r.wk] = t.byWeek[r.wk] || {war:0, par:0, br:r.br}; bw.war += r.war; bw.par += r.par;
+  });
+  Object.keys(teams).forEach(y=>Object.values(teams[y]).forEach(t=>{
+    let cr=0, cp=0; t.cumReg = []; t.cumAll = [];
+    Object.keys(t.byWeek).map(Number).sort((a,b)=>a-b).forEach(w=>{
+      const bw = t.byWeek[w]; if(bw.br==='reg') cr += bw.war; else cp += bw.war;
+      t.cumReg.push({wk:w, war:cr, br:bw.br}); t.cumAll.push({wk:w, war:cr+cp, br:bw.br});
+    });
+    const rec = seasonTotalsFromGames(t.owner, +y);
+    t.wins = rec ? rec.w : null; t.losses = rec ? rec.l : null;
+    t.repWins = rec ? rec.w - t.reg.war : null;
+  }));
+  _warCache = {ppw, beta, nGames: xs.length/2, players: Object.values(players), teams, weekRows};
+  return _warCache;
+}
+
+window.WARUI = window.WARUI || {pYear:'all', pPos:'all', pSort:'reg', tYear:null};
+function warYears(){ return Object.keys(computeWar().teams).map(Number).sort((a,b)=>b-a); }
+function renderWarPlayersHtml(){
+  const W = computeWar(), st = window.WARUI;
+  const years = [...new Set(W.players.map(p=>p.year))].sort((a,b)=>b-a);
+  const nm = id=>{ try{ return currentTeamName(id); }catch(e){ return id; } };
+  let rows = W.players.filter(p=>(st.pYear==='all'||String(p.year)===String(st.pYear)) && (st.pPos==='all'||p.pos===st.pPos));
+  const key = st.pSort==='po' ? 'po' : 'reg';
+  if(key==='po') rows = rows.filter(p=>p.po.starts>0);
+  rows = rows.slice().sort((a,b)=>b[key].war-a[key].war).slice(0,25);
+  const fmt = v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(2);
+  const cg = `<colgroup><col style="width:44px"><col><col style="width:56px"><col style="width:62px"><col style="width:170px"><col style="width:64px"><col style="width:90px"><col style="width:90px"></colgroup>`;
+  const owners = p=>Object.keys(p.owners).sort((a,b)=>p.owners[b]-p.owners[a]).map(nm).join(', ');
+  const sel = (id,opts,val)=>`<select id="${id}" onchange="warSet()">${opts.map(o=>`<option value="${o[0]}"${String(o[0])===String(val)?' selected':''}>${o[1]}</option>`).join('')}</select>`;
+  return `<div id="warPlayersWrap">
+    <div class="chart-toolbar" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <label class="note">Season ${sel('warPYear',[['all','All seasons'],...years.map(y=>[y,y])],st.pYear)}</label>
+      <label class="note">Position ${sel('warPPos',[['all','All'],['QB','QB'],['RB','RB'],['WR','WR'],['TE','TE'],['K','K']],st.pPos)}</label>
+      <label class="note">Rank by ${sel('warPSort',[['reg','Regular season'],['po','Playoffs']],st.pSort)}</label>
+    </div>
+    <div class="table-wrap"><table class="table-compact pr-table">${cg}<thead><tr>
+      <th class="num-cell">#</th><th>Player</th><th>Pos</th><th class="num-cell">Season</th><th>Started for</th>
+      <th class="num-cell" data-tip="Games the player was in a starting lineup (regular season).">Starts</th>
+      <th class="num-cell" data-tip="Regular-season Wins Above Replacement: total points above that week's replacement-level player at his slot, converted to wins (about ${W.ppw.toFixed(0)} points above replacement per win in this league). Only weeks he was in a starting lineup count.">Reg WAR</th>
+      <th class="num-cell" data-tip="Winners-bracket playoff WAR, same formula. Consolation and placement games are not counted. A dash means no playoff starts.">Playoff WAR</th>
+    </tr></thead><tbody>
+      ${rows.map((p,i)=>`<tr><td class="num-cell">${i+1}</td><td>${p.name}</td><td>${p.pos}</td><td class="num-cell">${p.year}</td><td>${owners(p)}</td><td class="num-cell">${p.reg.starts}</td><td class="num-cell ${p.reg.war>=0?'luck-pos':'luck-neg'}">${fmt(p.reg.war)}</td><td class="num-cell">${p.po.starts?fmt(p.po.war):'&mdash;'}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="note" data-keep="1" style="margin-top:6px">Each started week, a player's points are compared with that week's replacement line (QB12, RB30, WR30, TE12, K12 among every rostered player; FLEX uses the best of the RB, WR and TE lines). Points convert to wins with a win-probability curve fit from ${Math.round(W.nGames)} regular-season games (about ${W.ppw.toFixed(0)} points above replacement per win). Credit goes to the owner who started the player, so a traded player's WAR splits by team. D/ST is not included. Top 25 shown.</p>
+  </div>`;
+}
+function renderWarTeamsHtml(){
+  const W = computeWar(), st = window.WARUI, years = warYears();
+  if(!st.tYear || (st.tYear!=='all' && !years.includes(+st.tYear))) st.tYear = years[0];
+  const nm = id=>{ try{ return currentTeamName(id); }catch(e){ return id; } };
+  const fmt = v=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(1);
+  let rows = [];
+  Object.keys(W.teams).forEach(y=>{ if(st.tYear!=='all' && String(y)!==String(st.tYear)) return; Object.values(W.teams[y]).forEach(t=>rows.push(t)); });
+  rows.sort((a,b)=>b.reg.war-a.reg.war);
+  if(st.tYear==='all') rows = rows.slice(0,25);
+  const cg = `<colgroup><col style="width:44px"><col><col style="width:62px"><col style="width:86px"><col style="width:90px"><col style="width:96px"><col style="width:120px"></colgroup>`;
+  const yOpts = [['all','All seasons (top 25)'],...years.map(y=>[y,y])];
+  return `<div id="warTeamsWrap">
+    <div class="chart-toolbar" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <label class="note">Season <select id="warTYear" onchange="warSet()">${yOpts.map(o=>`<option value="${o[0]}"${String(o[0])===String(st.tYear)?' selected':''}>${o[1]}</option>`).join('')}</select></label>
+    </div>
+    <div class="table-wrap"><table class="table-compact pr-table">${cg}<thead><tr>
+      <th class="num-cell">#</th><th>Team</th><th class="num-cell">Season</th>
+      <th class="num-cell" data-tip="Regular-season WAR added up across every starter the team played. A measure of roster quality, independent of schedule luck.">Reg WAR</th>
+      <th class="num-cell" data-tip="Winners-bracket playoff WAR. A dash means the team did not play in the winners bracket.">Playoff WAR</th>
+      <th class="num-cell" data-tip="Actual regular-season wins.">Actual wins</th>
+      <th class="num-cell" data-tip="Actual wins minus WAR: the wins this team would have had with a lineup of replacement-level players. A high number means the team won more than its lineup explains.">Wins w/o WAR</th>
+    </tr></thead><tbody>
+      ${rows.map((t,i)=>`<tr><td class="num-cell">${i+1}</td><td>${nm(t.owner)}</td><td class="num-cell">${t.year}</td><td class="num-cell ${t.reg.war>=0?'luck-pos':'luck-neg'}">${fmt(t.reg.war)}</td><td class="num-cell">${t.cumAll.some(c=>c.br==='po')?fmt(t.po.war):'&mdash;'}</td><td class="num-cell">${t.wins!=null?t.wins:'&mdash;'}</td><td class="num-cell">${t.repWins!=null?t.repWins.toFixed(1):'&mdash;'}</td></tr>`).join('')}
+    </tbody></table></div>
+    ${st.tYear!=='all' ? `<div class="note" style="font-weight:700;margin:14px 0 6px">Cumulative regular-season WAR by week</div><div class="chart-wrap" style="height:300px"><canvas id="chartWarWeekly"></canvas></div>` : ''}
+    <p class="note" data-keep="1" style="margin-top:6px">Team WAR is the sum of WAR from every player in the team's starting lineups. The line chart adds each week's WAR to the running total, so you can see when a team's roster built its lead. Rows are ranked by regular-season WAR.</p>
+  </div>`;
+}
+function renderWarWeeklyChart(){
+  const st = window.WARUI, W = computeWar(); if(st.tYear==='all' || typeof Chart==='undefined') return;
+  const T = W.teams[st.tYear]; if(!T) return;
+  renderStaticChart('chartWarWeekly', canvas=>{
+    const ts = Object.values(T).sort((a,b)=>b.reg.war-a.reg.war);
+    const maxWk = Math.max(...ts.map(t=>t.cumReg.filter(c=>c.br==='reg').length));
+    const labels = Array.from({length:maxWk},(_,i)=>'Wk '+(i+1));
+    return new Chart(canvas, { type:'line',
+      data:{ labels, datasets: ts.map(t=>({ label:currentTeamName(t.owner), borderColor:ownerColor(t.owner), backgroundColor:ownerColor(t.owner), borderWidth:2, pointRadius:0, pointHoverRadius:4, tension:.2,
+        data: t.cumReg.filter(c=>c.br==='reg').map(c=>Number(c.war.toFixed(2))) })) },
+      options:{ maintainAspectRatio:false, interaction:{mode:'nearest',intersect:false},
+        plugins:{ legend:{position:'bottom', labels:{boxWidth:10, font:{size:11}}} },
+        scales:{ y:{title:{display:true,text:'WAR'}} } } });
+  });
+}
+window.warSet = function(){
+  const st = window.WARUI, g = id=>document.getElementById(id);
+  if(g('warPYear')) st.pYear = g('warPYear').value;
+  if(g('warPPos')) st.pPos = g('warPPos').value;
+  if(g('warPSort')) st.pSort = g('warPSort').value;
+  if(g('warTYear')) st.tYear = g('warTYear').value;
+  const a = g('warPlayersWrap'); if(a) a.outerHTML = renderWarPlayersHtml();
+  const b = g('warTeamsWrap'); if(b){ b.outerHTML = renderWarTeamsHtml(); renderWarWeeklyChart(); }
+};
+
+window.PICKRANK = window.PICKRANK || {year:'all'};
+function renderPickRankHtml(){
+  const all = computePickScores();
+  if(!all.length) return '<p class="note">No draft data with scoring yet.</p>';
+  const years = [...new Set(all.map(r=>r.year))].sort((a,b)=>b-a);
+  const st = window.PICKRANK;
+  const rows = (st.year==='all' ? all : all.filter(r=>String(r.year)===String(st.year))).slice().sort((a,b)=>b.score-a.score);
+  const nm = id=>{ try{ return currentTeamName(id); }catch(e){ return id; } };
+  const N = Math.min(15, Math.floor(rows.length/2)) || rows.length;
+  const best = rows.slice(0,N), worst = rows.slice(-N).reverse();
+  const rowHtml = (r,i,cls,rank)=>`<tr><td class="num-cell">${rank}</td><td>${r.player} <span class="note">${r.pos} '${String(r.year).slice(2)}${durabilityNote(r.games)}</span></td><td>${nm(r.owner)}</td><td class="num-cell">R${r.round}.${r.pick}</td><td class="num-cell">${r.pos}${r.draftRank} &rarr; ${r.pos}${r.finishRank}</td><td class="num-cell">${r.jump>0?'+':''}${Math.round(r.jump*100)}</td><td class="num-cell">${r.par>0?'+':''}${r.par.toFixed(1)}</td><td class="num-cell ${cls}">${r.score>0?'+':''}${r.score.toFixed(2)}</td></tr>`;
+  const cg = `<colgroup><col style="width:44px"><col><col style="width:150px"><col style="width:70px"><col style="width:140px"><col style="width:56px"><col style="width:62px"><col style="width:68px"></colgroup>`;
+  const head = `<thead><tr><th class="num-cell">#</th><th>Player</th><th>Team</th><th class="num-cell">Pick</th><th class="num-cell" data-tip="Where the player ranked at his position when he was drafted, and where he finished at that position by points per game. The league's own draft order stands in for ADP. Example: RB39 &rarr; RB2 means he was the 39th RB drafted and finished as the 2nd best RB.">Drafted &rarr; Finished</th><th class="num-cell" data-tip="How far the player moved up (or down) the rankings at his position, as a share of everyone drafted at that position that year. Draft rank minus finish rank, divided by the number drafted. RB39 &rarr; RB2 in a pool of 54 RBs is 37 spots, or +69. A big positive number is a late pick who finished high; a big negative is the reverse.">Jump</th><th class="num-cell" data-tip="Points Above Replacement: the player's season points per game minus the PPG of a replacement-level player at his position that year. Replacement is the QB12, RB30, WR30 or TE12 finisher, based on your lineup (1 QB, 2 RB, 2 WR, 1 TE, 1 FLEX). +13.6 means he scored 13.6 PPG more than a freely available player at his position.">PAR</th><th class="num-cell" data-tip="Blend of Jump (70%) and PAR (30%), each standardized so they are on the same scale, with QB scores multiplied by 0.7. A score of 0 is an average pick; higher is better, lower is worse.">Score</th></tr></thead>`;
+  const yOpts = `<option value="all"${st.year==='all'?' selected':''}>All seasons</option>` + years.map(y=>`<option value="${y}"${String(st.year)===String(y)?' selected':''}>${y}</option>`).join('');
+  return `<div id="pickRankWrap">
+    <div class="chart-toolbar" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <label class="note">Season <select id="pickRankYear" onchange="pickRankSet()">${yOpts}</select></label>
+      <span class="note">${rows.length} picks ranked</span>
+    </div>
+    <div>
+      <div>
+        <div class="note" style="font-weight:700;margin-bottom:6px;color:var(--green)">Best Picks</div>
+        <div class="table-wrap"><table class="table-compact pr-table">${cg}${head}<tbody>${best.map((r,i)=>rowHtml(r,i,'luck-pos',i+1)).join('')}</tbody></table></div>
+      </div>
+      <div style="margin-top:14px">
+        <div class="note" style="font-weight:700;margin-bottom:6px;color:var(--red)">Worst Picks</div>
+        <div class="table-wrap"><table class="table-compact pr-table">${cg}${head}<tbody>${worst.map((r,i)=>rowHtml(r,i,'luck-neg',rows.length-i)).join('')}</tbody></table></div>
+      </div>
+    </div>
+    <p class="note" data-keep="1" style="margin-top:6px"><b>Jump</b> is how many spots a player moved up (or down) among drafted players at his position, from where he was picked to where he finished by PPG, as a share of that position's pool. League draft order stands in for ADP. <b>PAR</b> is season PPG above a replacement-level player (QB12, RB30, WR30, TE12). <b>Score</b> = 70% jump + 30% PAR, each standardized, with QB scores multiplied by 0.7. Players need at least 60% of the season's games.</p>
+  </div>`;
+}
+window.pickRankSet = function(){
+  const y = document.getElementById('pickRankYear'); if(y) window.PICKRANK.year = y.value;
+  const w = document.getElementById('pickRankWrap'); if(w) w.outerHTML = renderPickRankHtml();
+};
 
 // Every pick across both years, tagged with value-over-baseline (their real PPG
 // minus what picks at that round typically return in this league).
@@ -15399,16 +15262,6 @@ function valueByPhase(){
     }).filter(Boolean).sort((a,b)=>b.avgValue-a.avgValue);
     return {label:ph.label, rows};
   });
-}
-
-function diamondsInTheRough(){
-  const all = allDraftPicksWithValue();
-  return all.filter(p=>p.round>=9 && playedMostOfSeason(p)).sort((a,b)=>b.value-a.value).slice(0,5);
-}
-
-function worstPicksLeagueWide(){
-  const all = allDraftPicksWithValue();
-  return all.filter(p=>p.round<=4).sort((a,b)=>a.value-b.value).slice(0,5);
 }
 
 // Whole-draft steal/bust rate: share of an owner's picks that meaningfully beat
@@ -16168,7 +16021,7 @@ function computeLeaderboard(metric, scope){
   if(metric==="tradegrade"){
     const rows = owners.map(id=>teamTradeSummary(id, years)).filter(r=>r.trades>0).map(r=>({
       owner: r.owner, value: r.netValue,
-      display: (r.netValue>0?'+':'')+r.netValue.toFixed(2),
+      display: (r.netValue>0?'+':'')+r.netValue.toFixed(1)+' PAR',
       context: r.trades+' trade'+(r.trades===1?'':'s')
     }));
     return rows.length ? rows.sort((a,b)=>b.value-a.value) : null;
@@ -16203,7 +16056,7 @@ const LEADERBOARD_METRICS = [
   {id:"lossstreak", label:"Longest Losing Streak"},
   {id:"blowoutwins", label:"Blowout Wins (30+ points)"},
   {id:"tradecount", label:"Total Trades Made"},
-  {id:"tradegrade", label:"Net Trade Value (pooled started pts/game gained − given up)"},
+  {id:"tradegrade", label:"Net Trade Value (PAR received − PAR given up)"},
   {id:"teamgrade", label:"Team Grade (career only)"},
   {id:"draftgrade", label:"Draft Grade (career only)"},
   {id:"managergrade", label:"Manager Grade (career only)"}
@@ -16354,16 +16207,6 @@ function renderPlayoffOddsHtml(wins, losses){
   `;
 }
 
-function diamondsByPosition(){
-  const all = allDraftPicksWithValue();
-  const positions = [...new Set(all.map(p=>p.position))].filter(Boolean).sort();
-  return positions.map(pos=>{
-    const picks = all.filter(p=>p.position===pos);
-    if(!picks.length) return null;
-    return {position:pos, best: picks.reduce((a,b)=>b.value>a.value?b:a)};
-  }).filter(Boolean);
-}
-
 // A small-sample warning for picks with few weeks of real data (injury, late
 // pickup, benching) -- context for whether a value number reflects a full season
 // or a shortened one.
@@ -16431,24 +16274,12 @@ function ppgGradientColor(value, min, max, invert){
   return rgbToHex(c1.map((v,i)=>v+(c2[i]-v)*localT));
 }
 
-function renderPlayerSearchHtml(){
-  return `
-    <div id="jump-playersearch" class="section-title">Player Search</div>
-    <div class="chart-toolbar">
-      <input type="text" id="playerSearchInput" placeholder="Player name&hellip;" style="min-width:240px;padding:8px 10px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--text);">
-    </div>
-    <div id="playerSearchResults"></div>
-  `;
-}
 
 function renderDraftValueHtml(){
   const phases = valueByPhase();
-  const diamonds = diamondsInTheRough();
-  const worstPicks = worstPicksLeagueWide();
   const bw = bestWorstPicks();
   const missedGames = missedGamesImpactByOwnerAllYears();
   const posValue = valueByPosition();
-  const diamondsByPos = diamondsByPosition();
   const perOwnerLists = perOwnerDraftLists();
   const valClass = v => v>0 ? 'luck-pos' : v<0 ? 'luck-neg' : '';
   const cardRowHtml = r=>`<div style="display:flex;justify-content:space-between;font-size:13px;padding:2px 0;"><span>${currentTeamName(r.owner)}</span><span class="${valClass(r.avgValue)}">${r.avgValue>0?'+':''}${r.avgValue.toFixed(1)}</span></div>`;
@@ -16483,6 +16314,9 @@ function renderDraftValueHtml(){
 
   return `
     <div id="jump-pickvalue" class="section-title">${iconSvg('draft')}Draft Pick Value <span class="sub">points produced by draft slot</span></div>
+
+    <div id="jump-pickrank" class="section-title" style="margin-top:18px;">Best &amp; Worst Picks of All Time <span class="sub">position-rank jump plus points above replacement, QBs discounted</span></div>
+    ${renderPickRankHtml()}
 
     <div id="jump-curve" class="section-title" style="margin-top:18px;">League-Wide Draft Value Curve <span class="sub">average value by pick number</span></div>
     <div class="chart-wrap" style="height:220px"><div class="chart-skeleton" id="skel-chartDraftValueCurve"></div><canvas id="chartDraftValueCurve"></canvas></div>
@@ -16519,43 +16353,6 @@ function renderDraftValueHtml(){
       </div>`).join("")}
     </div>
 
-    <div id="jump-diamonds" class="section-title" style="margin-top:16px;">Diamonds in the Rough &amp; Worst Picks <span class="sub">best value Round 9+ (played most of the season), worst value Round 1&ndash;4</span></div>
-    <div class="grid cols-2">
-      <div>
-        <div class="note" style="font-weight:700;margin-bottom:6px;color:var(--green)">Diamonds in the Rough</div>
-        <div class="table-wrap">
-        <table class="sortable">
-          <thead><tr><th>Player</th><th>Pos</th><th>Team</th><th class="num-cell">Rd</th><th class="num-cell">PPG</th><th class="num-cell">Value</th></tr></thead>
-          <tbody>
-            ${diamonds.map(p=>`<tr><td>${p.player} <span class="note">'${String(p.year).slice(2)}${durabilityNote(p.games)}</span></td><td>${p.position}</td><td>${currentTeamName(p.teamOwner)}</td><td class="num-cell">${p.round}</td><td class="num-cell">${p.ppg.toFixed(1)}</td><td class="num-cell luck-pos">+${p.value.toFixed(1)}</td></tr>`).join("")}
-            ${Array.from({length: Math.max(0, worstPicks.length - diamonds.length)}).map(()=>`<tr><td colspan="6">&nbsp;</td></tr>`).join("")}
-          </tbody>
-        </table>
-        </div>
-      </div>
-      <div>
-        <div class="note" style="font-weight:700;margin-bottom:6px;color:var(--red)">Worst Picks</div>
-        <div class="table-wrap">
-        <table class="sortable">
-          <thead><tr><th>Player</th><th>Pos</th><th>Team</th><th class="num-cell">Rd</th><th class="num-cell">PPG</th><th class="num-cell">Value</th></tr></thead>
-          <tbody>
-            ${worstPicks.map(p=>`<tr><td>${p.player} <span class="note">'${String(p.year).slice(2)}${durabilityNote(p.games)}</span></td><td>${p.position}</td><td>${currentTeamName(p.teamOwner)}</td><td class="num-cell">${p.round}</td><td class="num-cell">${p.ppg.toFixed(1)}</td><td class="num-cell luck-neg">${p.value.toFixed(1)}</td></tr>`).join("")}
-            ${Array.from({length: Math.max(0, diamonds.length - worstPicks.length)}).map(()=>`<tr><td colspan="6">&nbsp;</td></tr>`).join("")}
-          </tbody>
-        </table>
-        </div>
-      </div>
-    </div>
-
-    <div id="jump-diamondspos" class="section-title" style="margin-top:16px;">Diamonds by Position <span class="sub">best value pick at each position, any round</span></div>
-    <div class="grid cols-3">
-      ${diamondsByPos.map(d=>`<div class="card" style="padding:8px 10px">
-        <div class="note" style="font-weight:700;margin-bottom:4px">${d.position}</div>
-        <div style="font-size:13px">${d.best.player} &mdash; ${currentTeamName(d.best.teamOwner)}</div>
-        <div class="note">${d.best.year} Rd${d.best.round}, +${d.best.value.toFixed(1)}</div>
-      </div>`).join("")}
-    </div>
-
     <div id="jump-injury" class="section-title" style="margin-top:16px;">Injury / Missed Games Impact <span class="sub">points lost to gaps in a player's own run on the roster, all seasons on file</span></div>
     <div class="card" style="margin-bottom:10px;border-top-color:var(--red)">
       <div class="note" style="font-weight:700;margin-bottom:6px;color:var(--red)">Hit Hardest</div>
@@ -16585,7 +16382,7 @@ function renderDraftValueHtml(){
       </div>
     </div>
 
-    <div id="jump-teamreports" class="section-title" style="margin-top:16px;">Every Team's Draft Report <span class="sub">best &amp; worst pick, plus diamonds (expandable)</span></div>
+    <div id="jump-teamreports" class="section-title" style="margin-top:16px;">Every Team's Draft Report <span class="sub">best &amp; worst picks (expandable)</span></div>
     <div class="grid cols-2">
       ${perOwnerLists.map(o=>`<div class="card" style="padding:8px 10px">
         <div class="team-name" style="margin-bottom:4px">${currentTeamName(o.owner)}</div>
@@ -16593,8 +16390,6 @@ function renderDraftValueHtml(){
         ${pickCategoryBlock(o.best, 'ownerBest', o.owner)}
         <div class="note" style="font-weight:700;color:var(--red);margin-top:6px;font-size:11px;text-transform:uppercase;letter-spacing:.03em">Worst Picks</div>
         ${pickCategoryBlock(o.worst, 'ownerWorst', o.owner)}
-        <div class="note" style="font-weight:700;color:var(--gold-deep);margin-top:6px;font-size:11px;text-transform:uppercase;letter-spacing:.03em">Diamonds in the Rough</div>
-        ${pickCategoryBlock(o.diamonds, 'ownerDiamond', o.owner)}
       </div>`).join("")}
     </div>
   `;
@@ -16793,8 +16588,8 @@ function franchiseTradeHistoryHtml(id){
           const grade = gradeTrade(t);
           let gradeCell = '&mdash;';
           if(grade){
-            const myDiff = mine ? grade.aDiff : grade.bDiff;
-            gradeCell = `<span class="${myDiff>0?'luck-pos':myDiff<0?'luck-neg':''}">${myDiff>0?'+':''}${myDiff.toFixed(2)}/g</span>`;
+            const myDiff = mine ? grade.aNet : grade.bNet;
+            gradeCell = `<span class="${myDiff>0?'luck-pos':myDiff<0?'luck-neg':''}">${myDiff>0?'+':'\u2212'}${Math.abs(myDiff).toFixed(1)} PAR</span>`;
           }
           return `<tr>
             <td>${t.date||t.year}</td>
@@ -17343,129 +17138,6 @@ function attachPageHandlers(){
     });
   });
 
-  const adminLoginBtn = document.getElementById("adminLoginBtn");
-  if(adminLoginBtn){
-    const tryLogin = async ()=>{
-      const u = document.getElementById("adminUsername").value;
-      const p = document.getElementById("adminPassword").value;
-      let ok = false;
-      try{ ok = (u === ADMIN_USERNAME) && (await adminHash(p)) === ADMIN_HASH; }catch(e){ ok = false; }
-      if(ok){ adminAuthed = true; renderPage(); }
-      else { const err = document.getElementById("adminLoginError"); if(err) err.style.display = "block"; }
-    };
-    adminLoginBtn.addEventListener("click", tryLogin);
-    const uInput = document.getElementById("adminUsername");
-    const pInput = document.getElementById("adminPassword");
-    if(uInput) uInput.addEventListener("keydown", e=>{ if(e.key==="Enter") tryLogin(); });
-    if(pInput) pInput.addEventListener("keydown", e=>{ if(e.key==="Enter") tryLogin(); });
-  }
-
-  const admLogoutBtn = document.getElementById("admLogoutBtn");
-  if(admLogoutBtn) admLogoutBtn.addEventListener("click", ()=>{ adminAuthed = false; renderPage(); });
-
-  const admGenerateBtn = document.getElementById("admGenerateBtn");
-  if(admGenerateBtn){
-    admGenerateBtn.addEventListener("click", ()=>{
-      const year = document.getElementById("admYear").value;
-      const week = document.getElementById("admWeek").value;
-      const playoff = document.getElementById("admPlayoff").value.trim();
-      const rows = [];
-      const usedOwners = [];
-      let allFilled = true;
-      document.querySelectorAll(".admin-game-row").forEach(row=>{
-        const teamA = row.querySelector(".admTeamA").value;
-        const scoreA = row.querySelector(".admScoreA").value;
-        const teamB = row.querySelector(".admTeamB").value;
-        const scoreB = row.querySelector(".admScoreB").value;
-        const isChamp = row.querySelector(".admIsChamp").checked;
-        if(scoreA==="" || scoreB===""){ allFilled = false; return; }
-        usedOwners.push(teamA, teamB);
-        rows.push({teamA, scoreA:parseFloat(scoreA), teamB, scoreB:parseFloat(scoreB), isChamp});
-      });
-      if(!allFilled){ alert("Fill in all 12 scores before generating."); return; }
-      if(new Set(usedOwners).size !== 12){
-        if(!confirm("Heads up: the 6 matchups don't cover all 12 teams exactly once (a team is missing or used twice). Generate anyway?")) return;
-      }
-      const gLines = rows.map(r=>{
-        const champFlag = r.isChamp ? ",true" : "";
-        return `    ["${currentTeamName(r.teamA)}",${r.scoreA},"${currentTeamName(r.teamB)}",${r.scoreB}${champFlag}]`;
-      }).join(",\n");
-      const snippet = `{w:${week}, playoff:${playoff?`"${playoff}"`:'null'}, g:[\n${gLines}\n  ]}`;
-      const out = document.getElementById("admOutputText");
-      out.value = `// Year ${year}, Week ${week}${playoff?', '+playoff:''}\n${snippet}`;
-      document.getElementById("admOutput").style.display = "block";
-      document.getElementById("admCopyStatus").textContent = "";
-    });
-  }
-
-  const admCopyBtn = document.getElementById("admCopyBtn");
-  if(admCopyBtn){
-    admCopyBtn.addEventListener("click", ()=>{
-      const ta = document.getElementById("admOutputText");
-      ta.select();
-      const status = document.getElementById("admCopyStatus");
-      if(navigator.clipboard && navigator.clipboard.writeText){
-        navigator.clipboard.writeText(ta.value).then(()=>{ status.textContent = "Copied."; });
-      } else {
-        document.execCommand("copy");
-        status.textContent = "Copied.";
-      }
-    });
-  }
-
-  const refSection = document.getElementById("refSection");
-  if(refSection){
-    refSection.addEventListener("change", ()=>{
-      const content = document.getElementById("refContent");
-      if(content) content.innerHTML = renderRefSection(refSection.value);
-    });
-  }
-
-  const admProfileTeam = document.getElementById("admProfileTeam");
-  if(admProfileTeam){
-    const fillProfileFields = ()=>{
-      const id = admProfileTeam.value;
-      const loc = TEAM_LOCATIONS[id];
-      const profile = TEAM_PROFILES[id] || {};
-      document.getElementById("admProfileLocation").value = loc ? loc.label : "";
-      document.getElementById("admProfileBio").value = profile.bio || "";
-      document.getElementById("admProfileOutput").style.display = "none";
-    };
-    admProfileTeam.addEventListener("change", fillProfileFields);
-    fillProfileFields();
-  }
-
-  const admProfileGenerateBtn = document.getElementById("admProfileGenerateBtn");
-  if(admProfileGenerateBtn){
-    admProfileGenerateBtn.addEventListener("click", ()=>{
-      const id = admProfileTeam.value;
-      const location = document.getElementById("admProfileLocation").value.trim();
-      const bio = document.getElementById("admProfileBio").value.trim();
-      const lines = [`// Team Profile update for ${currentTeamName(id)} (${id})`];
-      if(location) lines.push(`TEAM_LOCATIONS.${id} = {label:"${location.replace(/"/g,'\\"')}"}; // ask Claude to fill in precise lat/lng`);
-      if(bio) lines.push(`TEAM_PROFILES.${id} = {bio:"${bio.replace(/"/g,'\\"')}"};`);
-      if(lines.length===1){ alert("Add a location or a bio before generating."); return; }
-      document.getElementById("admProfileOutputText").value = lines.join("\n");
-      document.getElementById("admProfileOutput").style.display = "block";
-      document.getElementById("admProfileCopyStatus").textContent = "";
-    });
-  }
-
-  const admProfileCopyBtn = document.getElementById("admProfileCopyBtn");
-  if(admProfileCopyBtn){
-    admProfileCopyBtn.addEventListener("click", ()=>{
-      const ta = document.getElementById("admProfileOutputText");
-      ta.select();
-      const status = document.getElementById("admProfileCopyStatus");
-      if(navigator.clipboard && navigator.clipboard.writeText){
-        navigator.clipboard.writeText(ta.value).then(()=>{ status.textContent = "Copied."; });
-      } else {
-        document.execCommand("copy");
-        status.textContent = "Copied.";
-      }
-    });
-  }
-
   const stdBtn = document.getElementById("stdViewBtn");
   const extBtn = document.getElementById("extViewBtn");
   const stTable = document.getElementById("standingsTable");
@@ -17534,47 +17206,6 @@ function attachPageHandlers(){
 
   const exportReportBtn = document.getElementById("exportReportBtn");
   if(exportReportBtn) exportReportBtn.addEventListener("click", ()=>window.print());
-
-  const recapWeekYear = document.getElementById("recapWeekYear");
-  const recapWeekNum = document.getElementById("recapWeekNum");
-  const printWeekBtn = document.getElementById("printWeekBtn");
-  const printWeekRecapEl = document.getElementById("printWeekRecap");
-  if(recapWeekYear && recapWeekNum && printWeekRecapEl){
-    const refreshWeekOptions = ()=>{
-      const y = +recapWeekYear.value;
-      const wkNums = (MATCHUPS[y]||[]).filter(w=>!w.playoff).map(w=>w.w).sort((a,b)=>b-a);
-      recapWeekNum.innerHTML = wkNums.map(w=>`<option value="${w}">Week ${w}</option>`).join("");
-    };
-    const refreshWeekRecap = ()=>{
-      const y = +recapWeekYear.value, w = +recapWeekNum.value;
-      printWeekRecapEl.innerHTML = w ? buildWeekRecapHtml(y, w) : '';
-    };
-    recapWeekYear.addEventListener("change", ()=>{ refreshWeekOptions(); refreshWeekRecap(); });
-    recapWeekNum.addEventListener("change", refreshWeekRecap);
-    if(printWeekBtn){
-      printWeekBtn.addEventListener("click", ()=>{
-        document.body.classList.add("print-mode-week");
-        window.print();
-        setTimeout(()=>document.body.classList.remove("print-mode-week"), 500);
-      });
-    }
-  }
-
-  const recapSeasonYear = document.getElementById("recapSeasonYear");
-  const printSeasonBtn = document.getElementById("printSeasonBtn");
-  const printSeasonRecapEl = document.getElementById("printSeasonRecap");
-  if(recapSeasonYear && printSeasonRecapEl){
-    recapSeasonYear.addEventListener("change", ()=>{
-      printSeasonRecapEl.innerHTML = buildSeasonRecapHtml(+recapSeasonYear.value);
-    });
-    if(printSeasonBtn){
-      printSeasonBtn.addEventListener("click", ()=>{
-        document.body.classList.add("print-mode-season");
-        window.print();
-        setTimeout(()=>document.body.classList.remove("print-mode-season"), 500);
-      });
-    }
-  }
 
   const ownerA = document.getElementById("ownerA");
   const ownerB = document.getElementById("ownerB");
@@ -17948,18 +17579,11 @@ function attachPageHandlers(){
 
   if(document.getElementById('chartDraftValueCurve')){
     renderDraftValueCurveChart();
+    try{ renderWarWeeklyChart(); }catch(e){}
   }
 
   if(document.getElementById('chartParity')){
     renderParityChart();
-  }
-
-  const playerSearchInput = document.getElementById('playerSearchInput');
-  if(playerSearchInput){
-    const resultsEl = document.getElementById('playerSearchResults');
-    playerSearchInput.addEventListener('input', ()=>{
-      resultsEl.innerHTML = renderPlayerSearchResults(playerSearchInput.value);
-    });
   }
 
   function wireBoxScoreToggles(){
@@ -18102,7 +17726,6 @@ function attachPageHandlers(){
   }
 
   wireSeasonGradeLeaderboards();
-  wireTradeCalculator();
   wireSubTabBar("history", ()=>_historySubTab, v=>{ _historySubTab = v; });
   wireSubTabBar("transactions", ()=>_transactionsSubTab, v=>{ _transactionsSubTab = v; });
 
@@ -18259,11 +17882,10 @@ const FEATURE_INDEX = [
   {label:"League Leaders by Position", page:"History", subTab:"Records & Awards", keywords:["league leaders","top scorer","best qb","best rb","best wr","best te","season totals"]},
   {label:"Draft Order & Board", page:"Transactions", subTab:"Draft", keywords:["draft","pick"]},
   {label:"Draft Capital Grades", page:"Transactions", subTab:"Draft", keywords:["draft grade","draft capital","today's value","dynasty value","pick value"]},
-  {label:"Draft Pick Value", page:"Analytics", keywords:["draft grade","steal rate","bust rate","diamonds in the rough","value curve","hit rate"]},
+  {label:"Games", page:"Games", keywords:["games","trivia","higher or lower","start sit","guess the owner","blind ranking","bracket challenge","arcade","field goal","kicker","mini game"]},
+  {label:"Draft Pick Value", page:"Analytics", keywords:["draft grade","steal rate","bust rate","value curve","hit rate"]},
   {label:"Trades", page:"Transactions", subTab:"Trades", keywords:["trade","traded"]},
   {label:"Trade Leaderboard", page:"Transactions", subTab:"Trades", keywords:["best trade","worst trade","trade margin","trade winner"]},
-  {label:"Games", page:"Games", keywords:["games","trivia","higher or lower","start sit","guess the owner","blind ranking","bracket challenge","arcade","field goal","kicker","mini game"]},
-  {label:"Trade Calculator", page:"Trade Calculator", keywords:["trade calculator","build a trade","trade value","fair trade","suggest a package"]},
   {label:"Franchise", page:"Franchise", keywords:["manager grade","team grade","draft grade","team report","career record","photo","blurb","bio","map","location","where teams are","franchise","rank over time","draft history","trade history"]},
   {label:"Odds: Spreads, Moneylines & Totals", page:"Odds", keywords:["odds","spread","moneyline","over under","total","betting","line","favorite","underdog"]},
   {label:"Props", page:"Odds", keywords:["prop","highest scoring team","lowest scoring team","closest game","blowout","highest scoring player"]},
@@ -18277,12 +17899,6 @@ const FEATURE_INDEX = [
   {label:"Final Week Race", page:"History", keywords:["controls their fate","playoff race","clinched"]},
   {label:"Weekly Report", page:"History", keywords:["best performer","worst performer","luckiest","unluckiest","standings swing"]},
   {label:"Box Scores", page:"History", keywords:["box score","top scorers","game detail"]},
-  {label:"Site Map", page:"Guide", keywords:["table of contents","site map","every page","navigation"]},
-  {label:"League Bylaws", page:"Guide", keywords:["bylaw","rule","constitution"]},
-  {label:"Stats Glossary", page:"Guide", keywords:["glossary","definition","what does luck mean","team grade formula"]},
-  {label:"FAQs", page:"Guide", keywords:["faq","frequently asked","help","question"]},
-  {label:"Suggestions", page:"Guide", keywords:["suggestion","feedback","form","idea"]},
-  {label:"Add Weekly Scores", page:"Admin", keywords:["admin","login","enter scores","input scores"]}
 ];
 if(!SHOW_ODDS){ for(let i=FEATURE_INDEX.length-1;i>=0;i--) if(FEATURE_INDEX[i].page==="Odds") FEATURE_INDEX.splice(i,1); }
 
@@ -18409,31 +18025,6 @@ function setupDataTipTooltips(){
 }
 setupDataTipTooltips();
 
-function setupAdminBubble(){
-  const bubble = document.getElementById("adminBubble");
-  if(!bubble) return;
-  bubble.addEventListener("click", ()=>{
-    currentPage = "Admin";
-    renderNav();
-    renderPage();
-    window.scrollTo(0,0);
-  });
-}
-setupAdminBubble();
-
-// Guide moved off the main tab row and into a header icon -- same pattern
-// as the Admin bubble, just routing to "Guide" instead.
-function setupHelpBubble(){
-  const bubble = document.getElementById("helpBubble");
-  if(!bubble) return;
-  bubble.addEventListener("click", ()=>{
-    currentPage = "Guide";
-    renderNav();
-    renderPage();
-    window.scrollTo(0,0);
-  });
-}
-setupHelpBubble();
 
 function setupBackToTop(){
   const btn = document.getElementById("backToTop");
@@ -18453,7 +18044,7 @@ window.addEventListener("afterprint", ()=>{
 
 
 // ---- Page polish: collapsible sections, wide-table column toggle, count-up numbers, sticky jump-nav scrollspy ----
-const COLLAPSE_SECTION_IDS = ['jump-cs-bench','jump-cs-rosters','jump-cs-print','jump-phase','jump-position','jump-diamonds','jump-diamondspos','jump-injury','jump-bestworst','jump-teamreports','jump-th-percentiles'];
+const COLLAPSE_SECTION_IDS = ['jump-cs-bench','jump-cs-rosters','jump-phase','jump-position','jump-injury','jump-bestworst','jump-teamreports','jump-th-percentiles'];
 function openSection(title){
   if(title && title.id && window.analyticsHubFor && document.querySelector('.ah-hub')) window.analyticsHubFor(title.id);
   if(!title || !title.classList || !title.classList.contains('sec-toggle')) return;
@@ -18538,10 +18129,11 @@ const AH_FEATURES = [
   {key:'lab',     icon:'chart',    title:'Stats Lab',         blurb:'Build your own chart: pick teams, a stat and a display.',                           years:true,  secs:[['jump-statslab','Stats Lab']]},
   {key:'finder',  icon:'target',   title:'Finder',            blurb:'Filter every game, streak or trade in league history.',                             years:false, secs:[['jump-finder','Finder']]},
   {key:'draft',   icon:'draft',    title:'Draft Value',       blurb:'Pick grades, value curve, draft skill, steals and busts, and every team\'s draft report.', years:false,
-     secs:[['jump-pickvalue','Pick Value'],['jump-curve','Value Curve'],['jump-skill','Draft Skill'],['jump-phase','By Phase'],['jump-position','By Position'],['jump-diamonds','Diamonds & Worst'],['jump-diamondspos','Diamonds by Pos'],['jump-bestworst','Best & Worst Picks'],['jump-teamreports','Team Reports']]},
+     secs:[['jump-pickvalue','Pick Value'],['jump-pickrank','Best & Worst All Time'],['jump-curve','Value Curve'],['jump-skill','Draft Skill'],['jump-phase','By Phase'],['jump-position','By Position'],['jump-bestworst','Best & Worst Picks'],['jump-teamreports','Team Reports']]},
   {key:'injury',  icon:'bench',    title:'Injury Impact',     blurb:'What missed games cost each team.',                                                 years:false, secs:[['jump-injury','Injury Impact']]},
   {key:'odds',    icon:'odds',     title:'Playoff Odds by Start', blurb:'How often a given start (like 1-0 or 0-2) leads to the playoffs.',               years:false, secs:[['jump-oddscalc','Playoff Odds by Start']]},
-  {key:'whatif',  icon:'trade',    title:'Schedule What-If',  blurb:'Replay a season on any other team\'s schedule and see how every record changes.', years:false, secs:[['jump-whatif','Schedule What-If']]}
+  {key:'whatif',  icon:'trade',    title:'Schedule What-If',  blurb:'Replay a season on any other team\'s schedule and see how every record changes.', years:false, secs:[['jump-whatif','Schedule What-If']]},
+  {key:'war',     icon:'power',    title:'WAR',               blurb:'Wins above replacement: every starter\'s season value, and each roster built up week by week.', years:false, secs:[['jump-war','Player WAR'],['jump-warteam','Team WAR']]}
 ];
 window.AH = window.AH || {open:null, sub:null};
 function analyticsHubInit(app){
@@ -18843,9 +18435,9 @@ function condenseNotes(root){
   function slug(s){ return String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); }
   function icon(p){ return '<svg class="nav-icon" viewBox="0 0 24 24">'+((typeof NAV_ICONS!=='undefined'&&NAV_ICONS[p])||'')+'</svg>'; }
   function label(p){ return NAV_LABELS[p]||p; }
-  var GROUPS=[{l:'Home',p:['Home']},{l:'Season',p:['Current Season','Dashboard','Odds']},{l:'Teams',p:['Franchise','Transactions','Trade Calculator']},{l:'Analytics',p:['Analytics','History','Rivalries']},{l:'Play',p:['Games']}];
+  var GROUPS=[{l:'Home',p:['Home']},{l:'Season',p:['Current Season','Dashboard','Odds']},{l:'Teams',p:['Franchise','Transactions']},{l:'Analytics',p:['Analytics','History','Rivalries','Bylaws']},{l:'Play',p:['Games']}];
   GROUPS.forEach(function(g){ g.p=g.p.filter(function(p){ return PAGES.indexOf(p)>=0; }); });
-  var DESC={'Home':'Trophies, banners and podiums','Current Season':'Standings, power rankings, rosters, schedule','Dashboard':'League KPIs, featured game, charts','Odds':'Lines, props and futures (display only)','Franchise':'One-team deep dives','Transactions':'Draft history and trades','Trade Calculator':'Value any trade','Analytics':'Charts, stats lab, finder, draft value','History':'Timeline, records and awards','Rivalries':'Head-to-head records and network','Games':'Trivia, higher or lower, arcade'};
+  var DESC={'Home':'Trophies, banners and podiums','Current Season':'Standings, power rankings, rosters, schedule','Dashboard':'League KPIs, featured game, charts','Odds':'Lines, props and futures (display only)','Franchise':'One-team deep dives','Transactions':'Draft history and trades','Analytics':'Charts, stats lab, finder, draft value','History':'Timeline, records and awards','Rivalries':'Head-to-head records and network','Bylaws':'The league constitution','Games':'Trivia, higher or lower, arcade'};
   function gIdx(p){ for(var i=0;i<GROUPS.length;i++) if(GROUPS[i].p.indexOf(p)>=0) return i; return -1; }
   function go(p){ currentPage=p; renderNav(); renderPage(); window.scrollTo(0,0); }
   function wire(root){ root.querySelectorAll('button[data-page]').forEach(function(b){ b.addEventListener('click',function(e){ e.stopPropagation(); go(b.dataset.page); }); }); }
@@ -18885,14 +18477,14 @@ function condenseNotes(root){
   if(!window.__stoneClose){ window.__stoneClose=1; document.addEventListener('click',function(){ document.querySelectorAll('.gn-grp.open').forEach(function(o){o.classList.remove('open');}); }); }
 
   /* ---------- dusty: merged views, pages stacked into one scroll ---------- */
-  var STACKS={'Home':['Dashboard'],'Current Season':['Odds'],'Transactions':['Trade Calculator'],'Analytics':['Rivalries']};
-  var TAG={'Dashboard':'Dashboard','Odds':'Odds & Lines','Trade Calculator':'Trade Calculator','Rivalries':'Rivalries'};
+  var STACKS={'Home':['Dashboard'],'Current Season':['Odds'],'Analytics':['Rivalries']};
+  var TAG={'Dashboard':'Dashboard','Odds':'Odds & Lines','Rivalries':'Rivalries'};
   var SECOND={}; Object.keys(STACKS).forEach(function(l){ STACKS[l].forEach(function(p){ SECOND[p]=l; }); });
   function setupDusty(){
-    var O={'Home':pageHome,'Dashboard':pageDashboard,'Current Season':pageLiveSeason,'Odds':pageOdds,'Analytics':pageAnalytics,'Rivalries':pageRecords,'Transactions':pageTransactions,'Trade Calculator':pageTradeCalculator};
+    var O={'Home':pageHome,'Dashboard':pageDashboard,'Current Season':pageLiveSeason,'Odds':pageOdds,'Analytics':pageAnalytics,'Rivalries':pageRecords,'Transactions':pageTransactions};
     function stacked(lead){ return function(){ var h=O[lead](); STACKS[lead].forEach(function(p){ h+='<section class="stack-part" id="stack-'+slug(p)+'" data-tag="'+TAG[p]+'"><div class="stack-tag">'+TAG[p]+'</div>'+O[p]()+'</section>'; }); return h; }; }
-    pageHome=stacked('Home'); pageLiveSeason=stacked('Current Season'); pageTransactions=stacked('Transactions'); pageAnalytics=stacked('Analytics');
-    PAGES.splice(0,PAGES.length,'Home','Current Season','Franchise','Transactions','Analytics','History','Games');
+    pageHome=stacked('Home'); pageLiveSeason=stacked('Current Season'); pageAnalytics=stacked('Analytics');
+    PAGES.splice(0,PAGES.length,'Home','Current Season','Franchise','Transactions','Analytics','History','Bylaws','Games');
     NAV_LABELS['Home']='Overview'; NAV_LABELS['Current Season']='Season'; NAV_LABELS['Transactions']='Deals'; NAV_LABELS['Analytics']='Insights'; NAV_LABELS['History']='Archive'; NAV_LABELS['Games']='Games';
     MOBILE_PRIMARY_PAGES.splice(0,MOBILE_PRIMARY_PAGES.length,'Home','Current Season','Franchise','Analytics');
     var _rp=renderPage, pending=null;
@@ -18910,7 +18502,7 @@ function condenseNotes(root){
 
   /* ---------- plum: matchday-first ordering and landing page ---------- */
   function setupPlum(){
-    PAGES.splice(0,PAGES.length,'Current Season','Odds','Dashboard','Franchise','Transactions','Trade Calculator','Analytics','Rivalries','History','Games','Home');
+    PAGES.splice(0,PAGES.length,'Current Season','Odds','Dashboard','Franchise','Transactions','Analytics','Rivalries','History','Bylaws','Games','Home');
     NAV_LABELS['Current Season']='Season'; NAV_LABELS['Odds']='Lines'; NAV_LABELS['Dashboard']='Scoreboard'; NAV_LABELS['Franchise']='Teams'; NAV_LABELS['Transactions']='Trades'; NAV_LABELS['Analytics']='Insights'; NAV_LABELS['Home']='Trophy Room';
     MOBILE_PRIMARY_PAGES.splice(0,MOBILE_PRIMARY_PAGES.length,'Current Season','Odds','Franchise','Analytics');
   }
