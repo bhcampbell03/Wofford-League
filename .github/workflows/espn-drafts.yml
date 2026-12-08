@@ -1,0 +1,39 @@
+name: ESPN drafts, trades and waivers
+
+# Pulls every draft, trade and waiver / free-agent move from ESPN into
+# drafts_extra.js and transactions_extra.js. Run it from the Actions tab:
+# ESPN drafts, trades and waivers > Run workflow. Safe to re-run; it overwrites those two files.
+on:
+  workflow_dispatch:
+    inputs:
+      seasons:
+        description: 'Comma-separated seasons (blank = 2022 through this year)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Pull history from ESPN
+        env:
+          ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
+          ESPN_S2: ${{ secrets.ESPN_S2 }}
+          ESPN_SWID: ${{ secrets.ESPN_SWID }}
+          SEASONS: ${{ github.event.inputs.seasons }}
+        run: node tools/espn_drafts.mjs
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add drafts_extra.js transactions_extra.js
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "Update league history from ESPN"
+          git push
