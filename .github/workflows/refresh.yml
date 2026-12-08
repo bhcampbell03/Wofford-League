@@ -4,6 +4,11 @@ name: Weekly data refresh
 # the site). Runs Tuesday and Wednesday mornings (Monday Night Football is final and
 # ESPN's stat corrections have landed) and Thursday before the newsletter. Run it by
 # hand any time from the Actions tab: Weekly data refresh > Run workflow.
+#
+# Manual options:
+#   season    pull a past season instead (blank = season in progress)
+#   ids_only  only attach ESPN player ids to box scores already in data.js. Use once per
+#             past season (2022-2025) to backfill ids without touching scores or names.
 on:
   schedule:
     - cron: '17 10 * * 2'   # Tue 10:17 UTC (about 6am ET)
@@ -14,6 +19,10 @@ on:
       season:
         description: 'Season year (blank = season in progress)'
         required: false
+      ids_only:
+        description: 'Only attach player ids to existing box scores'
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -45,7 +54,11 @@ jobs:
 
       - name: Merge into data.js
         run: |
-          python3 tools/merge_scrape.py scrape.json
+          if [ "${{ github.event.inputs.ids_only }}" = "true" ]; then
+            python3 tools/merge_scrape.py scrape.json --ids-only
+          else
+            python3 tools/merge_scrape.py scrape.json
+          fi
           rm -f data.js.bak scrape.json
 
       - name: Commit
