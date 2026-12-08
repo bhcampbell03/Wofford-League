@@ -135,6 +135,14 @@ def merge_team_ids(text, team_ids, report):
         report.append('%s team names: %d' % (year, len(names)))
     return text
 
+# Team names ESPN returns in a different case than the site uses.
+NAME_FIX = {'BED BATH AND BIJAN': 'Bed Bath and Bijan'}
+def fix_names(o):
+    if isinstance(o, str): return NAME_FIX.get(o, o)
+    if isinstance(o, list): return [fix_names(x) for x in o]
+    if isinstance(o, dict): return {fix_names(k): fix_names(v) for k, v in o.items()}
+    return o
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith('--')]
     force = '--force' in sys.argv
@@ -142,7 +150,7 @@ def main():
     data_path = 'data.js'
     if '--data' in sys.argv: data_path = sys.argv[sys.argv.index('--data') + 1]; args.remove(data_path)
     if not args: sys.exit(__doc__)
-    scrape = json.load(open(args[0]))
+    scrape = fix_names(json.load(open(args[0])))
     if 'playerScores' not in scrape: sys.exit('Scrape is missing "playerScores" -- is this the right file?')
     text = open(data_path, encoding='utf-8').read()
     # A closed season is frozen: tools/close_season.mjs lists it in LOCKED_SEASONS, and the weekly
