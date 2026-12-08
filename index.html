@@ -52,6 +52,7 @@ if(typeof Chart==="undefined"){
    (and phones longer), so a fresh scrape could show old records. The query
    string is ignored by the server but forces a new download each load. */
 document.write('<script src="data.js?v='+Date.now()+'"><\/script>');
+document.write('<script src="drafts_extra.js?v='+Date.now()+'"><\/script>');
 </script>
 <script>
 /* If data.js didn't load (index.html opened on its own, or uploaded without it),
@@ -1363,47 +1364,61 @@ function stadiumSkyline(key){
   };
   return S[key]||'';
 }
-function stadiumHtml(id){
-  const loc = TEAM_LOCATIONS[id], key = LOC_KEY[id], meta = STADIUM_BY_KEY[key];
-  if(!loc || !meta) return `<div id="jump-th-stadium" class="section-title" style="margin-top:28px;">Home Stadium <span class="sub">no hometown entered yet</span></div><p class="note">Add this owner's hometown to TEAM_LOCATIONS to generate a stadium.</p>`;
-  const cs = careerStats()[id] || {w:0,l:0,titles:0};
-  const games = allGames().filter(g=>(g.oA===id||g.oB===id) && g.year && !g.playoff);
-  let best = null; games.forEach(g=>{ const sc = g.oA===id ? g.sA : g.sB; if(!best || sc>best.sc) best = {sc, year:g.year, week:g.week}; });
-  const first = Math.min(...Object.keys(SEASONS).filter(y=>(SEASONS[y]||[]).some(x=>x.owner===id)).map(Number));
-  const cap = Math.round((32000 + cs.w*380 + (cs.titles||0)*6500)/100)*100;
-  const city = loc.label.split(",")[0].replace(/^Middle of Nowhere$/,"Vermont").replace(/^Kalihi-Palama$/,"Honolulu");
-  const col = ownerColor(id);
-  const surface = ({hawaii:"Natural grass, ocean breeze",vermont:"Natural grass, heated sidelines",rhodeisland:"Natural grass, sea fog",knoxville:"Natural grass",birmingham:"Natural grass",charlotte:"Natural grass",atlanta:"Retractable roof, turf",greenville:"Natural grass",columbia:"Natural grass"})[key];
-  const svg = `<svg viewBox="0 0 400 230" class="stad-svg" role="img" aria-label="${meta.name}, ${loc.label}">
-    <rect width="400" height="130" fill="#f1e9d4"/>
-    ${stadiumSkyline(key)}
-    <rect y="130" width="400" height="100" fill="#d8cfb8"/>
-    <ellipse cx="200" cy="176" rx="150" ry="46" fill="${col}"/>
-    <ellipse cx="200" cy="176" rx="128" ry="36" fill="#f1e9d4" opacity=".28"/>
-    <ellipse cx="200" cy="178" rx="96" ry="24" fill="#4c8a4a"/>
-    <ellipse cx="200" cy="178" rx="96" ry="24" fill="none" stroke="#f4f1e8" stroke-width="2"/>
-    <line x1="200" y1="154" x2="200" y2="202" stroke="#f4f1e8" stroke-width="2"/>
-    <ellipse cx="200" cy="178" rx="9" ry="5" fill="none" stroke="#f4f1e8" stroke-width="1.5"/>
-    <rect x="62" y="132" width="4" height="40" fill="#2a2622"/><rect x="56" y="128" width="16" height="7" fill="#fff6c8" stroke="#2a2622"/>
-    <rect x="334" y="132" width="4" height="40" fill="#2a2622"/><rect x="328" y="128" width="16" height="7" fill="#fff6c8" stroke="#2a2622"/>
-  </svg>`;
-  return `<div id="jump-th-stadium" class="section-title" style="margin-top:28px;">${iconSvg('power')}Home Stadium <span class="sub">${meta.name}, ${loc.label}</span></div>
-  <div class="stad">
-    <div class="stad-art" style="--oc:${col}">${svg}</div>
-    <div class="stad-info">
-      <div class="stad-name">${meta.name}</div>
-      <div class="stad-loc">Home of ${currentTeamName(id)}, in ${meta.nick}</div>
-      <dl class="stad-facts">
-        <div><dt>Capacity</dt><dd>${cap.toLocaleString()}</dd></div>
-        <div><dt>Opened</dt><dd>${isFinite(first)?first:"n/a"}</dd></div>
-        <div><dt>Surface</dt><dd>${surface}</dd></div>
-        <div><dt>Weather</dt><dd>${(STADIUM_ENV[key]||{}).wx||''}</dd></div>
-        <div><dt>The setting</dt><dd>${(STADIUM_ENV[key]||{}).env||''}</dd></div>
-        <div><dt>Record crowd</dt><dd>${best?`${Math.round(best.sc*1000).toLocaleString()} (${best.sc.toFixed(1)} points, ${best.year} week ${best.week})`:"n/a"}</dd></div>
-      </dl>
-      <p class="note">Capacity grows with career wins and championships. Record crowd is the team's best regular-season score, counted as thousands of fans.</p>
-    </div>
-  </div>`;
+/* ---- Hand-drawn stadium sketches (ink outline, watercolor wash) for the Home story panels ---- */
+function stadMix(a,b,t){ const p=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)); const x=p(a), y=p(b); return '#'+x.map((v,i)=>Math.round(v+(y[i]-v)*t).toString(16).padStart(2,'0')).join(''); }
+function stadRand(seed){ let h=2166136261; for(let i=0;i<seed.length;i++){ h^=seed.charCodeAt(i); h=Math.imul(h,16777619); } return ()=>{ h^=h<<13; h^=h>>>17; h^=h<<5; return ((h>>>0)%100000)/100000; }; }
+function stadSketch(owner, uid){
+  const key = LOC_KEY[owner]; if(!key) return '';
+  const col = ownerColor(owner), R = stadRand(owner+'sk'), u = 'sk'+uid;
+  const INK = '#33271c', wash = stadMix(col,'#ffffff',.28), deep = stadMix(col,'#1c1208',.35);
+  const j = (n,a=2.2)=>(n+(R()-.5)*a).toFixed(1);
+  // ink line drawn twice, slightly off, like a pen going back over a stroke
+  const ink = (d,w=2.2,extra='')=>`<path d="${d}" fill="none" stroke="${INK}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" ${extra}/><path d="${d}" fill="none" stroke="${INK}" stroke-width="${(w*.45).toFixed(1)}" stroke-linecap="round" opacity=".55" transform="translate(1.1 -.9)" ${extra}/>`;
+  let wsh='', pen='';
+  // sky wash, painted loosely so the paper shows at the edges
+  wsh += `<path d="M20 30 Q140 8 300 20 Q470 6 585 34 Q596 90 560 140 L40 140 Q6 90 20 30Z" fill="#a9cfe2" opacity=".75"/>`;
+  wsh += `<path d="M60 60 Q200 40 330 70 Q450 52 540 80 L540 140 L60 140Z" fill="#f2d3a0" opacity=".65"/>`;
+  // city skyline from the hometown, inked and washed
+  const sky = stadiumSkyline(key).replace(/fill="#2a2622"/g,'fill="#e7dcc2" stroke="#33271c" stroke-width="1.5"');
+  pen += `<g transform="translate(110 -4) scale(1.0)" opacity=".92">${sky}</g>`;
+  // the bowl: outer and inner curves, seat rows as dashed arcs
+  const baseY = 218, xl0=48, xr0=552;
+  wsh += `<path d="M${xl0} ${baseY} Q300 24 ${xr0} ${baseY} L${xr0-52} ${baseY} Q300 112 ${xl0+52} ${baseY}Z" fill="${wash}" transform="translate(3 2)"/>`;
+  wsh += `<path d="M${xl0+52} ${baseY} Q300 112 ${xr0-52} ${baseY} L${xr0-70} ${baseY} Q300 140 ${xl0+70} ${baseY}Z" fill="${stadMix(col,'#e8dcc0',.25)}" opacity=".85" transform="translate(-2 3)"/>`;
+  pen += ink(`M${xl0} ${baseY} Q300 24 ${xr0} ${baseY}`, 3);
+  pen += ink(`M${xl0+52} ${baseY} Q300 112 ${xr0-52} ${baseY}`, 2.2);
+  pen += ink(`M${xl0+70} ${baseY} Q300 140 ${xr0-70} ${baseY}`, 1.8);
+  for(let r=1;r<=6;r++){ const t=r/7, xl=xl0+t*52, xr=xr0-t*52, cy=24+t*88; pen += `<path d="M${xl} ${baseY} Q300 ${cy.toFixed(1)} ${xr} ${baseY}" fill="none" stroke="${deep}" stroke-width="1.3" stroke-dasharray="${2+R()*2} ${5+R()*3}" opacity=".7"/>`; }
+  // aisles
+  for(let i=0;i<9;i++){ const t=(i+1)/10, x=xl0+(xr0-xl0)*t; const yTop = 24*(1-t)*(1-t)*2*0 + (baseY*(1-t)*(1-t) + 2*24*t*(1-t) + baseY*t*t); pen += `<path d="M${j(x,3)} ${(yTop+3).toFixed(1)} L${j(300+(x-300)*.8,3)} ${(baseY-4).toFixed(1)}" stroke="${INK}" stroke-width="1" opacity=".45" fill="none"/>`; }
+  // roofline pennants in team color
+  for(let i=0;i<7;i++){ const t=(i+1)/8, x=xl0+(xr0-xl0)*t, y=baseY*(1-t)*(1-t)+2*24*t*(1-t)+baseY*t*t; pen += `<path d="M${x.toFixed(1)} ${(y-2).toFixed(1)} L${x.toFixed(1)} ${(y-18).toFixed(1)} L${(x+13).toFixed(1)} ${(y-13).toFixed(1)} L${x.toFixed(1)} ${(y-9).toFixed(1)}" fill="${col}" stroke="${INK}" stroke-width="1.3" stroke-linejoin="round"/>`; }
+  // scoreboard
+  wsh += `<rect x="248" y="52" width="104" height="44" fill="#d8d2c4" transform="translate(3 3)"/>`;
+  pen += ink('M248 52 L352 52 L352 96 L248 96Z', 2.4);
+  pen += `<path d="M258 66 L300 66 M258 76 L322 76 M258 86 L290 86" stroke="${INK}" stroke-width="1.6" stroke-linecap="round" opacity=".65"/><circle cx="334" cy="72" r="5" fill="${col}" stroke="${INK}" stroke-width="1.2"/>`;
+  pen += ink('M270 96 L270 118 M330 96 L330 118', 2);
+  // light towers
+  [[66,220,52],[104,214,74],[496,214,74],[534,220,52]].forEach(([x,y,top])=>{
+    pen += ink(`M${x} ${y} L${x+(R()-.5)*3} ${top}`, 2.4);
+    wsh += `<rect x="${x-16}" y="${top-14}" width="32" height="15" fill="#efe3a6" opacity=".9" transform="translate(2 2)"/>`;
+    pen += ink(`M${x-16} ${top-14} L${x+16} ${top-14} L${x+16} ${top+1} L${x-16} ${top+1}Z`, 1.8);
+    for(let c=0;c<4;c++) pen += `<circle cx="${x-10+c*7}" cy="${top-6}" r="2.3" fill="#fff6c8" stroke="${INK}" stroke-width=".9"/>`;
+  });
+  // field and ground
+  wsh += `<path d="M30 224 Q300 190 570 224 L590 288 L10 288Z" fill="#8dbd74" opacity=".9" transform="translate(-2 2)"/>`;
+  wsh += `<path d="M30 224 Q300 190 570 224 L588 236 Q300 204 12 236Z" fill="${col}" opacity=".85"/>`;
+  pen += ink('M30 224 Q300 190 570 224', 2.6);
+  for(let i=1;i<=6;i++){ const y=224+i*9; pen += `<path d="M${(30-i*3)} ${y+4} Q300 ${(190+i*13).toFixed(0)} ${(570+i*3)} ${y+4}" fill="none" stroke="${INK}" stroke-width="${(1+i*.12).toFixed(2)}" opacity=".5"/>`; }
+  // mowing hatch on alternate bands
+  for(let i=0;i<46;i++){ const x=18+R()*564, y=244+R()*38; pen += `<path d="M${x.toFixed(1)} ${y.toFixed(1)} l${(6+R()*8).toFixed(1)} ${(-3-R()*3).toFixed(1)}" stroke="#4b7a3a" stroke-width="1.2" opacity=".6"/>`; }
+  // goalpost glimpse
+  pen += ink('M300 238 L300 262 M284 238 L284 222 M316 238 L316 222 M284 238 L316 238', 2);
+  const f = `<defs>
+    <filter id="${u}w" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".03" numOctaves="2" seed="${Math.floor(R()*50)}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="3.4"/></filter>
+    <filter id="${u}c" x="-5%" y="-5%" width="110%" height="110%"><feTurbulence type="fractalNoise" baseFrequency=".02" numOctaves="3" seed="${Math.floor(R()*50)+3}" result="n"/><feDisplacementMap in="SourceGraphic" in2="n" scale="9" result="d"/><feGaussianBlur in="d" stdDeviation=".7" result="b"/><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="4" result="g"/><feColorMatrix in="g" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 -1.1 1.15" result="gm"/><feComposite in="b" in2="gm" operator="in"/></filter>
+  </defs>`;
+  return `<svg viewBox="0 0 600 288" preserveAspectRatio="xMidYMid slice" class="sk-art" aria-hidden="true">${f}<g filter="url(#${u}c)" style="mix-blend-mode:multiply">${wsh}</g><g filter="url(#${u}w)">${pen}</g></svg>`;
 }
 
 // ---- Owner map: tile-grid US map ----
@@ -3969,7 +3984,8 @@ function pageHome(){
       <div class="hc-pg">
         <div>
           <div class="hc-car" id="hcCar">
-            ${slides.map((s,i)=>`<a class="hc-slide${i===0?' on':''}${s.tone==='bad'?' bad':''}" href="${s.href}">
+            ${slides.map((s,i)=>`<a class="hc-slide${i===0?' on':''}${s.tone==='bad'?' bad':''}${s.owner&&LOC_KEY[s.owner]?' hs':''}" href="${s.href}">
+              ${s.owner&&LOC_KEY[s.owner]?`<div class="hc-sketch">${stadSketch(s.owner,i)}</div>`:''}
               <div class="hc-pane">${s.art||teamIcon(s.owner,190)}</div>
               <div class="hc-body"><div class="hc-kick">${s.tag}</div><div class="hc-sh1">${s.head}</div><div class="hc-sd1">${s.deck}</div><span class="hc-read">Read the story &rarr;</span></div>
             </a>`).join("")}
@@ -3986,10 +4002,9 @@ function pageHome(){
           ${champs.map(c=>{ const t = SEASONS[c.year].find(x=>x.owner===c.owner); return `<div class="hc-it">${teamIcon(c.owner,44)}<div><small>${c.year} league champion</small>${t.team}</div></div>`; }).join("")}
           <div class="hc-explore"><a href="#/history/records-and-awards">Records</a><a href="#/transactions/trades">Trades</a><a href="#/analytics">Analytics</a></div>
           <div class="hc-ask" id="askPanel">
-            <div class="ask-head"><span>Ask the League</span><small>records, titles, trades, streaks</small></div>
-            <div id="askLog" class="ask-log"><div class="ask-msg bot"><p class="ask-lead">Ask about any result in league history.</p></div></div>
-            <div id="askChips" class="ask-chips">${[ASK_EXAMPLES[1],ASK_EXAMPLES[2],ASK_EXAMPLES[3]].map(e=>`<span class="ask-chip" onclick="askLeagueRun(this.textContent)">${e}</span>`).join('')}</div>
-            <div class="ask-row"><input id="askInput" type="text" placeholder="Type a question" autocomplete="off"><button type="button" onclick="askLeagueRun()">Ask</button></div>
+            <div class="ask-head"><span>Ask the League</span></div>
+            <div id="askLog" class="ask-log"><div class="ask-empty">Ask about anything in league history</div></div>
+            <div class="ask-row"><input id="askInput" type="text" placeholder="Ask about anything in league history" autocomplete="off"><button type="button" onclick="askLeagueRun()">Ask</button></div>
           </div>
         </div>
       </div>
@@ -10286,6 +10301,158 @@ function askRunQuestion(q){
   const span = years.length ? `${years[0]}–${years[years.length-1]}` : '';
   const methotNote = 'Team Methot is left out of league-wide stat answers, and week 18 is ignored for low scores, as in the rest of the site.';
   const oneEnt = ents[0] || null;
+  // ================= expanded intents =================
+  const ordn = k=>k+(["th","st","nd","rd"][(k%100>10&&k%100<14)?0:Math.min(k%10,4)%4]||"th");
+  const wkM = t.match(/\bweek\s*(\d{1,2})\b/); const weekN = wkM ? +wkM[1] : null;
+  const allOwners = allOwnerIdsSorted().filter(ex);
+  const tradesAll = (typeof TRADES!=='undefined' ? TRADES : []);
+  // what can you do
+  if(/(what can (you|i)|help|what do you know|what (kind|type) of|capabilit)/.test(t) && !oneEnt){
+    return out('Here is what I can answer from the league data:', `<ul class="ask-caps"><li>Records, titles, finishes, droughts and team names for any team</li><li>Head-to-head series and side-by-side comparisons ("Team Tully vs Team Moore", "compare Keim and Campbell")</li><li>Streaks, blowouts, close games, high and low scores, by league, team, year or week</li><li>Drafts: who held a pick, what a team took, who drafted a player, and where a player went in trades</li><li>Best and worst seasons, average finish, last-place finishes, playoff appearances</li><li>Trades between teams, hometowns and who lives where</li></ul>`);
+  }
+  // player lookups: drafts and trades
+  if(!/(trade)/.test(t) || true){
+    const nq = ' '+_askNorm(raw)+' ';
+    const hits = []; const seen = new Set();
+    Object.keys(DRAFTS).forEach(y=>(DRAFTS[y].picks||[]).forEach(pk=>{
+      const pn = _askNorm(pk.player||''); if(pn.length<6 || seen.has(y+pn)) return;
+      if(nq.includes(' '+pn+' ')){ seen.add(y+pn); hits.push({y:+y, pk, pn}); }
+    }));
+    if(hits.length){
+      const pn = hits[0].pn, name = hits[0].pk.player;
+      const dr = hits.filter(h=>h.pn===pn).sort((a,b)=>a.y-b.y);
+      const trs = tradesAll.filter(x=>[...(x.sentA||[]),...(x.sentB||[])].some(n=>_askNorm(n).includes(pn)));
+      const lines = dr.map(h=>`<b>${nm(h.pk.teamOwner)}</b> drafted ${name} in ${h.y}: round ${h.pk.round}, pick ${h.pk.pick}${h.pk.position?' ('+h.pk.position+')':''}.`).join(' ');
+      const trTxt = trs.length ? trs.map(x=>{ const fromA = (x.sentA||[]).some(n=>_askNorm(n).includes(pn)); const from = fromA?x.teamA:x.teamB, to = fromA?x.teamB:x.teamA; return `${x.date||x.year}: ${nm(from)} sent him to ${nm(to)}`; }).join('; ')+'.' : 'He does not appear in any trade on record.';
+      return out(lines, `<p class="ask-lead"><b>Trades:</b> ${trTxt}</p>`);
+    }
+  }
+  // draft questions
+  if(/(draft|drafted|pick|picked|\bfirst overall\b|\b1\.01\b)/.test(t)){
+    const ys = Object.keys(DRAFTS).map(Number).sort((a,b)=>a-b);
+    const y = year && DRAFTS[year] ? year : (year ? null : ys[ys.length-1]);
+    if(year && !DRAFTS[year]) return out(`No draft is on file for ${year}. Drafts on file: ${ys.join(', ')}.`);
+    const D = DRAFTS[y];
+    const pickM = t.match(/(?:#|pick\s*|\bno\.?\s*)(\d{1,2})\b|\b(\d{1,2})(?:st|nd|rd|th)\s+pick/);
+    const rdM = t.match(/\bround\s*(\d{1,2})\b|\b(\d{1,2})(?:st|nd|rd|th)\s+round/);
+    if(/(first overall|top pick|number one pick|#1 pick|no\.? 1 pick|first pick|1st pick|first round pick one|who had the first)/.test(t) && !oneEnt){
+      const pk = (D.picks||[]).find(p=>p.round===1&&p.pick===1);
+      if(pk) return out(`<b>${nm(pk.teamOwner)}</b> held the first pick in ${y} and took <b>${pk.player}</b> (${pk.position}).`);
+    }
+    if(oneEnt){
+      const mine = (D.picks||[]).filter(p=>p.teamOwner===oneEnt).sort((a,b)=>a.round-b.round);
+      if(!mine.length) return out(`No ${y} draft picks found for ${nm(oneEnt)}.`);
+      const slot = (D.order||[]).indexOf(oneEnt)+1;
+      const show = rdM ? mine.filter(p=>p.round===+(rdM[1]||rdM[2])) : mine.slice(0,rdM?99:6);
+      return out(`${nm(oneEnt)} drafted ${slot?`from slot <b>${slot}</b> `:''}in ${y}. ${rdM?'':'First six picks:'}`, table(['Round','Pick','Player','Pos'], show.map(p=>[p.round,p.pick,p.player,p.position||''])));
+    }
+    if(pickM && D){
+      const n = +(pickM[1]||pickM[2]); const rd = rdM ? +(rdM[1]||rdM[2]) : 1;
+      const pk = (D.picks||[]).find(p=>p.round===rd&&p.pick===n);
+      if(pk) return out(`${y}, round ${rd}, pick ${n}: <b>${nm(pk.teamOwner)}</b> took <b>${pk.player}</b> (${pk.position}).`);
+    }
+    if(rdM && D){
+      const rd = +(rdM[1]||rdM[2]); const rows = (D.picks||[]).filter(p=>p.round===rd).sort((a,b)=>a.pick-b.pick);
+      if(rows.length) return out(`${y} round ${rd}:`, table(['Pick','Team','Player','Pos'], rows.map(p=>[p.pick,nm(p.teamOwner),p.player,p.position||''])));
+    }
+    if(/(best|worst).*(slot|spot|position)|slot/.test(t) && D){
+      const cnt = (D.order||[]).map((o,i)=>[i+1,nm(o)]);
+      return out(`${y} first-round order:`, table(['Slot','Team'], cnt));
+    }
+  }
+  // best / worst season ever
+  if(/(best|worst|highest scoring|lowest scoring|top|greatest).*\bseasons?\b|\bseasons?\b.*(best|worst)/.test(t) && !year){
+    let rows = []; Object.keys(SEASONS).forEach(y=>(SEASONS[y]||[]).filter(s=>ex(s.owner)&&(!oneEnt||s.owner===oneEnt)).forEach(s=>rows.push({y,...s})));
+    const worst = /(worst|lowest)/.test(t), byPf = /(scoring|points)/.test(t);
+    rows.sort((a,b)=> byPf ? (worst?a.pf-b.pf:b.pf-a.pf) : (worst?(a.w-b.w)||(a.pf-b.pf):(b.w-a.w)||(b.pf-a.pf)));
+    const r = rows[0]; if(!r) return out('No seasons found.');
+    return out(`${worst?'Worst':'Best'} ${byPf?'scoring ':''}season${oneEnt?' for '+nm(oneEnt):''}: <b>${nm(r.owner)}</b> in ${r.y}, ${r.w}-${r.l} with ${f1(r.pf)} points, finishing #${r.rank}.`, table(['Season','Team','Record','PF','Finish'], rows.slice(0,6).map(s=>[s.y,nm(s.owner),`${s.w}-${s.l}`,f1(s.pf),'#'+s.rank])));
+  }
+  // a team's record in a given year
+  if(oneEnt && year && /(record|how did|how.s|do in|go in|season)/.test(t) && !/(finish|place|rank)/.test(t) && SEASONS[year]){
+    const s = SEASONS[year].find(x=>x.owner===oneEnt);
+    if(s){ const gs = askOwnerGames(oneEnt).filter(g=>g.year===year); const po = gs.filter(g=>g.po);
+      return out(`${nm(oneEnt)} went <b>${s.w}-${s.l}</b> in ${year}, scoring ${f1(s.pf)} and finishing #${s.rank}.${po.length?` Playoffs: ${po.filter(g=>g.win).length}-${po.filter(g=>!g.win).length}.`:''}`); }
+  }
+  // high / low score by year or week
+  if(/(highest|best|top|lowest|worst|fewest).*(score|scoring|points|game)/.test(t) && (year||weekN) && !/(season|career|total|average)/.test(t)){
+    const low = /(lowest|worst|fewest)/.test(t);
+    let rows = []; allOwners.forEach(id=>askOwnerGames(id).forEach(g=>{ if(oneEnt&&id!==oneEnt) return; if(year&&g.year!==year) return; if(weekN&&g.wk!==weekN) return; if(low&&g.wk>=18) return; rows.push(g); }));
+    rows.sort((a,b)=>low?a.pf-b.pf:b.pf-a.pf); rows = rows.slice(0,5);
+    if(!rows.length) return out('No games match that.');
+    const g = rows[0];
+    return out(`${low?'Lowest':'Highest'} score${year?' in '+year:''}${weekN?' in week '+weekN:''}: <b>${f2(g.pf)}</b> by ${nm(g.me)} (${when(g)}, against ${nm(g.opp)}).`, table(['Team','Score','Game'], rows.map(x=>[nm(x.me),f2(x.pf),`${when(x)} vs ${nm(x.opp)}`])), low?methotNote:'');
+  }
+  // playoff appearances and record
+  if(/playoff/.test(t) && /(appearance|made|make|qualif|how many|most|times)/.test(t)){
+    const cnt = {}; Object.values(PLAYOFF_QUALIFIERS).forEach(l=>l.forEach(o=>{ cnt[o]=(cnt[o]||0)+1; }));
+    const n = Object.keys(PLAYOFF_QUALIFIERS).length;
+    if(oneEnt){ const yrs = Object.keys(PLAYOFF_QUALIFIERS).filter(y=>PLAYOFF_QUALIFIERS[y].includes(oneEnt)); return out(`${nm(oneEnt)} has made the playoffs <b>${yrs.length}</b> time${yrs.length===1?'':'s'} in ${n} seasons${yrs.length?` (${yrs.join(', ')})`:''}.`); }
+    const order = allOwners.slice().sort((a,b)=>(cnt[b]||0)-(cnt[a]||0));
+    return out(`<b>${nm(order[0])}</b> has the most playoff appearances with ${cnt[order[0]]||0} in ${n} seasons.`, table(['Team','Appearances'], order.map(o=>[nm(o),cnt[o]||0])));
+  }
+  if(/playoff/.test(t) && /(record|wins|win)/.test(t)){
+    const rows = allOwners.map(id=>{ const g = askOwnerGames(id).filter(x=>x.po); return {id,w:g.filter(x=>x.win).length,l:g.filter(x=>!x.win).length}; }).filter(r=>r.w+r.l>0).sort((a,b)=>b.w-a.w||a.l-b.l);
+    if(oneEnt){ const r = rows.find(x=>x.id===oneEnt); return out(r?`${nm(oneEnt)} is <b>${r.w}-${r.l}</b> in playoff games.`:`${nm(oneEnt)} has no playoff games on record.`); }
+    return out(`<b>${nm(rows[0].id)}</b> has the most playoff wins with ${rows[0].w}. Playoff records:`, table(['Team','Record'], rows.map(r=>[nm(r.id),`${r.w}-${r.l}`])), 'Includes every posted playoff-week game, consolation games too.');
+  }
+  // last-place finishes / average finish
+  if(/(last place|finished last|finish last|bottom|worst finish|last-place)/.test(t) && !year){
+    const cnt = {}; Object.keys(SEASONS).forEach(y=>{ const S = (SEASONS[y]||[]).filter(s=>ex(s.owner)); if(!S.length) return; const mx = Math.max(...S.map(s=>s.rank)); S.filter(s=>s.rank===mx).forEach(s=>{ (cnt[s.owner] = cnt[s.owner]||[]).push(y); }); });
+    const order = Object.keys(cnt).sort((a,b)=>cnt[b].length-cnt[a].length);
+    if(oneEnt){ const l = cnt[oneEnt]||[]; return out(`${nm(oneEnt)} has finished last <b>${l.length}</b> time${l.length===1?'':'s'}${l.length?` (${l.join(', ')})`:''}.`); }
+    return out(`Last-place finishes by team:`, table(['Team','Times','Years'], order.map(o=>[nm(o),cnt[o].length,cnt[o].join(', ')])));
+  }
+  if(/(average|avg|mean|typical).*(finish|place|rank|standing)/.test(t)){
+    const rows = allOwners.map(id=>{ const r = Object.keys(SEASONS).map(y=>(SEASONS[y]||[]).find(s=>s.owner===id)).filter(Boolean).map(s=>s.rank); return {id, n:r.length, avg:r.length?r.reduce((a,b)=>a+b,0)/r.length:99}; }).filter(r=>r.n).sort((a,b)=>a.avg-b.avg);
+    if(oneEnt){ const r = rows.find(x=>x.id===oneEnt); if(r) return out(`${nm(oneEnt)} averages a finish of <b>${f1(r.avg)}</b> over ${r.n} season${r.n===1?'':'s'}.`); }
+    return out(`Best average finish: <b>${nm(rows[0].id)}</b> at ${f1(rows[0].avg)}.`, table(['Team','Avg finish','Seasons'], rows.map(r=>[nm(r.id),f1(r.avg),r.n])), 'Completed seasons only.');
+  }
+  // who has beaten X the most / X's toughest opponent / best matchup
+  if(oneEnt && /(beaten|beat|owns|owned|toughest|nemesis|worst matchup|best matchup|rival|victim|dominat)/.test(t) && ents.length===1){
+    const by = {}; askOwnerGames(oneEnt).forEach(g=>{ if(!ex(g.opp)) return; const r = by[g.opp] = by[g.opp]||{w:0,l:0}; if(g.win) r.w++; else if(!g.tie) r.l++; });
+    const rows = Object.keys(by).map(o=>({o,...by[o],d:by[o].w-by[o].l})).sort((a,b)=>a.d-b.d);
+    const goodSide = /(victim|best matchup|dominat|owns|owned)/.test(t) || (/\bbeat\b|beaten/.test(t) && /(has|have) .* beat/.test(t)===false && /who.*(did|has) .* beat/.test(t));
+    const list = goodSide ? rows.slice().reverse() : rows;
+    const r = list[0];
+    return out(`${goodSide?nm(oneEnt)+' has the best record against':'The toughest opponent for '+nm(oneEnt)+' is'} <b>${nm(r.o)}</b>: ${goodSide?`${r.w}-${r.l}`:`${r.l}-${r.w} in their favor`}.`, table(['Opponent','W-L'], list.map(x=>[nm(x.o),`${x.w}-${x.l}`])), 'Regular season and playoffs.');
+  }
+  // team name history
+  if(oneEnt && /(team names?|old name|former|previous|used to be|called|renamed|name history)/.test(t)){
+    let h = []; try{ h = teamHistory(oneEnt)||[]; }catch(e){}
+    const past = h.filter(n=>n!==nm(oneEnt));
+    return out(past.length?`${ownerName(oneEnt)} now runs <b>${nm(oneEnt)}</b>, and has also been ${past.map(n=>'<b>'+n+'</b>').join(', ')}.`:`${ownerName(oneEnt)} has only run <b>${nm(oneEnt)}</b>.`);
+  }
+  // hometowns
+  if(/(where|from|live|lives|hometown|city|located|closest|farthest|furthest)/.test(t) && (oneEnt || /(who lives|hometown|farthest|furthest|closest|where)/.test(t))){
+    if(typeof TEAM_LOCATIONS!=='undefined'){
+      if(/(farthest|furthest|closest|nearest)/.test(t)){ const m = ownerMapData(); const far = /(farthest|furthest)/.test(t); const p = far?m.far:m.near; if(p) return out(`${far?'Farthest apart':'Closest together'}: <b>${nm(p.a)}</b> (${TEAM_LOCATIONS[p.a].label}) and <b>${nm(p.b)}</b> (${TEAM_LOCATIONS[p.b].label}), about ${Math.round(p.d).toLocaleString()} miles.`); }
+      if(oneEnt && TEAM_LOCATIONS[oneEnt]) return out(`${ownerName(oneEnt)} (${nm(oneEnt)}) is from <b>${TEAM_LOCATIONS[oneEnt].label}</b>.`);
+      const cityHit = Object.keys(TEAM_LOCATIONS).filter(i=>ex(i)&&_askNorm(TEAM_LOCATIONS[i].label).split(' ').some(w=>w.length>3 && ` ${_askNorm(raw)} `.includes(' '+w+' ')));
+      if(cityHit.length) return out(`Owners from there: ${cityHit.map(i=>`<b>${nm(i)}</b> (${TEAM_LOCATIONS[i].label})`).join(', ')}.`);
+    }
+  }
+  // title drought
+  if(oneEnt && /(drought|since|how long)/.test(t) && /(title|champion|won it all|ring)/.test(t)){
+    const wins = CHAMPIONS.filter(c=>c.owner===oneEnt).map(c=>c.year);
+    if(!wins.length) return out(`${nm(oneEnt)} has never won a title.`);
+    const last = Math.max(...wins), n = Object.keys(SEASONS).filter(y=>+y>last).length;
+    return out(n===0 && CHAMPIONS[CHAMPIONS.length-1].owner===oneEnt ? `${nm(oneEnt)} is the reigning champion (${last}).` : `${nm(oneEnt)} last won a title in <b>${last}</b>, <b>${n}</b> finished season${n===1?'':'s'} ago.`);
+  }
+  // compare two teams side by side
+  if(ents.length>=2 && /(compare|comparison|better|who.s better|stack up)/.test(t)){
+    const cs = careerStats(); const [a,b] = ents;
+    const row = id=>{ const c = cs[id]||{w:0,l:0,titles:0}; const gs = askOwnerGames(id).filter(g=>!g.po); const pf = gs.length?gs.reduce((s,g)=>s+g.pf,0)/gs.length:0; return [`${c.w}-${c.l}`, c.w+c.l?pctFmt(c.w/(c.w+c.l)):'—', c.titles||0, f1(pf), String(Object.values(PLAYOFF_QUALIFIERS).filter(l=>l.includes(id)).length)]; };
+    const A = row(a), B = row(b), h = askOwnerGames(a).filter(g=>g.opp===b);
+    const hw = h.filter(g=>g.win).length, hl = h.filter(g=>!g.win&&!g.tie).length;
+    return out(`${nm(a)} against ${nm(b)}:`, table(['',nm(a),nm(b)], [['Record',A[0],B[0]],['Win %',A[1],B[1]],['Titles',A[2],B[2]],['Points per game',A[3],B[3]],['Playoff trips',A[4],B[4]],['Head to head',`${hw}-${hl}`,`${hl}-${hw}`]]));
+  }
+  // who allows the most points
+  if(/(points against|allow|allowed|defen[cs]e|gave up|give up)/.test(t)){
+    const rows = allOwners.map(id=>{ const g = askOwnerGames(id).filter(x=>!x.po); const tot = g.reduce((s,x)=>s+x.pa,0); return {id,tot,avg:g.length?tot/g.length:0,n:g.length}; }).filter(r=>r.n).sort((a,b)=>b.avg-a.avg);
+    const least = /(fewest|least|stingiest|best)/.test(t); const list = least?rows.slice().reverse():rows;
+    return out(`${least?'Fewest':'Most'} points allowed per game: <b>${nm(list[0].id)}</b> at ${f1(list[0].avg)}.`, table(['Team','Per game','Total'], list.map(r=>[nm(r.id),f1(r.avg),f1(r.tot)])), 'Regular season only.');
+  }
 
   // ---- when did X last ... (win / lose / beat Y) ----
   if(oneEnt && /(last|latest|most recent)/.test(t) && /(win|won|beat|lose|lost|loss|defeat)/.test(t) && !/(score|scored|points)/.test(t)){
@@ -10432,14 +10599,15 @@ function askRunQuestion(q){
     const rows = Object.keys(rec).filter(ex).sort((a,b)=>(rec[b].w-rec[a].w)||(rec[b].pf-rec[a].pf));
     return out(`<b>${nm(rows[0])}</b> leads the ${y} season at ${rec[rows[0]].w}-${rec[rows[0]].l}.`, table(['#','Team','Record','PF'], rows.map((o,i)=>[i+1, nm(o), `${rec[o].w}-${rec[o].l}`, f1(rec[o].pf)])), 'Points for breaks ties, as in the league bylaws.');
   }
-  return {html:`<p class="ask-lead">I could not match that to a question the data can answer.</p><p class="note">Name a team or owner and ask about its record, titles, trades, streaks, or when it last scored over or under a number. Or ask about league-wide highs and lows, blowouts, close games, titles by year, or head-to-head series. Try one of the examples above, or use the Finder for exact filters.</p>`};
+  return {html:`<p class="ask-lead">I could not match that to a question the data can answer.</p><p class="note">Name a team or owner and ask about its record, titles, trades, streaks, or when it last scored over or under a number. Or ask about league-wide highs and lows, blowouts, close games, titles by year, or head-to-head series. Ask "what can you ask" for the full list, or use the Finder for exact filters.</p>`};
 }
-const ASK_EXAMPLES = ["When did Team Keim last score under 90?","Who has the most titles?","Highest score ever","Team Tully vs Team Moore","Longest win streak","Who finished last in 2025?"];
+const ASK_EXAMPLES = ["When did Team Keim last score under 90?","Who has the most titles?","Highest score ever","Team Tully vs Team Moore","Longest win streak","Who finished last in 2025?","Who had the first pick in 2025?","Who has beaten Team Campbell the most?","Best season ever","What can you ask?"];
 function askLeagueRun(q){
   const inp = document.getElementById('askInput'), log = document.getElementById('askLog'); if(!inp||!log) return;
   const v = (q!=null ? q : inp.value).trim(); if(!v) return;
   inp.value = '';
   const esc = v.replace(/&/g,'&amp;').replace(/</g,'&lt;');
+  { const em = log.querySelector('.ask-empty'); if(em) em.remove(); }
   log.insertAdjacentHTML('beforeend', `<div class="ask-msg me">${esc}</div><div class="ask-msg bot typing"><span></span><span></span><span></span></div>`);
   log.scrollTop = log.scrollHeight;
   const chips = document.getElementById('askChips'); if(chips) chips.style.display = 'none';
@@ -10768,6 +10936,53 @@ function halvesHtml(){
   </div>`;
 }
 
+// ---- Sortable tables: click any header to sort ----
+function sbVal(txt){
+  const t0 = String(txt||'').replace(/ /g,' ').trim();
+  if(!t0) return {e:true};
+  const g = {'A+':14,'A':13,'A-':12,'B+':11,'B':10,'B-':9,'C+':8,'C':7,'C-':6,'D+':5,'D':4,'D-':3,'F':1}[t0.split(/\s/)[0]];
+  if(g!=null) return {n:g};
+  const t = t0.replace(/[,$%]/g,'');
+  const rec = t.match(/^(\d+)-(\d+)(?:-(\d+))?(\s|$)/);
+  if(rec) return {n:(+rec[1])*1000-(+rec[2])};
+  const m = t.match(/^[+\-−]?\s?\.?\d[\d.]*/);
+  if(m){ const v = parseFloat(m[0].replace('−','-').replace(/\s/g,'')); if(!isNaN(v)) return {n:v}; }
+  if(/^[—–\-]+$/.test(t0)) return {e:true};
+  return {s:t0.toLowerCase()};
+}
+function sbAttach(tb){
+  if(tb.dataset.sb) return; tb.dataset.sb = '1';
+  if(tb.classList.contains('no-sort') || tb.classList.contains('tpm') || tb.id==='standingsTable') return;
+  const head = tb.tHead && tb.tHead.rows[tb.tHead.rows.length-1]; const body = tb.tBodies[0];
+  if(!head || !body || body.rows.length<3) return;
+  if(tb.tHead.rows.length>1) return;
+  const ths = [...head.cells];
+  if(ths.some(h=>h.classList.contains('sortable')||h.hasAttribute('data-sort')||h.hasAttribute('onclick')||h.hasAttribute('data-key'))) return;
+  const rows = [...body.rows];
+  if(rows.some(r=>r.cells.length!==ths.length || [...r.cells].some(c=>c.colSpan>1))) return;
+  ths.forEach((th,ci)=>{
+    th.classList.add('sb-th'); th.title = th.title || 'Click to sort';
+    th.addEventListener('click', ()=>{
+      const dir = th.dataset.sbDir==='asc' ? 'desc' : 'asc';
+      ths.forEach(h=>{ delete h.dataset.sbDir; h.classList.remove('sb-asc','sb-desc'); });
+      th.dataset.sbDir = dir; th.classList.add(dir==='asc'?'sb-asc':'sb-desc');
+      const rs = [...body.rows].map((r,i)=>({r,i,v:sbVal(r.cells[ci].textContent)}));
+      const nums = rs.filter(x=>!x.v.e), isNum = nums.length && nums.filter(x=>x.v.n!=null).length >= nums.length*0.6;
+      rs.sort((a,b)=>{
+        if(a.v.e && b.v.e) return a.i-b.i; if(a.v.e) return 1; if(b.v.e) return -1;
+        let c;
+        if(isNum){ const x = a.v.n!=null?a.v.n:-Infinity, y = b.v.n!=null?b.v.n:-Infinity; c = x-y; }
+        else c = String(a.v.s!=null?a.v.s:a.v.n).localeCompare(String(b.v.s!=null?b.v.s:b.v.n));
+        if(c===0) return a.i-b.i;
+        return dir==='asc' ? c : -c;
+      });
+      rs.forEach(x=>body.appendChild(x.r));
+    });
+  });
+}
+function sbScan(){ document.querySelectorAll('#app table').forEach(sbAttach); }
+if(!window._sbObs){ window._sbObs = true; window.addEventListener('DOMContentLoaded', ()=>{ const app = document.getElementById('app'); if(!app) return; new MutationObserver(()=>{ cancelAnimationFrame(window._sbRaf); window._sbRaf = requestAnimationFrame(sbScan); }).observe(app,{childList:true,subtree:true}); sbScan(); }); if(document.readyState!=='loading'){ const app = document.getElementById('app'); if(app){ new MutationObserver(()=>{ cancelAnimationFrame(window._sbRaf); window._sbRaf = requestAnimationFrame(sbScan); }).observe(app,{childList:true,subtree:true}); sbScan(); } } }
+
 // ---- Holiday skins ----
 function holidayForDate(d){
   const m = d.getMonth(), day = d.getDate();
@@ -10995,6 +11210,42 @@ function renderTiebreakerLiveHtml(year){
   return ties.map(g=>`<div class="tb-live"><b>${rec[g[0].id].w}-${rec[g[0].id].l} cutoff tie.</b> ${g.map(x=>`${currentTeamName(x.id)} (${rec[x.id].pf.toFixed(1)} PF, ${x.i<spots?'in':'out'})`).join(' &middot; ')}.
     Total points for decides it, so ${currentTeamName(g.find(x=>x.i>=spots).id)} would need to pass ${currentTeamName(g.filter(x=>x.i<spots).slice(-1)[0].id)} by ${Math.max(0,(rec[g.filter(x=>x.i<spots).slice(-1)[0].id].pf - rec[g.find(x=>x.i>=spots).id].pf)).toFixed(1)} points to take the spot, if records stay level.</div>`).join('');
 }
+/* ---- Home-field edge: did the +5 bonus matter? Only 2025 on, when it began ---- */
+function playoffSeeds(year){
+  const q = PLAYOFF_QUALIFIERS[year]||[], rec = {};
+  askGames().filter(g=>g.year===year && !g.po).forEach(g=>{ [[g.oA,g.sA,g.sB],[g.oB,g.sB,g.sA]].forEach(([o,pf,pa])=>{ const r = rec[o] = rec[o]||{w:0,pf:0}; if(pf>pa) r.w++; r.pf += pf; }); });
+  const order = q.slice().sort((a,b)=>((rec[b]||{w:0}).w-(rec[a]||{w:0}).w)||((rec[b]||{pf:0}).pf-(rec[a]||{pf:0}).pf));
+  const seed = {}; order.forEach((o,i)=>seed[o]=i+1); return seed;
+}
+const HOME_FIELD_START = 2025; // the +5 bonus was added for the 2025 season
+function homeFieldEdgeHtml(){
+  const rows = [];
+  Object.keys(PLAYOFF_QUALIFIERS).map(Number).filter(y=>y>=HOME_FIELD_START).sort((a,b)=>a-b).forEach(y=>{
+    let seed; try{ seed = playoffSeeds(y); }catch(e){ return; }
+    const path = buildChampionshipPath(y);
+    path.rounds.forEach(r=>r.games.forEach(g=>{
+      if(!seed[g.oA] || !seed[g.oB] || seed[g.oA]===seed[g.oB]) return;
+      const hiA = seed[g.oA] < seed[g.oB];
+      const hi = hiA?g.oA:g.oB, lo = hiA?g.oB:g.oA, sh = hiA?g.sA:g.sB, sl = hiA?g.sB:g.sA;
+      rows.push({y, round:r.label, hi, lo, sh, sl, hs:seed[hi], ls:seed[lo], m:sh-sl});
+    }));
+  });
+  if(!rows.length) return '';
+  const hiWon = rows.filter(r=>r.m>0).length;
+  const closeHi = rows.filter(r=>r.m>0 && r.m<5), closeLo = rows.filter(r=>r.m<0 && r.m>-5);
+  const nm = id=>currentTeamName(id);
+  const body = rows.map(r=>{
+    const flag = r.m>0 && r.m<5 ? '<span class="hfe-a">Higher seed won by under 5</span>' : r.m<0 && r.m>-5 ? '<span class="hfe-b">Lower seed won by under 5</span>' : '';
+    return `<tr><td>${r.y} ${r.round}</td><td>#${r.hs} ${nm(r.hi)} <span class="note">${r.sh.toFixed(2)}</span></td><td>#${r.ls} ${nm(r.lo)} <span class="note">${r.sl.toFixed(2)}</span></td><td class="num-cell">${r.m>0?'+':''}${r.m.toFixed(2)}</td><td>${flag}</td></tr>`;
+  }).join('');
+  return `<div id="jump-homefield" class="section-title" style="margin-top:24px">Home-Field Edge <span class="sub">${rows.length} playoff games, ${Math.min(...rows.map(r=>r.y))}&ndash;${Math.max(...rows.map(r=>r.y))}</span></div>
+  <div class="card" style="padding:12px 16px">
+    <p class="ask-lead">The higher seed won <b>${hiWon} of ${rows.length}</b> bracket games. <b>${closeHi.length}</b> higher-seed win${closeHi.length===1?'':'s'} came by fewer than 5 points, and <b>${closeLo.length}</b> lower-seed win${closeLo.length===1?'':'s'} did.</p>
+    <p class="note" style="margin:4px 0 8px">How to read it: seeds here come from regular-season wins, then points for, among that year's qualifiers (division placement is not in the data). Margin is the higher seed's recorded score minus the lower seed's. The data does not say whether the recorded scores already contain the +5. If they do, a higher-seed win by under 5 is a game the bonus decided. If they do not, a lower-seed win by under 5 is a game the bonus would have flipped. Games in either band are flagged, and those two counts are the most the bonus could have changed.</p>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Game</th><th>Higher seed</th><th>Lower seed</th><th class="num-cell">Margin</th><th>Within the bonus</th></tr></thead><tbody>${body}</tbody></table></div>
+  </div>`;
+}
+
 function pagePlayoffs(){
   const years = Object.keys(MATCHUPS).map(Number);
   const year = Math.max(...years);
@@ -11019,7 +11270,8 @@ function pagePlayoffs(){
     <div class="section-title minor" style="margin:14px 0 6px">Ties that matter right now</div>
     ${renderTiebreakerLiveHtml(year)}
   </div>
-  ${tiebreakerExplainerHtml()}`;
+  ${tiebreakerExplainerHtml()}
+  ${homeFieldEdgeHtml()}`;
 }
 
 /* ============ PAGE: WEEKLY REPORT (+ playoff bracket) ============ */
@@ -15807,20 +16059,25 @@ function renderPlayoffScenariosHtml(year, scIn){
       const swing = Math.abs((aW||0)-(aL||0)) + Math.abs((bW||0)-(bL||0));
       return {g, gi, aW, aL, bW, bL, swing};
     }).sort((x,y)=>y.swing-x.swing);
-    const tag = (x,i)=> i===0 ? ['Biggest game of the week','sg-high'] : x.swing>=0.8 ? ['High stakes','sg-high'] : x.swing>=0.3 ? ['Medium stakes','sg-mid'] : ['Low stakes','sg-low'];
-    const side = (id, w, l)=>{
-      const st = statusOf[id];
-      const body = st==='in' ? '<div class="sg-lock sg-in">Already in the playoffs</div>'
-                 : st==='out' ? '<div class="sg-lock sg-outt">Already eliminated</div>'
-                 : `<div class="sg-out"><div class="sg-win"><span>If they win</span><b>${scenarioPct(w)}</b></div><div class="sg-loss"><span>If they lose</span><b>${scenarioPct(l)}</b></div></div>`;
-      return `<div class="sg-team"><div class="sg-name">${currentTeamName(id)} <span class="note">${recTxt(id)}</span></div>
-        <div class="sg-now">Playoff chance now: <b>${st==='in'?'100%':st==='out'?'0%':scenarioPct(pOf(id))}</b></div>${body}</div>`;
+    const tag = (x,i)=> i===0 ? ['Biggest game of the week','gm2-high'] : x.swing>=0.8 ? ['High stakes','gm2-high'] : x.swing>=0.3 ? ['Medium stakes','gm2-mid'] : ['Low stakes','gm2-low'];
+    const clamp01 = v=>Math.max(0,Math.min(1,v==null?0:v));
+    const bar = (id, w, l)=>{
+      const st = statusOf[id], now = clamp01(pOf(id));
+      const nmHtml = `<span class="gm2-n">${currentTeamName(id)} <i>${recTxt(id)}</i></span>`;
+      if(st==='in' || st==='out') return `<div class="gm2-team">${nmHtml}<span class="gm2-lock ${st==='in'?'in':'out'}">${st==='in'?'Already in':'Eliminated'}</span></div>`;
+      const lo = clamp01(Math.min(w,l)), hi = clamp01(Math.max(w,l));
+      return `<div class="gm2-team">${nmHtml}<div class="gm2-track" role="img" aria-label="Playoff chance ${scenarioPct(l)} with a loss, ${scenarioPct(w)} with a win"><span class="gm2-range" style="left:${(lo*100).toFixed(1)}%;width:${Math.max(1.5,(hi-lo)*100).toFixed(1)}%"></span><span class="gm2-now" style="left:${(now*100).toFixed(1)}%"></span></div><span class="gm2-v"><b>${scenarioPct(l)}</b> if they lose<br><b>${scenarioPct(w)}</b> if they win</span></div>`;
     };
-    gamesHtml = `<div class="section-title" style="margin-top:18px;font-size:14px">Week ${sw.week}: games that matter most <span class="sub">how each result changes a team's chance of making the playoffs</span></div>
-      <div class="sg-list">${gl.map((x,i)=>{ const [lab,cls]=tag(x,i); return `<div class="sg-card ${cls}">
-        <div class="sg-head"><span class="sg-tag">${lab}</span><span class="sg-title">${currentTeamName(x.g.a)} vs ${currentTeamName(x.g.b)}</span></div>
-        <div class="sg-teams">${side(x.g.a,x.aW,x.aL)}${side(x.g.b,x.bW,x.bL)}</div></div>`; }).join('')}</div>
-      <p class="note" style="margin-top:6px">Games are ordered by how much the result changes the two teams' playoff chances. Percentages come from ${sw.sims.toLocaleString()} simulated finishes of the season.</p>`;
+    gamesHtml = `<div class="section-title" style="margin-top:18px;font-size:14px">Week ${sw.week}: games that matter most <span class="sub">ranked by how much the result moves playoff chances</span></div>
+      <div class="gm2-key"><span class="gm2-key-bar"><i></i></span> Each bar runs from a team's playoff chance after a loss to its chance after a win. The black tick is its chance today.</div>
+      <div class="gm2-list">${gl.map((x,i)=>{ const [lab,cls]=tag(x,i); return `<div class="gm2-card ${cls}${i===0?' gm2-top':''}">
+        <div class="gm2-rank">${i+1}</div>
+        <div class="gm2-main">
+          <div class="gm2-head"><span class="gm2-tag">${lab}</span><span class="gm2-swing">${Math.round(x.swing*100)} point swing</span></div>
+          <div class="gm2-title">${currentTeamName(x.g.a)} <em>vs</em> ${currentTeamName(x.g.b)}</div>
+          ${bar(x.g.a,x.aW,x.aL)}${bar(x.g.b,x.bW,x.bL)}
+        </div></div>`; }).join('')}</div>
+      <p class="note" style="margin-top:6px">Swing adds the two teams' gaps between a win and a loss. Percentages come from ${sw.sims.toLocaleString()} simulated finishes of the season.</p>`;
   }
 
   // ---- per-team detail ------------------------------------------------------
@@ -18396,7 +18653,7 @@ function pageTeamTiles(){
       <span class="tt-name">${currentTeamName(id)}</span>
       <span class="tt-owner">${ownerName(id)}${div(id)?` &middot; ${div(id)}`:""}</span>
       <span class="tt-loc">${loc?loc.label:"hometown not entered"}</span>
-      <span class="tt-stats"><span><b>${c.w}-${c.l}</b>career</span>${rec?`<span><b>${rec.w}-${rec.l}</b>${yr}</span>`:""}<span class="tt-dry"><b>${droughtFor(id).v}</b>${droughtFor(id).l}</span></span>
+      <span class="tt-stats"><span><b class="sb-digits">${c.w}-${c.l}</b>career</span>${rec?`<span><b class="sb-digits">${rec.w}-${rec.l}</b>${yr}</span>`:""}<span class="tt-dry"><b>${droughtFor(id).v}</b>${droughtFor(id).l}</span></span>
     </button>`; }).join("")}</div>
   ${ownerMapHtml()}
   </div>`;
@@ -18615,8 +18872,8 @@ function pageTeamHub(selectedId){
         </div>
       </div>
       <div class="th-quickstats">
-        <div class="th-stat"><span class="th-stat-v">${cs.w}-${cs.l}</span><span class="th-stat-l">Career</span></div>
-        <div class="th-stat"><span class="th-stat-v">${cs.titles||0}</span><span class="th-stat-l">Rings</span></div>
+        <div class="th-stat"><span class="th-stat-v sb-digits">${cs.w}-${cs.l}</span><span class="th-stat-l">Career</span></div>
+        <div class="th-stat"><span class="th-stat-v sb-digits">${cs.titles||0}</span><span class="th-stat-l">Rings</span></div>
         <div class="th-stat" title="Finished seasons since this team last won a title"><span class="th-stat-v">${droughtFor(id).v}</span><span class="th-stat-l">${droughtFor(id).never?"Drought":droughtFor(id).l==="reigning"?"Reigning":"Since "+droughtFor(id).last}</span></div>
         <div class="th-stat"><span class="th-stat-v">${managerLetter}</span><span class="th-stat-l">Grade</span></div>
       </div>
@@ -18631,7 +18888,6 @@ function pageTeamHub(selectedId){
       {id:'jump-th-report', label:'Career Report'},
       {id:'jump-th-draft', label:'Draft History'},
       {id:'jump-th-trades', label:'Trade History'},
-      {id:'jump-th-stadium', label:'Stadium'},
       {id:'jump-th-profile', label:'Profile'}
     ])}
 
@@ -18642,7 +18898,6 @@ function pageTeamHub(selectedId){
     ${percentileHtml}
     ${reportHtml}
     ${historyHtml}
-    ${stadiumHtml(id)}
     ${profileHtml}
   `;
 }
@@ -19514,6 +19769,16 @@ function applySeasonSkin(){
   document.documentElement.setAttribute("data-season-skin", state);
 }
 applySeasonSkin();
+// Past drafts pulled by tools/espn_drafts.mjs (drafts_extra.js); years already in DRAFTS are left alone.
+if(typeof DRAFTS_EXTRA!=="undefined"){
+  Object.keys(DRAFTS_EXTRA).forEach(y=>{
+    if(DRAFTS[y]) return;
+    const picks = ((DRAFTS_EXTRA[y]||{}).picks||[]).map(pk=>({round:pk.round, pick:pk.pick, teamOwner:ownerForTeam(+y, pk.team), player:pk.player, position:pk.position})).filter(pk=>pk.teamOwner);
+    if(!picks.length) return;
+    const order = picks.filter(pk=>pk.round===1).sort((a,b)=>a.pick-b.pick).map(pk=>pk.teamOwner);
+    DRAFTS[y] = {order, picks};
+  });
+}
 applyHolidaySkin();
 applyEventMode();
 
@@ -19936,7 +20201,7 @@ function analyticsHubInit(app){
   if(nav) nav.classList.add('ah-nav');
   const hub = document.createElement('div'); hub.className='ah-hub';
   hub.innerHTML = `<div class="section-title">${iconSvg('chart')}Analytics <span class="sub">pick a feature to open it</span></div>
-    <div class="ah-grid">${AH_FEATURES.map(f=>`<button type="button" class="ah-tile" data-ah="${f.key}">
+    <div class="ah-grid" style="--ahr:${Math.ceil(AH_FEATURES.length/4)}">${AH_FEATURES.map(f=>`<button type="button" class="ah-tile" data-ah="${f.key}">
       <span class="ah-ic">${iconSvg(f.icon,22)}</span><span class="ah-t">${f.title}</span><span class="ah-b">${f.blurb}</span>${f.secs.length>1?`<span class="ah-n">${f.secs.length} views</span>`:''}</button>`).join('')}</div>`;
   const bar = document.createElement('div'); bar.className='ah-bar'; bar.hidden = true;
   const firstWrap = wraps[startIds[0]];
@@ -19959,7 +20224,7 @@ function analyticsHubInit(app){
     if(foot) foot.classList.toggle('ah-off', !f);
     if(nav) nav.classList.toggle('ah-nav-feature', !!f);
     Object.values(wraps).forEach(w=>{ w.hidden = true; });
-    if(!f){ bar.innerHTML=''; aboutEl.hidden = true; aboutEl.innerHTML=''; return; }
+    if(!f){ bar.innerHTML=''; aboutEl.hidden = true; aboutEl.innerHTML=''; setTimeout(fitAhHub,0); setTimeout(fitAhHub,250); return; }
     const subId = (sub && f.secs.some(x=>x[0]===sub)) ? sub : f.secs[0][0];
     window.AH.sub = subId;
     bar.innerHTML = `<button type="button" class="filter-chip chip-sm ah-back">&larr; All features</button><span class="ah-bt">${f.title}</span>`
@@ -19980,6 +20245,10 @@ function analyticsHubInit(app){
     if(e.target.closest('.ah-back')){ show(null); window.scrollTo(0,0); return; }
     const c = e.target.closest('[data-sub]'); if(c) show(window.AH.open, c.dataset.sub);
   });
+  function fitAhHub(){ const h = document.querySelector('.ah-hub'); if(!h || h.hidden) return; if(window.innerWidth<=900){ h.style.height=''; return; }
+    const top = h.getBoundingClientRect().top + window.scrollY, f2 = document.querySelector('footer');
+    h.style.height = Math.max(window.innerHeight - top - (f2?f2.offsetHeight:0) - 18, 420) + 'px'; }
+  window.addEventListener('resize', fitAhHub);
   window.analyticsHubShow = show;
   function pickedYears(){
     const all = Object.keys(MATCHUPS).map(Number).sort((a,b)=>a-b);
@@ -20469,7 +20738,8 @@ function condenseNotes(root){
 @media(min-width:861px){.hc-rail .hc-it{max-height:50px;padding:5px 0;font-size:16px}.hc-rail .hc-it .hc-ico{width:34px;height:34px}.hc-rail .hc-gap{display:none}.hc-rail h3{font-size:20px;padding-bottom:6px}}
 @media(min-width:861px) and (max-height:820px){.hc-ask{min-height:200px}.hc-rail .hc-it{max-height:40px;font-size:14px}.hc-rail .hc-it .hc-ico{width:28px;height:28px}}
 .hc-ask .ask-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#1C1C1D;color:var(--gold);font:700 14px var(--f-body);letter-spacing:.04em;text-transform:uppercase}
-.hc-ask .ask-head small{font:400 11px var(--f-body);color:#d8cfb8;margin-left:10px}
+.ask-caps{margin:6px 0 0 18px;padding:0;font-size:13px}.ask-caps li{margin:2px 0}
+.hc-ask .ask-empty{margin:auto;text-align:center;font:italic 700 17px var(--f-head,Georgia,serif);color:#9a8f7c;padding:0 16px}
 .hc-explore{display:flex;gap:14px;padding:9px 0 0;font:700 13px var(--f-body)}.hc-explore a{color:#111;text-decoration:none;border-bottom:2px solid var(--hc-gold)}
 @media(max-width:860px){.hc-ask{min-height:340px;margin-top:18px}}
 .hc-ask .ask-log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--panel2,#f6f1e6)}
@@ -20497,6 +20767,48 @@ function condenseNotes(root){
 .tbx-teams{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
 .tbx-chip{display:inline-flex;flex-direction:column;padding:4px 10px;border-left:5px solid var(--oc);background:#fff;font-weight:700;font-size:13px}.tbx-chip small{font-weight:400;font-size:11px;color:#6b5f4e}
 .tbx-lines{margin:0;padding-left:18px;font-size:13px;line-height:1.5}.tbx-flag{color:#8a4b12;font-weight:700}
+@font-face{font-family:"SBDigits";src:url(data:font/woff2;base64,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) format("woff2");font-weight:700;font-style:normal;font-display:swap}
+.sb-digits{font-family:"SBDigits","Courier New",monospace !important;font-weight:700;letter-spacing:.08em}
+.th-stat-v.sb-digits,.tt-stats b.sb-digits{display:inline-block;background:#1c1c1d;color:#ff9a3d !important;padding:3px 7px 2px;border-radius:2px;border:1px solid #3a3a3b;line-height:1.25}
+.th-stat-v.sb-digits{font-size:17px}
+:root[data-theme="gridiron"] .tt-stats b.sb-digits{font-size:clamp(11px,1.7vh,14px);align-self:flex-start;margin-bottom:2px}
+:root[data-theme="gridiron"] .hc-mid span{font-family:"SBDigits","Courier New",monospace;letter-spacing:.06em}
+.sb-th{cursor:pointer;user-select:none}.sb-th:hover{color:var(--gold-deep)}.sb-th.sb-asc::after{content:" \25B2";font-size:.7em}.sb-th.sb-desc::after{content:" \25BC";font-size:.7em}
+.gm2-key{font-size:12px;color:var(--muted);margin:2px 0 8px;display:flex;align-items:center;gap:8px}
+.gm2-key-bar{display:inline-block;width:46px;height:8px;background:#e6dfcc;position:relative;flex:none}.gm2-key-bar i{position:absolute;left:25%;width:45%;top:0;bottom:0;background:var(--gold-deep)}
+.gm2-list{display:flex;flex-direction:column;gap:8px}
+.gm2-card{display:grid;grid-template-columns:44px minmax(0,1fr);border:1px solid var(--line);background:var(--panel,#fff);border-left:5px solid var(--line)}
+.gm2-card.gm2-high{border-left-color:var(--red)}.gm2-card.gm2-mid{border-left-color:var(--gold-deep)}.gm2-card.gm2-low{opacity:.82}
+.gm2-rank{display:flex;align-items:center;justify-content:center;font:700 22px var(--f-head,Georgia,serif);color:var(--muted);background:var(--panel2,#f6f1e6)}
+.gm2-top .gm2-rank{color:var(--red);font-size:30px}
+.gm2-main{padding:8px 14px 10px}
+.gm2-head{display:flex;justify-content:space-between;gap:10px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;font-weight:700;color:var(--muted)}
+.gm2-high .gm2-tag{color:var(--red)}.gm2-mid .gm2-tag{color:var(--gold-deep)}
+.gm2-title{font:700 16px var(--f-head,Georgia,serif);margin:2px 0 6px}.gm2-top .gm2-title{font-size:20px}.gm2-title em{font-style:italic;font-weight:400;color:var(--muted);font-size:.85em;margin:0 3px}
+.gm2-team{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr) 120px;align-items:center;gap:12px;padding:3px 0}
+.gm2-n{font-size:13px;font-weight:700}.gm2-n i{font-style:normal;font-weight:400;color:var(--muted);margin-left:4px}
+.gm2-track{position:relative;height:12px;background:#e6dfcc;border-radius:1px}
+.gm2-range{position:absolute;top:0;bottom:0;background:var(--gold-deep)}.gm2-high .gm2-range{background:var(--red)}.gm2-low .gm2-range{background:#9a8f7c}
+.gm2-now{position:absolute;top:-3px;bottom:-3px;width:3px;margin-left:-1px;background:#1c1c1d}
+.gm2-v{font-size:11px;line-height:1.35;color:var(--muted)}.gm2-v b{color:#1c1c1d}
+.gm2-lock{grid-column:2 / 4;font-size:12px;font-weight:700}.gm2-lock.in{color:var(--green)}.gm2-lock.out{color:var(--red)}
+@media(max-width:620px){.gm2-team{grid-template-columns:1fr}.gm2-v br{display:none}}
+@media(min-width:901px){.ah-hub{display:flex;flex-direction:column;min-height:0}
+.ah-hub .ah-grid{flex:1 1 0;min-height:0;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(var(--ahr,3),minmax(0,1fr));gap:10px;margin-top:8px}
+.ah-hub .ah-tile{padding:10px 14px;gap:3px;overflow:hidden;justify-content:flex-start}
+.ah-hub .ah-t{font-size:clamp(14px,2vh,16px)}
+.ah-hub .ah-b{font-size:clamp(11px,1.55vh,12.5px);line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ah-hub .ah-n{margin-top:auto}}
+@media(min-width:901px) and (max-height:800px){.ah-hub .ah-tile{padding:8px 12px}.ah-hub .ah-b{-webkit-line-clamp:2}}
+
+.hfe-a{color:#8a5a00;font-weight:700;font-size:12px}.hfe-b{color:#8b2f26;font-weight:700;font-size:12px}
+
+.hc-slide .hc-sketch{position:absolute;inset:0;z-index:0;background:#fbf6ea}
+.hc-slide .hc-sketch .sk-art{display:block;width:100%;height:100%}
+.hc-slide .hc-sketch::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(251,246,234,0) 0,rgba(251,246,234,.1) 32%,rgba(251,246,234,.82) 52%,rgba(251,246,234,.88) 100%)}
+.hc-slide.hs .hc-pane,.hc-slide.hs .hc-body{position:relative;z-index:1}
+:root[data-theme="gridiron"] .hc-slide.hs .hc-pane{background:none}
+@media(max-width:860px){.hc-slide .hc-sketch::after{background:linear-gradient(180deg,rgba(251,246,234,.2) 0,rgba(251,246,234,.9) 55%)}}
 /* ---- event modes ---- */
 .mode-ribbon{display:block;text-align:center;font:700 12px var(--f-body,sans-serif);letter-spacing:.2em;text-transform:uppercase;padding:8px 12px;text-decoration:none;color:#fff}
 .mode-ribbon i{font-style:normal;opacity:.6;margin:0 6px}
