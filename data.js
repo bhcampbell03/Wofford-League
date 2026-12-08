@@ -131,37 +131,23 @@ const PLAYER_SCORES = {
 // Odds tab shows the snippet to paste here (Commissioner: freeze lines).
 const ODDS_LOCKED = {};
 
+// TEAM_IDS: ESPN team id -> team name for each season. ESPN keeps an id for life, so a team
+// renamed mid-season is matched back to its owner through the same id in an earlier year.
+const TEAM_IDS = {
+};
+
+// TRADES_AUTO: executed trades pulled straight from ESPN's transaction log by name of the two
+// teams (the site maps names to owners). The site adds these to its hand-entered TRADES list,
+// skipping any trade that is already there.
+const TRADES_AUTO = {
+};
+
 // ESPN_PROJECTIONS: ESPN's projected totals (teams) and "Projected Leaders" (top 3 per
 // team, as shown on ESPN's scoreboard) for an upcoming week. Hand-entered from
 // screenshots each week. The Odds tab blends these into that week's lines and props.
 const ESPN_PROJECTIONS = {
-  2026:{
-    6:{
-      slots:{"#TeamBen":8, "Team Tully":8},   // starters left to play on ESPN (default 9)
-      teams:{
-        "Bottom Dwellers":122.5, "Team Campbell":110.7,
-        "#TeamBen":112.0, "Team Keim":122.1,
-        "Azz n TDs":120.4, "Two-Phone Baby Him":129.4,
-        "Team Tully":107.1, "BED BATH AND BIJAN":108.1,
-        "Wide Receiver U":96.2, "OJ Simpson Fanclub":128.7,
-        "Drunk Sentinel":135.5, "Team Moore":122.0
-      },
-      leaders:{
-        "Bottom Dwellers":[["J. Cook III",19.34],["L. Jackson",19.29],["M. Nabers",17.41]],
-        "Team Campbell":[["B. Purdy",21.38],["D. Henry",20.58],["D. Maye",20.24]],
-        "#TeamBen":[["K. Walker III",22.71],["C. Williams",16.75],["N. Collins",15.92]],
-        "Team Keim":[["K. Williams",20.92],["C. Olave",17.38],["C. Watson",16.73]],
-        "Azz n TDs":[["J. Smith-...",18.86],["J. Winston",17.74],["M. Evans",17.19]],
-        "Two-Phone Baby Him":[["P. Nacua",22.78],["K. Cousins",18.29],["T. McBride",17.06]],
-        "Team Tully":[["A. Jeanty",18.94],["J. Hurts",17.81],["A. Rodgers",14.87]],
-        "BED BATH AND BIJAN":[["J. Taylor",18.88],["P. Mahom...",18.77],["D. Prescott",17.12]],
-        "Wide Receiver U":[["J. Love",20.87],["M. Stafford",19.65],["M. Golden",16.1]],
-        "OJ Simpson Fanclub":[["J. Allen",25.11],["B. Robins...",23.08],["T. Lawren...",17.11]],
-        "Drunk Sentinel":[["C. McCaff...",22.18],["B. Bowers",19.58],["B. Young",18.27]],
-        "Team Moore":[["J. Daniels",19.86],["C. Lamb",18.55],["T. Shough",16.82]]
-      }
-    }
-  }
+  // @auto projections-2026 (rewritten by tools/merge_scrape.py)
+  2026:{"6":{"slots":{"#TeamBen":8,"Team Tully":8},"teams":{"Bottom Dwellers":122.5,"Team Campbell":110.7,"#TeamBen":112,"Team Keim":122.1,"Azz n TDs":120.4,"Two-Phone Baby Him":129.4,"Team Tully":107.1,"BED BATH AND BIJAN":108.1,"Wide Receiver U":96.2,"OJ Simpson Fanclub":128.7,"Drunk Sentinel":135.5,"Team Moore":122},"leaders":{"Bottom Dwellers":[["J. Cook III",19.34],["L. Jackson",19.29],["M. Nabers",17.41]],"Team Campbell":[["B. Purdy",21.38],["D. Henry",20.58],["D. Maye",20.24]],"#TeamBen":[["K. Walker III",22.71],["C. Williams",16.75],["N. Collins",15.92]],"Team Keim":[["K. Williams",20.92],["C. Olave",17.38],["C. Watson",16.73]],"Azz n TDs":[["J. Smith-...",18.86],["J. Winston",17.74],["M. Evans",17.19]],"Two-Phone Baby Him":[["P. Nacua",22.78],["K. Cousins",18.29],["T. McBride",17.06]],"Team Tully":[["A. Jeanty",18.94],["J. Hurts",17.81],["A. Rodgers",14.87]],"BED BATH AND BIJAN":[["J. Taylor",18.88],["P. Mahom...",18.77],["D. Prescott",17.12]],"Wide Receiver U":[["J. Love",20.87],["M. Stafford",19.65],["M. Golden",16.1]],"OJ Simpson Fanclub":[["J. Allen",25.11],["B. Robins...",23.08],["T. Lawren...",17.11]],"Drunk Sentinel":[["C. McCaff...",22.18],["B. Bowers",19.58],["B. Young",18.27]],"Team Moore":[["J. Daniels",19.86],["C. Lamb",18.55],["T. Shough",16.82]]}}}
 };
 
 // NFL_ODDS: real-market and model numbers used by the Odds tab's season futures.
