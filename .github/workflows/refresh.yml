@@ -34,6 +34,7 @@ concurrency:
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 25      # a stuck run is cancelled instead of burning the 6-hour default
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,11 +62,37 @@ jobs:
           fi
           rm -f data.js.bak scrape.json
 
+      - name: Pull league data (teams, byes, bracket, rosters, projections)
+        # Extra pull. A problem here must not stop the scores from being saved.
+        if: github.event.inputs.ids_only != 'true'
+        continue-on-error: true
+        env:
+          ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
+          ESPN_S2: ${{ secrets.ESPN_S2 }}
+          ESPN_SWID: ${{ secrets.ESPN_SWID }}
+          SEASON: ${{ github.event.inputs.season }}
+          MAX_MINUTES: '8'
+        run: node tools/espn_league.mjs
+
+      - name: Save this week's playoff odds
+        # Needs a headless browser to run the site's own simulation. Optional, like the pull above.
+        if: github.event.inputs.ids_only != 'true' && github.event.inputs.season == ''
+        continue-on-error: true
+        run: |
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+          node tools/snapshot_odds.mjs
+
+      - name: Check the data before it is published
+        # A bad scrape fails here, so it never reaches the site. The failure opens an issue.
+        run: node tools/validate_data.mjs
+
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data.js
+          for f in data.js espn_league.js odds_history.js; do [ -f "$f" ] && git add "$f"; done
           if git diff --cached --quiet; then echo "No new data."; exit 0; fi
           git commit -m "Weekly data refresh"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
           git push

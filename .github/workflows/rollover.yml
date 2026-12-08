@@ -1,0 +1,34 @@
+name: Season rollover check
+
+# Every Monday morning, checks whether last season is ready to be closed out (title game final on ESPN,
+# season not yet locked) or next season is ready to be set up (ESPN has created the new league). When it
+# is, an issue is opened asking for approval. Nothing is changed until the repository owner comments
+# "approve" on that issue; rollover-approve.yml then runs the right job.
+on:
+  schedule:
+    - cron: '41 11 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Is a rollover due?
+        env:
+          ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
+          ESPN_S2: ${{ secrets.ESPN_S2 }}
+          ESPN_SWID: ${{ secrets.ESPN_SWID }}
+        run: node tools/rollover_check.mjs
+      - name: Ask for approval
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/rollover_propose.mjs

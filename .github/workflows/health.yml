@@ -1,0 +1,42 @@
+name: Health check
+
+# Every morning (about 5am ET) this asks ESPN three questions: do the cookies still work, do the
+# endpoints the scrapers read still answer with the fields they expect, and has data.js stopped
+# updating mid-season. A failure opens a GitHub issue (GitHub emails you); a later pass closes it.
+# Run it by hand any time from the Actions tab.
+on:
+  schedule:
+    - cron: '23 9 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: health-check
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # the stale-data check reads the history of data.js
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Check ESPN and data freshness
+        id: check
+        continue-on-error: true
+        env:
+          ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
+          ESPN_S2: ${{ secrets.ESPN_S2 }}
+          ESPN_SWID: ${{ secrets.ESPN_SWID }}
+        run: node tools/health_check.mjs
+      - name: Open or close issues
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/health_report.mjs

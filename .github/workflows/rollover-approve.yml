@@ -1,0 +1,90 @@
+name: Season rollover approval
+
+# Runs when a comment lands on a "Season rollover" issue. The gate: the commenter must be the repository
+# owner, the comment must be exactly "approve", and the issue must carry the rollover label and still be
+# open. Anything else is ignored, so no one else can trigger a rollover.
+on:
+  issue_comment:
+    types: [created]
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  approve:
+    if: >-
+      github.event.issue.pull_request == null &&
+      github.event.issue.state == 'open' &&
+      contains(github.event.issue.labels.*.name, 'rollover') &&
+      github.event.comment.user.login == github.repository_owner &&
+      github.event.comment.body == 'approve'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Read what was approved
+        id: what
+        env:
+          TITLE: ${{ github.event.issue.title }}
+        run: |
+          # Title is "Season rollover: close out 2026" or "Season rollover: set up 2027"
+          YEAR=$(echo "$TITLE" | grep -oE '[0-9]{4}' | head -1)
+          case "$TITLE" in
+            *"close out"*) ACTION=close ;;
+            *"set up"*)    ACTION=new ;;
+            *)             ACTION=unknown ;;
+          esac
+          echo "year=$YEAR" >> "$GITHUB_OUTPUT"
+          echo "action=$ACTION" >> "$GITHUB_OUTPUT"
+      - name: Close out the season
+        if: steps.what.outputs.action == 'close'
+        env:
+          ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
+          ESPN_S2: ${{ secrets.ESPN_S2 }}
+          ESPN_SWID: ${{ secrets.ESPN_SWID }}
+          SEASON: ${{ steps.what.outputs.year }}
+        run: |
+          set -o pipefail
+          node tools/close_season.mjs 2>&1 | tee rollover.log
+          node tools/validate_data.mjs
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add index.html data.js
+          git diff --cached --quiet || git commit -m "Close out ${SEASON} season (approved in #${{ github.event.issue.number }})"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push
+      - name: Set up the new season
+        if: steps.what.outputs.action == 'new'
+        env:
+          ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
+          ESPN_S2: ${{ secrets.ESPN_S2 }}
+          ESPN_SWID: ${{ secrets.ESPN_SWID }}
+          SEASON: ${{ steps.what.outputs.year }}
+        shell: bash
+        run: node tools/new_season.mjs 2>&1 | tee rollover.log
+      - name: Report back and close the issue
+        if: always() && steps.what.outputs.action != ''
+        uses: actions/github-script@v7
+        env:
+          OUTCOME: ${{ job.status }}
+          ACTION: ${{ steps.what.outputs.action }}
+        with:
+          script: |
+            const fs = require('fs');
+            let log = ''; try { log = fs.readFileSync('rollover.log', 'utf8'); } catch (e) {}
+            const ok = process.env.OUTCOME === 'success';
+            const body = ok
+              ? (process.env.ACTION === 'new'
+                  ? `Done. Paste this into \`index.html\`:\n\n\`\`\`\n${log.slice(0, 60000)}\n\`\`\``
+                  : `Done. The season is closed and committed.\n\n\`\`\`\n${log.slice(-3000)}\n\`\`\``)
+              : `The run failed, so nothing was committed. Last lines of the log:\n\n\`\`\`\n${log.slice(-3000) || '(no log)'}\n\`\`\`\nSee the [run](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}). Comment \`approve\` again to retry.`;
+            await github.rest.issues.createComment({ ...context.repo, issue_number: context.issue.number, body });
+            if (ok) await github.rest.issues.update({ ...context.repo, issue_number: context.issue.number, state: 'closed', state_reason: 'completed' });

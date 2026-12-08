@@ -55,6 +55,8 @@ document.write('<script src="data.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="drafts_extra.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="transactions_extra.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="espn_extras.js?v='+Date.now()+'"><\/script>');
+document.write('<script src="espn_league.js?v='+Date.now()+'"><\/script>');
+document.write('<script src="odds_history.js?v='+Date.now()+'"><\/script>');
 </script>
 <script>
 /* If data.js didn't load (index.html opened on its own, or uploaded without it),
@@ -8739,6 +8741,160 @@ let _wvYear = null;
 const EXTRAS = (typeof ESPN_EXTRAS!=="undefined" && ESPN_EXTRAS) ? {fa:ESPN_EXTRAS.fa||{}, pre:ESPN_EXTRAS.pre||{}} : {fa:{}, pre:{}};
 const _exNorm = n=>String(n||'').toLowerCase().replace(/\s*\(.*?\)\s*/g,'').replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g,'').replace(/[^a-z]/g,'');
 function exDate(d){ const [y,m,dd] = String(d||'').split('-').map(Number); return y ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]+' '+dd : ''; }
+
+/* ===== ESPN league data (tools/espn_league.mjs -> espn_league.js) and saved weekly odds (odds_history.js) ===== */
+const LGX = (typeof ESPN_LEAGUE!=="undefined" && ESPN_LEAGUE) ? ESPN_LEAGUE : {};
+const ODX = (typeof ODDS_HISTORY!=="undefined" && ODDS_HISTORY) ? ODDS_HISTORY : {};
+function lgxEsc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function lgxOwner(year,id){
+  const b = LGX[year]; const t = b && b.teams && b.teams[id]; if(!t) return null;
+  let o = ownerForTeam(year,t.name);
+  if(!o && typeof TEAM_IDS!=="undefined" && TEAM_IDS[year] && TEAM_IDS[year][id]) o = ownerForTeam(year,TEAM_IDS[year][id]);
+  return o || null;
+}
+function lgxLabel(year,id){ const o = lgxOwner(year,id); const t = (LGX[year]&&LGX[year].teams&&LGX[year].teams[id])||{}; return lgxEsc(o ? currentTeamName(o) : (t.name||('Team '+id))); }
+function lgxSec(id,title,sub,icon){ return `<div id="${id}" class="section-title" style="margin-top:24px;">${icon?iconSvg(icon):''}${title} <span class="sub">${sub||''}</span></div>`; }
+
+// Starters who are hurt or on bye in the week now being played, from the roster snapshot saved on each refresh.
+function injuryByeHtml(year){
+  const b = LGX[year]; if(!b || !b.rosters) return '';
+  const wks = Object.keys(b.rosters).map(Number).sort((x,y)=>y-x); if(!wks.length) return '';
+  const w = wks[0], snap = b.rosters[w], byes = b.byes||{};
+  if((MATCHUPS[year]||[]).some(x=>x.w===w)) return '';                       // that week is already final: the snapshot is out of date
+  const SEV = {OUT:3,INJURY_RESERVE:3,SUSPENSION:3,DOUBTFUL:2,QUESTIONABLE:1};
+  const LAB = {OUT:'OUT',INJURY_RESERVE:'IR',SUSPENSION:'SUSP',DOUBTFUL:'DOUBTFUL',QUESTIONABLE:'QUESTIONABLE'};
+  const rows = Object.keys(snap).map(id=>{
+    const starters = snap[id].filter(p=>!p.bench);
+    const now = [], nextBye = [];
+    let score = 0;
+    starters.forEach(p=>{
+      if(byes[p.pro]===w){ now.push(`${lgxEsc(p.n)} <span class="note">${p.pos} &middot; BYE</span>`); score += 3; }
+      else if(p.inj && SEV[p.inj]){ now.push(`${lgxEsc(p.n)} <span class="note">${p.pos} &middot; ${LAB[p.inj]||p.inj}</span>`); score += SEV[p.inj]; }
+      if(byes[p.pro]===w+1) nextBye.push(`${lgxEsc(p.n)} <span class="note">${p.pos}</span>`);
+    });
+    return {id,now,nextBye,score};
+  }).sort((a,b)=>b.score-a.score);
+  const issues = rows.filter(r=>r.now.length), clean = rows.filter(r=>!r.now.length);
+  const nb = rows.filter(r=>r.nextBye.length);
+  const body = issues.length ? `<div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th>Starters at risk this week</th></tr></thead><tbody>${issues.map(r=>`<tr><td>${lgxLabel(year,r.id)}</td><td>${r.now.join('<br>')}</td></tr>`).join('')}</tbody></table></div>` : `<p class="note" style="margin:0">No starter is hurt or on bye this week.</p>`;
+  const extra = [
+    clean.length && issues.length ? `<p class="note" style="margin:8px 0 0">Clean lineups: ${clean.map(r=>lgxLabel(year,r.id)).join(', ')}.</p>` : '',
+    nb.length ? `<p class="note" style="margin:6px 0 0">Starters on bye in week ${w+1}: ${nb.map(r=>`${lgxLabel(year,r.id)} (${r.nextBye.join(', ')})`).join('; ')}.</p>` : ''
+  ].join('');
+  return lgxSec('jump-cs-injuries','Injury &amp; Bye Report',`week ${w} &middot; as of ${exDate(b.asOf)}`,'target') + `<div class="card" style="padding:12px 16px">${body}${extra}<p class="note" style="margin:8px 0 0">Injury status is ESPN's at the time of the last refresh. Check it again before kickoff.</p></div>`;
+}
+
+// ESPN's projection for each lineup next to what it scored, every week on file.
+function projAccuracyData(year){
+  const out = {};                                                           // owner -> [{w, proj, act}]
+  const wk = MATCHUPS[year]||[]; if(!wk.length) return out;
+  const b = LGX[year]||{}, pp = b.proj||{};
+  wk.forEach(week=>{
+    const pre = (typeof ESPN_PROJECTIONS!=="undefined" && ESPN_PROJECTIONS[year] && ESPN_PROJECTIONS[year][week.w] && ESPN_PROJECTIONS[year][week.w].teams) || null;
+    const fromPull = {}; Object.keys(pp[week.w]||{}).forEach(id=>{ const o = lgxOwner(year,id); if(o) fromPull[o] = pp[week.w][id].proj; });
+    week.g.forEach(g=>{
+      [[g[0],g[1]],[g[2],g[3]]].forEach(([name,score])=>{
+        const o = ownerForTeam(year,name); if(!o || o==='rm2' || typeof score!=="number") return;
+        let proj = pre && pre[name]!=null ? pre[name] : fromPull[o];
+        if(proj==null) return;
+        (out[o] = out[o]||[]).push({w:week.w, proj, act:score});
+      });
+    });
+  });
+  return out;
+}
+function projAccuracyHtml(year){
+  const d = projAccuracyData(year); const owners = Object.keys(d);
+  const all = owners.flatMap(o=>d[o].map(r=>({...r,o})));
+  if(all.length < 12) return '';
+  const f1 = n=>n.toFixed(1), sgn = n=>(n>=0?'+':'')+n.toFixed(1);
+  const rows = owners.map(o=>{ const a = d[o]; const n = a.length; const diff = a.reduce((s,r)=>s+r.act-r.proj,0)/n; return {o,n,proj:a.reduce((s,r)=>s+r.proj,0)/n,act:a.reduce((s,r)=>s+r.act,0)/n,diff,mae:a.reduce((s,r)=>s+Math.abs(r.act-r.proj),0)/n,beat:a.filter(r=>r.act>r.proj).length}; }).sort((x,y)=>y.diff-x.diff);
+  const lgDiff = all.reduce((s,r)=>s+r.act-r.proj,0)/all.length, lgMae = all.reduce((s,r)=>s+Math.abs(r.act-r.proj),0)/all.length;
+  const best = all.slice().sort((x,y)=>(y.act-y.proj)-(x.act-x.proj))[0], worst = all.slice().sort((x,y)=>(x.act-x.proj)-(y.act-y.proj))[0];
+  const wkCount = new Set(all.map(r=>r.w)).size;
+  return lgxSec('jump-cs-proj','Projection Accuracy',`${wkCount} week${wkCount===1?'':'s'} with ESPN projections on file`,'target') +
+    `<div class="card" style="padding:12px 16px"><p style="margin:0 0 8px;font-size:13px;line-height:1.5">Across ${all.length} team-games, lineups scored <b>${sgn(lgDiff)}</b> points a game against ESPN's projection, with a typical miss of <b>${f1(lgMae)}</b>. Biggest beat: <b>${currentTeamName(best.o)}</b>, week ${best.w}, ${f1(best.act)} against ${f1(best.proj)} (${sgn(best.act-best.proj)}). Biggest miss: <b>${currentTeamName(worst.o)}</b>, week ${worst.w}, ${f1(worst.act)} against ${f1(worst.proj)} (${sgn(worst.act-worst.proj)}).</p>
+    <div class="table-wrap"><table class="sortable table-compact"><thead><tr><th>Team</th><th class="num-cell">Games</th><th class="num-cell">Avg projected</th><th class="num-cell">Avg scored</th><th class="num-cell" data-tip="Average points scored minus ESPN's projection. Positive means the team beats its projection.">Vs. projection</th><th class="num-cell">Beat it</th><th class="num-cell" data-tip="Average size of the miss in either direction.">Typical miss</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${currentTeamName(r.o)}</td><td class="num-cell">${r.n}</td><td class="num-cell">${f1(r.proj)}</td><td class="num-cell">${f1(r.act)}</td><td class="num-cell ${r.diff>=0?'luck-pos':'luck-neg'}">${sgn(r.diff)}</td><td class="num-cell">${r.beat}/${r.n}</td><td class="num-cell">${f1(r.mae)}</td></tr>`).join('')}
+    </tbody></table></div><p class="note" style="margin:8px 0 0">Projection is ESPN's pre-game team total when it was saved that week, otherwise the sum of ESPN's starting-lineup projections from the refresh. Scores are the official matchup totals.</p></div>`;
+}
+
+// Where each team's starting points came from: draft, waiver or free agent, trade.
+function pointsBySourceHtml(year){
+  const b = LGX[year]; if(!b || !b.source || !b.source.teams) return '';
+  const rows = Object.keys(b.source.teams).map(id=>{
+    const t = b.source.teams[id]; const g = k=>(t[k]&&t[k].pts)||0;
+    const draft = g('DRAFT'), add = g('ADD'), trade = g('TRADE'), other = g('OTHER'), tot = draft+add+trade+other;
+    return {id,draft,add,trade,other,tot};
+  }).filter(r=>r.tot>0).sort((x,y)=>(y.add/y.tot)-(x.add/x.tot));
+  if(!rows.length) return '';
+  const pc = (n,t)=>t?Math.round(100*n/t)+'%':'&mdash;';
+  const tot = rows.reduce((a,r)=>({draft:a.draft+r.draft,add:a.add+r.add,trade:a.trade+r.trade,other:a.other+r.other,tot:a.tot+r.tot}),{draft:0,add:0,trade:0,other:0,tot:0});
+  return lgxSec('jump-cs-source','Points by Source',`${b.source.weeks} week${b.source.weeks===1?'':'s'} of started players`,'target') +
+    `<div class="card" style="padding:12px 16px"><div class="table-wrap"><table class="sortable table-compact"><thead><tr><th>Team</th><th class="num-cell">Draft</th><th class="num-cell">Waiver / FA</th><th class="num-cell">Trade</th><th class="num-cell">Draft share</th><th class="num-cell">Waiver share</th><th class="num-cell">Trade share</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${lgxLabel(year,r.id)}</td><td class="num-cell">${Math.round(r.draft)}</td><td class="num-cell">${Math.round(r.add)}</td><td class="num-cell">${Math.round(r.trade)}</td><td class="num-cell">${pc(r.draft,r.tot)}</td><td class="num-cell">${pc(r.add,r.tot)}</td><td class="num-cell">${pc(r.trade,r.tot)}</td></tr>`).join('')}
+    </tbody><tfoot><tr><td><b>League</b></td><td class="num-cell">${Math.round(tot.draft)}</td><td class="num-cell">${Math.round(tot.add)}</td><td class="num-cell">${Math.round(tot.trade)}</td><td class="num-cell">${pc(tot.draft,tot.tot)}</td><td class="num-cell">${pc(tot.add,tot.tot)}</td><td class="num-cell">${pc(tot.trade,tot.tot)}</td></tr></tfoot></table></div>
+    <p class="note" style="margin:8px 0 0">Points scored by players in a starting slot, grouped by how the team acquired each player (ESPN's acquisition record). A player counts under the way he reached that roster most recently.</p></div>`;
+}
+
+// ESPN's own view of each team: logo, owner name, division, record, seed.
+function teamDirectoryHtml(year){
+  const b = LGX[year]; if(!b || !b.teams) return '';
+  const rows = Object.keys(b.teams).map(id=>({id,...b.teams[id]})).sort((x,y)=>(y.record.w-x.record.w)||(y.record.pf-x.record.pf));
+  if(!rows.length) return '';
+  return lgxSec('jump-cs-teams','Team Directory',`as ESPN lists the league &middot; ${exDate(b.asOf)}`,'target') +
+    `<div class="card" style="padding:12px 16px"><div class="table-wrap"><table class="sortable table-compact"><thead><tr><th></th><th>Team</th><th>ESPN owner name</th><th>Division</th><th class="num-cell">Record</th><th class="num-cell">PF</th><th class="num-cell">PA</th><th class="num-cell">Seed</th></tr></thead><tbody>
+    ${rows.map(t=>`<tr><td style="width:30px">${t.logo?`<img src="${lgxEsc(t.logo)}" alt="" width="22" height="22" loading="lazy" referrerpolicy="no-referrer" style="border-radius:50%;object-fit:cover;vertical-align:middle" onerror="this.style.display='none'">`:''}</td><td>${lgxLabel(year,t.id)}${lgxEsc(t.name)!==lgxLabel(year,t.id)?` <span class="note">(ESPN: ${lgxEsc(t.name)})</span>`:''}</td><td>${lgxEsc((t.owners||[]).join(', '))||'&mdash;'}</td><td>${lgxEsc(t.division)||'&mdash;'}</td><td class="num-cell">${t.record.w}-${t.record.l}${t.record.t?'-'+t.record.t:''}</td><td class="num-cell">${t.record.pf==null?'&mdash;':t.record.pf.toFixed(1)}</td><td class="num-cell">${t.record.pa==null?'&mdash;':t.record.pa.toFixed(1)}</td><td class="num-cell">${t.seed||'&mdash;'}</td></tr>`).join('')}
+    </tbody></table></div></div>`;
+}
+
+// The winners' bracket as ESPN has it: seeds, scores, winners, byes.
+function playoffBracketHtml(year){
+  const b = LGX[year]; if(!b || !b.bracket || !b.bracket.length) return '';
+  const seeded = b.bracket.some(r=>r.games.some(g=>(g.home&&g.home.seed)||(g.away&&g.away.seed)));
+  if(!seeded) return '';
+  const firstWk = b.bracket[0].week, started = (MATCHUPS[year]||[]).some(w=>w.w>=firstWk);
+  const side = (s,win)=>s ? `<div style="display:flex;justify-content:space-between;gap:10px;${win===true?'font-weight:700':win===false?'opacity:.6':''}"><span>${s.seed?`<span class="note">(${s.seed})</span> `:''}${lgxLabel(year,s.id)}</span><span>${s.score?s.score.toFixed(1):''}</span></div>` : `<div class="note">to be decided</div>`;
+  const cols = b.bracket.map(r=>`<div style="min-width:210px;flex:1"><div class="note" style="margin-bottom:6px">Round ${r.round} &middot; week ${r.week}</div>${r.games.map(g=>`<div class="card" style="padding:8px 10px;margin:0 0 8px;font-size:13px">${g.bye?`${side(g.home)}<div class="note">bye</div>`:`${side(g.home,g.winner?g.winner==='HOME':undefined)}${side(g.away,g.winner?g.winner==='AWAY':undefined)}`}</div>`).join('')}</div>`).join('');
+  return lgxSec('jump-cs-bracket',started?'Playoff Bracket':'Projected Playoff Bracket',`ESPN's bracket &middot; ${exDate(b.asOf)}`,'target') + `<div style="display:flex;gap:12px;overflow-x:auto;padding-bottom:4px">${cols}</div>`;
+}
+
+// Playoff, bye and title odds as saved after each refresh (tools/snapshot_odds.mjs).
+function oddsHistoryHtml(year){
+  const h = ODX[year]; if(!h) return '';
+  const wks = Object.keys(h).map(Number).sort((a,b)=>a-b); if(!wks.length) return '';
+  const last = h[wks[wks.length-1]];
+  const owners = Object.keys(last).filter(o=>o!=='rm2').sort((a,b)=>last[b].p-last[a].p);
+  const shade = p=>`background:rgba(46,125,50,${(Math.max(0,Math.min(1,p))*0.55).toFixed(2)})`;
+  const pct = p=>p==null?'&mdash;':(p>=0.995?'100':p<0.005?'0':(p*100).toFixed(p<0.01||p>0.99?1:0))+'%';
+  return lgxSec('jump-cs-oddshist','Playoff Odds by Week',`saved after each refresh &middot; ${wks.length} snapshot${wks.length===1?'':'s'}`,'target') +
+    `<div class="card" style="padding:12px 16px"><div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th>${wks.map(w=>`<th class="num-cell" data-tip="Chance of making the playoffs after week ${w}.">Wk ${w}</th>`).join('')}<th class="num-cell">Bye</th><th class="num-cell">Title</th></tr></thead><tbody>
+    ${owners.map(o=>`<tr><td>${currentTeamName(o)}</td>${wks.map(w=>{ const v = h[w][o]; return `<td class="num-cell" style="${v?shade(v.p):''}">${v?pct(v.p):'&mdash;'}</td>`; }).join('')}<td class="num-cell">${pct(last[o].b)}</td><td class="num-cell">${pct(last[o].t)}</td></tr>`).join('')}
+    </tbody></table></div><p class="note" style="margin:8px 0 0">Each column is the playoff chance the site's season simulation gave after that many weeks were played. Bye and title odds are from the latest snapshot.</p></div>`;
+}
+// Jump-nav entries for the sections above that actually have data.
+function lgxJump(year){
+  return [['jump-cs-bracket','Bracket',playoffBracketHtml],['jump-cs-oddshist','Odds by Week',oddsHistoryHtml],['jump-cs-injuries','Injuries',injuryByeHtml],['jump-cs-proj','Projections',projAccuracyHtml],['jump-cs-source','Points by Source',pointsBySourceHtml],['jump-cs-teams','Teams',teamDirectoryHtml]]
+    .filter(([id,label,fn])=>{ try{ return !!fn(year); }catch(e){ return false; } }).map(([id,label])=>({id,label}));
+}
+
+// "Around the Wire": the latest seven days of trades and waiver moves on file.
+function wireDigestHtml(){
+  const moves = (typeof WAIVER_MOVES!=="undefined"?WAIVER_MOVES:[]).filter(m=>m.date && /^\d{4}-\d{2}-\d{2}$/.test(m.date));
+  const trades = (typeof TRADES!=="undefined"?TRADES:[]).filter(t=>t.date && /^\d{4}-\d{2}-\d{2}$/.test(t.date));
+  const dates = [...moves.map(m=>m.date),...trades.map(t=>t.date)].sort(); if(!dates.length) return '';
+  const end = dates[dates.length-1], cut = new Date(new Date(end+'T12:00:00Z').getTime()-6*86400000).toISOString().slice(0,10);
+  const wm = moves.filter(m=>m.date>=cut), wt = trades.filter(t=>t.date>=cut);
+  if(!wm.length && !wt.length) return '';
+  const busy = {}; wm.forEach(m=>{ busy[m.owner] = (busy[m.owner]||0)+1; });
+  const topBusy = Object.keys(busy).sort((a,b)=>busy[b]-busy[a])[0];
+  const bids = wm.filter(m=>m.bid>0).sort((a,b)=>b.bid-a.bid).slice(0,3);
+  const li = [];
+  if(wt.length) li.push(...wt.map(t=>`<b>Trade:</b> ${currentTeamName(t.teamA)} sent ${(t.sentA||[]).join(', ')||'nothing'} to ${currentTeamName(t.teamB)} for ${(t.sentB||[]).join(', ')||'nothing'}.`));
+  li.push(`<b>${wm.length}</b> waiver and free-agent move${wm.length===1?'':'s'}${topBusy?`; busiest was ${currentTeamName(topBusy)} with ${busy[topBusy]}`:''}.`);
+  bids.forEach(m=>li.push(`<b>$${m.bid}</b> bid: ${currentTeamName(m.owner)} added ${m.add.join(', ')||'a player'}${m.drop.length?`, dropped ${m.drop.join(', ')}`:''}.`));
+  return `<div id="jump-digest" class="section-title">Around the Wire <span class="sub">${exDate(cut)} to ${exDate(end)}</span></div><div class="card" style="padding:12px 16px"><div style="display:flex;flex-direction:column;gap:7px">${li.map(x=>`<div style="font-size:13px;line-height:1.45">${x}</div>`).join('')}</div></div>`;
+}
 function faWireHtml(){
   const years = Object.keys(EXTRAS.fa).map(Number).sort((a,b)=>b-a);
   if(!years.length) return '';
@@ -8781,7 +8937,7 @@ function draftAdpHtml(year){
 
 function pageWaivers(){
   if(!WAIVER_MOVES.length){
-    return `${faWireHtml()}<div class="section-title">Waivers</div><div class="card"><p class="note" style="margin:0">No waiver or free-agent moves loaded yet. Run <b>ESPN drafts, trades and waivers</b> from the Actions tab on GitHub; it writes <code>transactions_extra.js</code>, and every claim, drop and FAAB bid shows up here after the next page load.</p></div>`;
+    return `${wireDigestHtml()}${faWireHtml()}<div class="section-title">Waivers</div><div class="card"><p class="note" style="margin:0">No waiver or free-agent moves loaded yet. Run <b>ESPN drafts, trades and waivers</b> from the Actions tab on GitHub; it writes <code>transactions_extra.js</code>, and every claim, drop and FAAB bid shows up here after the next page load.</p></div>`;
   }
   const years = [...new Set(WAIVER_MOVES.map(m=>m.year))].sort((a,b)=>b-a);
   const yr = (_wvYear && years.includes(_wvYear)) ? _wvYear : null;
@@ -8790,7 +8946,7 @@ function pageWaivers(){
   const sum = Object.keys(by).filter(o=>o!=='rm2').sort((a,b)=>by[b].n-by[a].n).map(o=>`<tr><td>${currentTeamName(o)}</td><td class="num-cell">${by[o].n}</td><td class="num-cell">${by[o].adds}</td><td class="num-cell">${by[o].bids?'$'+by[o].spent:'&mdash;'}</td><td class="num-cell">${by[o].bids?'$'+(by[o].spent/by[o].bids).toFixed(1):'&mdash;'}</td></tr>`).join('');
   const big = rows.filter(m=>m.bid!=null&&m.bid>0).sort((a,b)=>b.bid-a.bid).slice(0,10).map(m=>`<tr><td>${m.year} wk ${m.week}</td><td>${currentTeamName(m.owner)}</td><td>${m.add.join(', ')||'&mdash;'}</td><td>${m.drop.join(', ')||'&mdash;'}</td><td class="num-cell">$${m.bid}</td></tr>`).join('');
   const log = rows.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.week-a.week).map(m=>`<tr><td>${m.date||m.year}</td><td>${currentTeamName(m.owner)}</td><td>${m.type}</td><td>${m.add.join(', ')||'&mdash;'}</td><td>${m.drop.join(', ')||'&mdash;'}</td><td class="num-cell">${m.bid!=null&&m.type==='Waiver'?'$'+m.bid:'&mdash;'}</td></tr>`).join('');
-  return `${faWireHtml()}<div class="section-title">${iconSvg('trade')}Waivers <span class="sub">${rows.length} moves${yr?' in '+yr:' across '+years.length+' seasons'}</span></div>
+  return `${wireDigestHtml()}${faWireHtml()}<div class="section-title">${iconSvg('trade')}Waivers <span class="sub">${rows.length} moves${yr?' in '+yr:' across '+years.length+' seasons'}</span></div>
     <div style="margin:0 0 8px"><select onchange="_wvYear=this.value?+this.value:null;renderPage()"><option value="">All seasons</option>${years.map(y=>`<option value="${y}"${y===yr?' selected':''}>${y}</option>`).join('')}</select></div>
     ${typeof _unmappedTx!=='undefined' && _unmappedTx ? `<p class="note" style="margin:0 0 8px">${_unmappedTx} ESPN moves or trades were skipped because their team could not be matched to an owner.</p>` : ''}
     <div class="section-title minor">By team</div>
@@ -16851,7 +17007,8 @@ function pageLiveSeason(){
       {id:'jump-cs-standings',label:'Standings'},{id:'jump-cs-scenarios',label:'Scenarios'},{id:'jump-cs-milestones',label:'Milestones'},
       {id:'jump-cs-tiers',label:'Contender Tiers'},{id:'jump-cs-power',label:'Power Rankings'},{id:'jump-primetime',label:'Primetime'},{id:'jump-cs-positional',label:'Positional Strength'},
       {id:'jump-cup',label:"Commissioner's Cup"},{id:'jump-cs-schedule',label:'Schedule'},
-      {id:'jump-cs-bench',label:'Bench'},{id:'jump-cs-rosters',label:'Rosters'}
+      {id:'jump-cs-bench',label:'Bench'},{id:'jump-cs-rosters',label:'Rosters'},
+      ...lgxJump(year)
     ])}
     <div id="jump-cs-standings" class="section-title">${iconSvg('standings')}Standings <span class="sub">record, points and playoff position</span></div>
     ${(()=>{
@@ -16957,6 +17114,13 @@ function pageLiveSeason(){
     <div id="scenarioWrap">${(()=>{ const w = nextUnplayedWeek(); const left = ((FULL_SCHEDULE[year]||[]).filter(x=>!x.playoff).length) - (MATCHUPS[year]||[]).filter(x=>!x.playoff).length; return left<=SCENARIO_WEEKS_LEFT && left>0 ? '<p class="note">Working out every scenario&hellip;</p>' : renderPlayoffScenariosHtml(year); })()}</div>
 
     ${milestoneWatchHtml(year, 10)}
+
+    ${playoffBracketHtml(year)}
+    ${oddsHistoryHtml(year)}
+    ${injuryByeHtml(year)}
+    ${projAccuracyHtml(year)}
+    ${pointsBySourceHtml(year)}
+    ${teamDirectoryHtml(year)}
 
     <div id="jump-cs-tiers" class="section-title" style="margin-top:24px;">${iconSvg('target')}Contender Tiers <span class="sub">who is in the title race, who is on the bubble, who needs help</span></div>
     <div id="contenderTiers"><p class="note">Working out the tiers&hellip;</p></div>

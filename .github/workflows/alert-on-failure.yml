@@ -1,0 +1,41 @@
+name: Alert on failed run
+
+# When any pipeline workflow fails, open an issue naming it and linking the run log. When the
+# same workflow next succeeds, the issue gets a note and closes. GitHub emails issue activity.
+on:
+  workflow_run:
+    workflows:
+      - Weekly data refresh
+      - ESPN drafts, trades and waivers
+      - Merge scrape into data.js
+      - Close out season
+      - New season setup
+      - Site checks
+    types: [completed]
+
+permissions:
+  issues: write
+  actions: read
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/github-script@v7
+        with:
+          script: |
+            const run = context.payload.workflow_run;
+            const title = `Workflow failed: ${run.name}`;
+            const label = 'workflow-failure';
+            try { await github.rest.issues.createLabel({ ...context.repo, name: label, color: 'b60205', description: 'A pipeline workflow failed' }); } catch (e) {}
+            const open = (await github.rest.issues.listForRepo({ ...context.repo, state: 'open', labels: label, per_page: 50 })).data.filter(i => !i.pull_request && i.title === title);
+            if (run.conclusion === 'failure' || run.conclusion === 'timed_out') {
+              const body = `**${run.name}** ${run.conclusion === 'timed_out' ? 'timed out' : 'failed'} on ${run.head_branch} (${run.event}).\n\n[Open the run log](${run.html_url}). Scroll to the red step; the last lines say what went wrong.\n\nIf the log mentions 401 or 403, the ESPN_S2 or ESPN_SWID secret has expired: refresh both in Settings > Secrets and variables > Actions.`;
+              if (open.length) await github.rest.issues.createComment({ ...context.repo, issue_number: open[0].number, body: `Failed again: [run log](${run.html_url}).` });
+              else await github.rest.issues.create({ ...context.repo, title, body, labels: [label] });
+            } else if (run.conclusion === 'success') {
+              for (const i of open) {
+                await github.rest.issues.createComment({ ...context.repo, issue_number: i.number, body: `The latest run succeeded ([run log](${run.html_url})). Closing.` });
+                await github.rest.issues.update({ ...context.repo, issue_number: i.number, state: 'closed', state_reason: 'completed' });
+              }
+            }

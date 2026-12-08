@@ -1,0 +1,41 @@
+name: Site checks
+
+# Runs on every push and every pull request. Two checks:
+#   data  - data.js and the generated data files parse, every week has 6 games, scores are numbers,
+#           box scores cover the same teams as the schedule
+#   pages - every page of index.html opens on a desktop and a phone screen with no script errors,
+#           no blank page, and no sideways scrolling on the phone
+# A failed check also opens an issue (see alert-on-failure.yml).
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: node tools/validate_data.mjs
+
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install a headless browser
+        run: |
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+      - run: node tools/smoke_test.mjs
