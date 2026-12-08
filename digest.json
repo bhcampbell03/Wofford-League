@@ -1,0 +1,25 @@
+{
+ "from": "2026-11-28",
+ "to": "2026-12-04",
+ "trades": [
+  {
+   "date": "2026-12-04",
+   "teamA": "Team Campbell",
+   "teamB": "BED BATH AND BIJAN",
+   "sentA": [
+    "Davante Adams",
+    "Adonai Mitchell"
+   ],
+   "sentB": [
+    "DK Metcalf",
+    "Dak Prescott"
+   ]
+  }
+ ],
+ "moveCount": 11,
+ "busiest": {
+  "team": "Drunk Sentinel",
+  "moves": 2
+ },
+ "topBids": []
+}
