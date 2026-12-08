@@ -3529,6 +3529,7 @@ function renderSiteMapContent(){
       {id:'jump-pickrank', label:'Best/Worst All Time'},
       {id:'jump-curve', label:'Value Curve'},
       {id:'jump-skill', label:'Draft Skill'},
+      {id:'jump-slots', label:'Draft Slots'},
       {id:'jump-phase', label:'By Phase'},
       {id:'jump-position', label:'By Position'},
       {id:'jump-injury', label:'Injury Impact'},
@@ -5470,6 +5471,7 @@ function pageAnalytics(){
       {id:'jump-pickrank', label:'Best/Worst All Time'},
       {id:'jump-curve', label:'Value Curve'},
       {id:'jump-skill', label:'Draft Skill'},
+      {id:'jump-slots', label:'Draft Slots'},
       {id:'jump-phase', label:'By Phase'},
       {id:'jump-position', label:'By Position'},
       {id:'jump-injury', label:'Injury Impact'},
@@ -7314,9 +7316,6 @@ function pageDraftTrades(){
     <div id="jump-capital" class="section-title" style="margin-top:20px">${iconSvg('draft')}Draft Capital Grades <span class="sub">pick it turned into, priced in the Site Model dynasty market</span></div>
     <p class="note" style="margin:-4px 0 10px">Different question than the Analytics page's draft grade: that one asks whether a pick outproduced its round at the time it was made. This one asks whether the player it turned into was (or still is) worth something. Pick a season above: 2024 and 2025 are frozen at that season's own end -- graded only against that year's own round-by-round field, not pooled across years -- and feed the "Draft" grade on each team's Franchise page (averaged with the production-based grade). The Live tab pools every past pick and prices it in today's market instead, moving week to week as the season plays out. Click any team to see the grade pick by pick.</p>
     ${renderDraftCapitalGradesHtml()}
-
-    <div class="section-title" style="margin-top:20px">${iconSvg('draft')}Draft Slot History <span class="sub">who picked where, and how it went</span></div>
-    ${renderDraftSlotHistoryHtml()}
 
     <div id="jump-draft" class="section-title" style="margin-top:20px">${iconSvg('draft')}Draft</div>
     <p class="note" style="margin:-4px 0 14px">Draft pick value, draft skill grades, and every team's draft report now live on the Analytics page.</p>
@@ -9841,7 +9840,10 @@ function computeSeasonAwards(year){
   let W = null; try{ W = computeWar(); }catch(e){}
   if(W){
     const ps = W.players.filter(p=>p.year===year && p.reg.starts>0);
-    A.mvp = ps.slice().sort((a,b)=>b.reg.war-a.reg.war)[0] || null;
+    ps.forEach(p=>{ p.regPts = p.weeks.filter(w=>w.br==='reg').reduce((s,w)=>s+w.pts,0); });
+    const mxW = Math.max(1e-6,...ps.map(p=>p.reg.war)), mxP = Math.max(1e-6,...ps.map(p=>p.regPts));
+    ps.forEach(p=>{ p.poy = p.reg.war/mxW + p.regPts/mxP; });
+    A.mvp = ps.slice().sort((a,b)=>b.poy-a.poy)[0] || null;
     const slots = {QB:1, RB:2, WR:2, TE:1, K:1};
     A.allLeague = Object.keys(slots).map(pos=>({pos, list:ps.filter(p=>p.pos===pos).sort((a,b)=>b.reg.war-a.reg.war).slice(0,slots[pos])}));
     let bestGame = null;
@@ -9858,7 +9860,8 @@ function pageSeasonAwards(){
   if(!A) return `<div class="section-title">Season Awards</div>${sel}<p class="note">No games on record for ${_awardsYear}.</p>`;
   const ow = (id, y)=>`<span class="team-name">${nmOwner(id)}</span>`;
   const tm = (team, y)=>`<span class="team-name">${nmOwner(ownerForTeam(y||A.year, team)||team)}</span>`;
-  const card = (title, who, line, tip)=>`<div class="aw-card"${tip?` title="${tip}"`:""}><div class="aw-title">${title}</div><div class="aw-who">${who}</div><div class="aw-line">${line||""}</div></div>`;
+  const TIPS = {"League Champion":"Won the playoff bracket and the league title.","Regular-Season Champion":"Best regular-season record, with total points scored breaking ties.","Scoring Champion":"Most total points scored in the regular season.","Stingiest Defense":"Fewest points allowed in the regular season.","League Loser":"Worst regular-season finish, decided under Bylaws Article VI.","Luckiest Team":"Actual wins minus expected wins. A week counts as an expected win when the score is at or above that week's league average.","Unluckiest Team":"Fewest actual wins relative to expected wins, with the same expected-win measure.","Most Improved":"Biggest jump in win percentage over the same owner's previous season.","Best Week":"Highest single-team score of the regular season.","Biggest Blowout":"Largest margin of victory in a regular-season game.","Closest Finish":"Smallest margin of victory in a regular-season game.","Player of the Year":"Decided by regular-season WAR and points scored as a starter, weighted equally.","Best Player Game":"Highest single-game score by a player in a starting lineup."};
+  const card = (title, who, line, tip)=>`<div class="aw-card" data-tip="${(tip||TIPS[title]||"").replace(/"/g,"&quot;")}"><div class="aw-title">${title} <span class="aw-i">&#9432;</span></div><div class="aw-who">${who}</div><div class="aw-line">${line||""}</div></div>`;
   const R = id=>{ const r = seasonTotalsFromGames(id, A.year); return r ? `${r.w}-${r.l}, ${r.pf.toFixed(1)} PF` : ""; };
   const cards = [];
   cards.push(card("League Champion", A.champ?ow(A.champ):"Not decided", A.champ?`Won the ${A.year} bracket${A.runnerUp?` over ${nmOwner(A.runnerUp)}`:""}`:"Playoffs have not finished"));
@@ -9872,7 +9875,7 @@ function pageSeasonAwards(){
   if(A.topWeek) cards.push(card("Best Week", tm(A.topWeek.team), `${A.topWeek.s.toFixed(1)} in Week ${A.topWeek.wk}`));
   if(A.blowout) cards.push(card("Biggest Blowout", tm(A.blowout.w), `${A.blowout.m.toFixed(1)}-pt win over ${nmOwner(ownerForTeam(A.year,A.blowout.l)||A.blowout.l)}, Week ${A.blowout.wk}`));
   if(A.closest) cards.push(card("Closest Finish", tm(A.closest.w), `Won by ${A.closest.m.toFixed(2)} over ${nmOwner(ownerForTeam(A.year,A.closest.l)||A.closest.l)}, Week ${A.closest.wk}`));
-  if(A.mvp) cards.push(card("Player of the Year", `<span class="team-name">${A.mvp.name}</span> <span class="aw-pos">${A.mvp.pos}</span>`, `${A.mvp.reg.war.toFixed(2)} WAR over ${A.mvp.reg.starts} starts`, "Most regular-season Wins Above Replacement."));
+  if(A.mvp) cards.push(card("Player of the Year", `<span class="team-name">${A.mvp.name}</span> <span class="aw-pos">${A.mvp.pos}</span>`, `${A.mvp.reg.war.toFixed(1)} WAR and ${A.mvp.regPts.toFixed(1)} PF over ${A.mvp.reg.starts} starts`, "Decided by two things equally: regular-season WAR (value over a replacement player at his position) and points scored as a starter (PF). Each is measured against the season's best, and the two are added."));
   if(A.bestGame) cards.push(card("Best Player Game", `<span class="team-name">${A.bestGame.name}</span> <span class="aw-pos">${A.bestGame.pos}</span>`, `${A.bestGame.pts.toFixed(1)} pts, Week ${A.bestGame.wk} for ${nmOwner(A.bestGame.owner)}`));
   const allLg = A.allLeague ? `<div class="section-title minor" style="margin-top:22px">All-League Team <span class="sub">top starters by regular-season WAR</span></div>
     <div class="card" style="padding:10px 14px"><table class="table-compact"><thead><tr><th>Pos</th><th>Player</th><th class="num-cell">WAR</th><th class="num-cell">Starts</th><th>Started for</th></tr></thead><tbody>
@@ -9884,7 +9887,8 @@ function pageSeasonAwards(){
 }
 
 // ---- Player Hall of Fame ----------------------------------------------------------------
-let _hofCache = null;
+let _hofCache = null, _hofSort = {key:null, dir:-1};
+function hofSort(k){ _hofSort = {key:k, dir:(_hofSort.key===k ? -_hofSort.dir : (k==='name'?1:-1))}; window._hofTouched = true; renderPage(); }
 function computeHallOfFame(){
   if(_hofCache) return _hofCache;
   const W = computeWar(), cfg = HOF_CFG;
@@ -9894,10 +9898,10 @@ function computeHallOfFame(){
   W.weekRows.forEach(r=>{
     const k = r.name+'|'+r.pos;
     const p = P[k] = P[k] || {name:r.name, pos:r.pos, pts:0, starts:0, war:0, seasons:{}, titleYears:new Set(), bestWeek:0, owners:new Set()};
-    p.pts += r.pts; p.starts++; p.war += r.war; p.owners.add(r.owner);
+    p.pts += r.pts; p.starts++; p.war += r.war*WAR_SCALE; p.owners.add(r.owner);
     if(r.pts>p.bestWeek) p.bestWeek = r.pts;
     const s = p.seasons[r.year] = p.seasons[r.year] || {starts:0, war:0, pts:0};
-    s.starts++; s.war += r.war; s.pts += r.pts;
+    s.starts++; s.war += r.war*WAR_SCALE; s.pts += r.pts;
     if(r.br==='po' && champOf[r.year]===r.owner) p.titleYears.add(r.year);
   });
   const list = Object.values(P);
@@ -9950,14 +9954,16 @@ function pageHallOfFame(){
   const row = (p,i)=>`<tr><td class="num-cell">${i!=null?i+1:""}</td><td>${nm(p)}${p.eligibleYear>H.lastYear?` <span class="note">eligible ${p.eligibleYear}${p.active?", active":""}</span>`:""}</td><td class="num-cell">${p.firstYear===p.lastYear?p.firstYear:p.firstYear+"&ndash;"+String(p.lastYear).slice(-2)}</td>
     <td class="num-cell">${p.pts.toFixed(0)}</td><td class="num-cell">${p.titles}</td><td class="num-cell">${p.peakWar.toFixed(2)} <span class="note">(${p.peakYear}${p.bestRank<99?`, ${p.pos}${p.bestRank}`:""})</span></td>
     <td class="num-cell">${p.starterSeasons}</td><td class="num-cell">${p.starts}</td><td class="num-cell">${p.war.toFixed(2)}</td><td class="num-cell">${p.bestWeek.toFixed(1)}</td><td class="num-cell"><b>${p.score.toFixed(0)}</b></td></tr>`;
-  const head = `<thead><tr><th class="num-cell">#</th><th>Player</th><th class="num-cell">Seasons</th>
-    <th class="num-cell" data-tip="Total points scored while in a winners-bracket or regular-season starting lineup for a league owner.">Points</th>
-    <th class="num-cell" data-tip="Seasons in which an owner who started him in the winners bracket won the championship.">Titles</th>
-    <th class="num-cell" data-tip="Best single-season Wins Above Replacement, with the year and his finish among players at his position.">Peak WAR</th>
-    <th class="num-cell" data-tip="Seasons with at least ${cfg.starterSeasonMinStarts} starts.">Yrs</th>
-    <th class="num-cell">Starts</th><th class="num-cell">WAR</th><th class="num-cell" data-tip="Highest single-week score as a starter.">Best Wk</th>
-    <th class="num-cell" data-tip="Hall score: points ${cfg.weights.points*100}%, peak ${cfg.weights.peak*100}%, titles ${cfg.weights.titles*100}%, longevity ${cfg.weights.longevity*100}%, each measured against the 3rd-best player at the same position.">Score</th></tr></thead>`;
-  const table = (arr,numbered)=>`<div class="table-wrap"><table class="table-compact">${head}<tbody>${arr.map((p,i)=>row(p,numbered?i:null)).join("")}</tbody></table></div>`;
+  const sh = (k,label,cls,tip)=>`<th class="${cls||""} sortable${_hofSort.key===k?" sorted":""}"${tip?` data-tip="${tip}"`:""} onclick="hofSort('${k}')">${label}${_hofSort.key===k?(_hofSort.dir<0?" &#9660;":" &#9650;"):""}</th>`;
+  const head = `<thead><tr><th class="num-cell">#</th>${sh("name","Player","")}${sh("lastYear","Seasons","num-cell","Sorts by last season played.")}
+    ${sh("pts","Points","num-cell","Total points scored while in a winners-bracket or regular-season starting lineup for a league owner.")}
+    ${sh("titles","Titles","num-cell","Seasons in which an owner who started him in the winners bracket won the championship.")}
+    ${sh("peakWar","Peak WAR","num-cell","Best single-season WAR, with the year and his finish among players at his position.")}
+    ${sh("starterSeasons","Yrs","num-cell","Seasons with at least ${cfg.starterSeasonMinStarts} starts.")}
+    ${sh("starts","Starts","num-cell")}${sh("war","WAR","num-cell")}${sh("bestWeek","Best Wk","num-cell","Highest single-week score as a starter.")}
+    ${sh("score","Score","num-cell","Hall score: points ${cfg.weights.points*100}%, peak ${cfg.weights.peak*100}%, titles ${cfg.weights.titles*100}%, longevity ${cfg.weights.longevity*100}%, each measured against the 3rd-best player at the same position.")}</tr></thead>`;
+  const sortArr = arr=>{ const k = _hofSort.key; if(!k) return arr; const d = _hofSort.dir; return arr.slice().sort((a,b)=> typeof a[k]==="string" ? d*a[k].localeCompare(b[k]) : d*((a[k]||0)-(b[k]||0))); };
+  const table = (arr,numbered)=>`<div class="table-wrap"><table class="table-compact hof-table">${head}<tbody>${sortArr(arr).map((p,i)=>row(p,numbered?i:null)).join("")}</tbody></table></div>`;
   const tabs = [["classes","Inducted"],["ballot","On the Ballot"],["future","Not Yet Eligible"]];
   const body = _hofView==="classes"
     ? (H.classes.length ? H.classes.slice().reverse().map(c=>`<div class="section-title minor" style="margin-top:18px">Class of ${c.year}</div>${table(c.players,true)}`).join("") : `<p class="note">No class yet. A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, and then ${cfg.waitYears} seasons out of the lineup, and the box-score history starts in 2022.</p>`)
@@ -10163,12 +10169,11 @@ function pageSeasonRace(){
 }
 // ---- Holiday skins ----
 function holidayForDate(d){
-  const y = d.getFullYear(), m = d.getMonth(), day = d.getDate();
+  const m = d.getMonth(), day = d.getDate();
   if(m===9 && day>=24) return {id:"halloween", label:"Happy Halloween"};
-  if(m===10){ let c=0, tg=0; for(let i=1;i<=30;i++){ if(new Date(y,10,i).getDay()===4 && ++c===4){ tg=i; break; } }
-    if(day>=tg-2 && day<=tg+3) return {id:"thanksgiving", label:"Happy Thanksgiving"}; }
-  if(m===11 && day>=18 && day<=26) return {id:"christmas", label:"Merry Christmas"};
-  if((m===11 && day>=30) || (m===0 && day<=2)) return {id:"newyear", label:"Happy New Year"};
+  if(m===10 && day>=17) return {id:"thanksgiving", label:"Happy Thanksgiving"};      // last two weeks of November
+  if(m===11 && day<=26) return {id:"christmas", label:"Merry Christmas"};             // December 1 to 26
+  if((m===11 && day>=27) || (m===0 && day<=2)) return {id:"newyear", label:"Happy New Year"};
   return null;
 }
 function applyHolidaySkin(){
@@ -15133,7 +15138,7 @@ function pageLiveSeason(){
     ${renderJumpNav([
       {id:'jump-cs-standings',label:'Standings'},{id:'jump-cs-scenarios',label:'Scenarios'},
       {id:'jump-cs-tiers',label:'Contender Tiers'},{id:'jump-cs-trajectory',label:'Odds Trajectory'},{id:'jump-cs-power',label:'Power Rankings'},{id:'jump-primetime',label:'Primetime'},{id:'jump-cs-positional',label:'Positional Strength'},
-      {id:'jump-cup',label:"Commissioner's Cup"},{id:'jump-cs-schedule',label:'Schedule'},{id:'jump-cs-bracket',label:'Bracket'},{id:'jump-cs-scout',label:'Scouting'},
+      {id:'jump-cup',label:"Commissioner's Cup"},{id:'jump-cs-schedule',label:'Schedule'},
       {id:'jump-cs-bench',label:'Bench'},{id:'jump-cs-rosters',label:'Rosters'}
     ])}
     <div id="jump-cs-standings" class="section-title">${iconSvg('standings')}Standings <span class="sub">record, points and playoff position</span></div>
@@ -15346,25 +15351,6 @@ function pageLiveSeason(){
 
     <div id="jump-cs-schedule" class="section-title" style="margin-top:24px;">${iconSvg('schedule')}Season Schedule <span class="sub">every game, with rivalry flags</span></div>
     ${renderSeasonScheduleHtml(year)}
-
-    <div id="jump-cs-bracket" class="section-title" style="margin-top:24px;">${iconSvg('power')}Playoff Bracket <span class="info-i" data-tip="Seeds, matchups and results for the playoffs.">&#9432;</span></div>
-    ${(()=>{
-      const hasRealBracket = PLAYOFF_QUALIFIERS[year] && (MATCHUPS[year]||[]).some(w=>w.playoff);
-      if(hasRealBracket){
-        return `<p class="note" style="margin-bottom:10px">The real bracket, as it's played out so far.</p>${renderBracketHtml(year)}`;
-      }
-      return `<p class="note" style="margin-bottom:10px">Projected from where the standings sit right now &mdash; seeded the way the real bracket will be (division winners first, then the next-best records league-wide). Updates itself as the season goes; every matchup past Round 1 is still TBD.</p>${renderProjectedBracketHtml(year)}`;
-    })()}
-
-    <div id="jump-cs-scout" class="section-title" style="margin-top:24px;">${iconSvg('scout')}Matchup Scouting Report <span class="sub">head-to-head comparison of any two teams</span></div>
-    <p class="note" style="margin-bottom:10px">Pick any two teams to build a head-to-head scouting report using this season's data &mdash; record, SOS, power rank, and this year's percentile profile side by side.</p>
-    <div class="scout-picker">
-      <select id="scoutTeamA">${standings.map((r,i)=>`<option value="${r.owner}" ${i===0?'selected':''}>${currentTeamName(r.owner)}</option>`).join("")}</select>
-      <span class="note" style="font-weight:700">vs.</span>
-      <select id="scoutTeamB">${standings.map((r,i)=>`<option value="${r.owner}" ${i===1?'selected':''}>${currentTeamName(r.owner)}</option>`).join("")}</select>
-      <button type="button" id="scoutGenerateBtn" class="toggle-btn active">Generate Report</button>
-    </div>
-    <div id="scoutReportWrap">${buildScoutingReportHtml(year, standings[0].owner, standings.length>1?standings[1].owner:standings[0].owner)}</div>
 
     <div id="jump-cs-bench" class="section-title" style="margin-top:24px;">${iconSvg('bench')}Bench Management <span class="sub">points left on the bench this season</span></div>
     ${renderBenchManagementHtml(year)}
@@ -15907,6 +15893,9 @@ function computePickScores(){
 // winners-bracket playoff games are tracked separately; consolation and
 // placement games are not counted. Weekly results are kept so season totals
 // build up week by week (cumulative arrays on every team).
+// Player WAR is shown on a baseball-style scale: x3 puts the best full seasons near 10 (MVP level),
+// a strong starter near 4-5 and a typical starter near 2. Team WAR stays in actual wins.
+const WAR_SCALE = 3;
 const WAR_CFG = { replRank:{QB:12, RB:30, WR:30, TE:12, K:12}, base:{QB:1, RB:2, WR:2, TE:1} };
 let _warCache = null;
 function computeWar(){
@@ -15993,8 +15982,8 @@ function computeWar(){
     const pk = r.year+'|'+r.name+'|'+r.pos;
     const P = players[pk] = players[pk] || {year:r.year, name:r.name, pos:r.pos, owners:{}, reg:{par:0,war:0,starts:0}, po:{par:0,war:0,starts:0}, weeks:[]};
     P.owners[r.owner] = (P.owners[r.owner]||0)+1;
-    const bucket = P[r.br]; bucket.par += r.par; bucket.war += r.war; bucket.starts++;
-    P.weeks.push({wk:r.wk, owner:r.owner, pts:r.pts, rep:r.rep, par:r.par, war:r.war, br:r.br, flex:r.flex});
+    const bucket = P[r.br]; bucket.par += r.par; bucket.war += r.war*WAR_SCALE; bucket.starts++;
+    P.weeks.push({wk:r.wk, owner:r.owner, pts:r.pts, rep:r.rep, par:r.par, war:r.war*WAR_SCALE, br:r.br, flex:r.flex});
     const T = (teams[r.year] = teams[r.year] || {}); const t = T[r.owner] = T[r.owner] || {owner:r.owner, year:r.year, reg:{par:0,war:0}, po:{par:0,war:0}, byWeek:{}};
     t[r.br].par += r.par; t[r.br].war += r.war;
     const bw = t.byWeek[r.wk] = t.byWeek[r.wk] || {war:0, par:0, br:r.br}; bw.war += r.war; bw.par += r.par;
@@ -16036,7 +16025,7 @@ function renderWarPlayersHtml(){
     <div class="table-wrap"><table class="table-compact pr-table">${cg}<thead><tr>
       <th class="num-cell">#</th><th>Player</th><th>Pos</th><th class="num-cell">Season</th><th>Started for</th>
       <th class="num-cell" data-tip="Games the player was in a starting lineup (regular season).">Starts</th>
-      <th class="num-cell" data-tip="Regular-season Wins Above Replacement: total points above that week's replacement-level player at his slot, converted to wins (about ${W.ppw.toFixed(0)} points above replacement per win in this league). Only weeks he was in a starting lineup count.">Reg WAR</th>
+      <th class="num-cell" data-tip="Regular-season Wins Above Replacement: total points above that week's replacement-level player at his slot, converted to a baseball-style scale (about ${(W.ppw/WAR_SCALE).toFixed(0)} points above replacement per WAR; 10 is an MVP season, 4 to 5 an all-star, about 2 a typical starter). Only weeks he was in a starting lineup count. Team WAR below stays in actual wins.">Reg WAR</th>
       <th class="num-cell" data-tip="Winners-bracket playoff WAR, same formula. Consolation and placement games are not counted. A dash means no playoff starts.">Playoff WAR</th>
     </tr></thead><tbody>
       ${rows.map((p,i)=>`<tr><td class="num-cell">${i+1}</td><td>${p.name}</td><td>${p.pos}</td><td class="num-cell">${p.year}</td><td>${owners(p)}</td><td class="num-cell">${p.reg.starts}</td><td class="num-cell ${p.reg.war>=0?'luck-pos':'luck-neg'}">${fmt(p.reg.war)}</td><td class="num-cell">${p.po.starts?fmt(p.po.war):'&mdash;'}</td></tr>`).join('')}
@@ -17281,6 +17270,9 @@ function renderDraftValueHtml(){
       </tbody>
     </table>
     </div>
+
+    <div id="jump-slots" class="section-title" style="margin-top:18px;">Draft Slot History <span class="sub">who picked where, and how it went</span></div>
+    ${renderDraftSlotHistoryHtml()}
 
     <div id="jump-phase" class="section-title" style="margin-top:18px;">Value by Draft Phase <span class="sub">avg. PPG above/below baseline</span></div>
     <div class="grid cols-3">
@@ -19592,6 +19584,12 @@ function condenseNotes(root){
 :root[data-theme="gridiron"][data-holiday="christmas"] .holiday-ribbon{background:#B3302B}
 :root[data-theme="gridiron"][data-holiday="newyear"]{--gold:#B8913A;--gold-deep:#1E2A44;--panel2:#F6F3EA;--tint:rgba(184,145,58,.1)}
 :root[data-theme="gridiron"][data-holiday="newyear"] header.top{background:#1E2A44;border-bottom-color:#B8913A}
+:root[data-theme="gridiron"] .hof-table th.sortable{cursor:pointer;user-select:none}
+:root[data-theme="gridiron"] .hof-table th.sortable:hover,:root[data-theme="gridiron"] .hof-table th.sorted{color:var(--gold)}
+:root[data-theme="gridiron"] .aw-i{font-weight:400;color:var(--muted);letter-spacing:0;cursor:help}
+:root[data-theme="gridiron"] .aw-card{cursor:help}
+:root[data-theme="gridiron"] .tpm-r{text-transform:none !important}
+:root[data-theme="gridiron"] .trophy-nameplate{text-transform:none !important}
 </style>
 <script>
 (function(){
