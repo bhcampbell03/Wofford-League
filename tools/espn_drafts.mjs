@@ -22,28 +22,48 @@ const die = m => { console.error('ERROR: ' + m); process.exit(1); };
 if (!LEAGUE || !S2 || !SWID) die('ESPN_LEAGUE_ID, ESPN_S2 and ESPN_SWID must be set.');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+const T0 = Date.now();
+const DEADLINE = T0 + (Number(process.env.MAX_MINUTES) || 12) * 60000;      // stop pulling and save what we have
+const overtime = () => Date.now() > DEADLINE;
+const stamp = () => `[${Math.round((Date.now() - T0) / 1000)}s]`;
+// One request. A hung connection is cut after 25s. A 4xx answer is final (retrying cannot change it);
+// only network errors, 5xx and 429 are retried, twice, after a short wait.
 async function get(path, headers = {}, attempt = 1) {
-  let last;
+  let last, retryable = false;
   for (const host of HOSTS) {
     try {
-      const res = await fetch(host + path, { headers: { Cookie: `espn_s2=${S2}; SWID=${SWID}`, Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (wofford-league-history)', ...headers } });
-      if (!res.ok) { const err = new Error(`HTTP ${res.status} from ${host}${path.split('?')[0].replace(/leagues\/\d+/,'leagues/<id>')} ?${path.split('?')[1]||''}`); err.auth = res.status === 401 || res.status === 403; throw err; }
+      const res = await fetch(host + path, { signal: AbortSignal.timeout(25000), headers: { Cookie: `espn_s2=${S2}; SWID=${SWID}`, Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (wofford-league-history)', ...headers } });
+      if (!res.ok) { const err = new Error(`HTTP ${res.status} from ${host}${path.split('?')[0].replace(/leagues\/\d+/,'leagues/<id>')} ?${path.split('?')[1]||''}`); err.status = res.status; err.auth = res.status === 401 || res.status === 403; err.final = res.status >= 400 && res.status < 500 && res.status !== 429; throw err; }
       const ct = res.headers.get('content-type') || '';
       if (!ct.includes('json')) throw new Error(`non-JSON response from ${host} (${ct}); ESPN may be sending a sign-in page`);
       return await res.json();
-    } catch (e) { last = e; }
+    } catch (e) { last = e; if (e.auth) throw e; retryable = retryable || !e.final; }
   }
-  if (last && last.auth) throw last;                       // wrong cookies will not fix themselves on retry
-  if (attempt < 3) { await sleep(1500 * attempt); return get(path, headers, attempt + 1); }
+  if (retryable && attempt < 3 && !overtime()) { await sleep(1000 * attempt); return get(path, headers, attempt + 1); }
   throw last;
 }
-// Current-format season URL first; ESPN's leagueHistory endpoint as the fallback for older seasons.
+// Run fn over items, n at a time. Keeps order of results.
+async function pool(items, n, fn) {
+  const out = new Array(items.length); let i = 0;
+  await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; out[k] = await fn(items[k], k); } }));
+  return out;
+}
+// Each season is reachable through one of two URLs. Find out which on the first call and remember it, so a
+// season ESPN no longer serves fails once, quickly, instead of once for every request.
+const mode = {};
 async function sget(season, query, headers = {}) {
-  try { return await get(`/apis/v3/games/ffl/seasons/${season}/segments/0/leagues/${LEAGUE}?${query}`, headers); }
-  catch (e) {
-    const r = await get(`/apis/v3/games/ffl/leagueHistory/${LEAGUE}?seasonId=${season}&${query}`, headers);
-    return Array.isArray(r) ? r[0] : r;
+  if (mode[season] === 'dead') throw Object.assign(new Error(`${season} is not available from ESPN for this league`), { final: true });
+  const tries = mode[season] ? [mode[season]] : ['seasons', 'history'];
+  let last;
+  for (const m of tries) {
+    try {
+      const r = await get(m === 'seasons' ? `/apis/v3/games/ffl/seasons/${season}/segments/0/leagues/${LEAGUE}?${query}` : `/apis/v3/games/ffl/leagueHistory/${LEAGUE}?seasonId=${season}&${query}`, headers);
+      mode[season] = m;
+      return m === 'history' && Array.isArray(r) ? r[0] : r;
+    } catch (e) { last = e; if (e.auth) throw e; }
   }
+  if (!mode[season] && last && last.final) mode[season] = 'dead';
+  throw last;
 }
 const load = (file, name) => {
   if (!existsSync(file)) return {};
@@ -56,15 +76,15 @@ const txns = load('transactions_extra.js', 'TRANSACTIONS_EXTRA');
 // rostered, waived and retired players all resolve. A chunk that fails leaves "Player #id" placeholders.
 async function playerNames(season, ids) {
   const info = {};
-  for (let i = 0; i < ids.length; i += 100) {
-    const chunk = ids.slice(i, i + 100);
+  const chunks = []; for (let i = 0; i < ids.length; i += 100) chunks.push(ids.slice(i, i + 100));
+  await pool(chunks, 3, async chunk => {
+    if (overtime()) return;
     try {
       const pl = await get(`/apis/v3/games/ffl/seasons/${season}/players?scoringPeriodId=0&view=players_wl`,
         { 'x-fantasy-filter': JSON.stringify({ players: { filterIds: { value: chunk }, filterStatus: { value: ['FREEAGENT', 'WAIVERS', 'ONTEAM'] }, limit: 200 } }) });
       (Array.isArray(pl) ? pl : pl.players || []).forEach(e => { const p = e && e.player ? e.player : e; if (p && p.id != null) info[p.id] = { name: p.fullName, pos: POS[p.defaultPositionId] || '' }; });
     } catch (e) { console.warn(`Player lookup failed for a chunk of ${chunk.length}: ${e.message}`); }
-    await sleep(200);
-  }
+  });
   const missing = ids.filter(id => !info[id]).length;
   if (missing) console.warn(`${season}: ${missing} of ${ids.length} player ids had no name and will show as placeholders.`);
   return info;
@@ -76,7 +96,9 @@ async function playerNames(season, ids) {
   catch (e) { die(`Cookie check failed on ${probe}: ${e.message}\nIf this says 401 or 403, the ESPN_S2 or ESPN_SWID secret is wrong or stale. SWID must keep its curly braces, and neither value should have quotes or trailing spaces.`); } }
 const failures = [];
 for (const season of SEASONS) {
+ if (overtime()) { failures.push(`${season}: skipped, time limit reached`); console.warn(`${stamp()} ${season}: skipped, time limit reached.`); continue; }
  try {
+  console.log(`${stamp()} ${season}: starting`);
   const teamsRes = await sget(season, `view=mTeam`);
   const teamName = {};
   (teamsRes.teams || []).forEach(t => { teamName[t.id] = (t.name || `${t.location || ''} ${t.nickname || ''}`).trim(); });
@@ -102,17 +124,21 @@ for (const season of SEASONS) {
   // whole season, a second pass asks with no filter in case ESPN ignores the filter for this league.
   const TYPES = ['FREE_AGENT', 'WAIVER', 'WAIVER_ERROR', 'TRADE_ACCEPT', 'TRADE_PROPOSAL', 'TRADE_DECLINE', 'TRADE_VETO', 'TRADE_UPHOLD'];
   const seen = new Map();
+  const WEEKS = Array.from({ length: 19 }, (_, i) => i);                       // 0 = preseason, 1-18 = NFL weeks
   for (const filtered of [true, false]) {
-    for (let wk = 0; wk <= 19; wk++) {
+    if (overtime()) { console.warn(`${stamp()} ${season}: out of time, skipping the rest of the transaction pull.`); break; }
+    let authFail = false;
+    await pool(WEEKS, 4, async wk => {
+      if (authFail || overtime()) return;
       try {
         const hdr = filtered ? { 'x-fantasy-filter': JSON.stringify({ transactions: { filterType: { value: TYPES } } }) } : {};
         const r = await sget(season, `view=mTransactions2&scoringPeriodId=${wk}`, hdr);
         (r.transactions || []).forEach(t => { if (!seen.has(t.id)) seen.set(t.id, { ...t, _wk: wk }); });
-      } catch (e) { console.warn(`${season} week ${wk} transactions failed${filtered ? '' : ' (unfiltered)'}: ${e.message}`); if (e.auth) break; }
-      await sleep(150);
-    }
+      } catch (e) { if (e.auth) authFail = true; console.warn(`${season} week ${wk} transactions failed${filtered ? '' : ' (unfiltered)'}: ${e.message}`); }
+    });
+    if (authFail) break;
     if ([...seen.values()].some(t => t.type === 'WAIVER' || t.type === 'FREE_AGENT')) break;
-    if (filtered) console.warn(`${season}: no waiver or free-agent transactions with the filter, retrying without it.`);
+    if (filtered) console.warn(`${stamp()} ${season}: no waiver or free-agent transactions with the filter, retrying without it.`);
   }
   const all = [...seen.values()].filter(t => !t.status || t.status === 'EXECUTED');
   const ids = [...new Set(all.flatMap(t => (t.items || []).map(i => i.playerId)))];
@@ -137,7 +163,7 @@ for (const season of SEASONS) {
     }
   });
   txns[season] = { trades, moves };
-  console.log(`${season}: ${trades.length} trades, ${moves.length} waiver/free-agent moves`);
+  console.log(`${stamp()} ${season}: ${trades.length} trades, ${moves.length} waiver/free-agent moves`);
  } catch (e) { failures.push(`${season}: ${e.message}`); console.error(`${season} skipped: ${e.message}`); }
 }
 if (failures.length === SEASONS.length) die('Every season failed:\n  ' + failures.join('\n  '));

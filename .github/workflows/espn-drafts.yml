@@ -31,6 +31,7 @@ concurrency:
 jobs:
   history:
     runs-on: ubuntu-latest
+    timeout-minutes: 20      # a stuck run is cancelled instead of burning the full 6-hour default
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -42,6 +43,7 @@ jobs:
           ESPN_S2: ${{ secrets.ESPN_S2 }}
           ESPN_SWID: ${{ secrets.ESPN_SWID }}
           SEASONS: ${{ github.event_name == 'schedule' && 'current' || github.event.inputs.seasons }}
+          MAX_MINUTES: '12'   # stop pulling and save what was collected
         run: node tools/espn_drafts.mjs
       - name: Pull best available players and preseason rankings
         # A problem here must not block the draft and waiver files from being saved.
@@ -56,7 +58,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add drafts_extra.js transactions_extra.js espn_extras.js
+          for f in drafts_extra.js transactions_extra.js espn_extras.js; do [ -f "$f" ] && git add "$f"; done
           git diff --cached --quiet && echo "No changes" && exit 0
           git commit -m "Update league history from ESPN"
           git pull --rebase origin "${GITHUB_REF_NAME}"

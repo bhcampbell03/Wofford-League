@@ -24,18 +24,17 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const r1 = n => (typeof n === 'number' && isFinite(n)) ? Math.round(n * 10) / 10 : null;
 
 async function get(path, headers = {}, attempt = 1) {
-  let last;
+  let last, retryable = false;
   for (const host of HOSTS) {
     try {
-      const res = await fetch(host + path, { headers: { Cookie: `espn_s2=${S2}; SWID=${SWID}`, Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (wofford-league-extras)', ...headers } });
-      if (!res.ok) { const e = new Error(`HTTP ${res.status} from ${host}${path.split('?')[0].replace(/leagues\/\d+/, 'leagues/<id>')} ?${path.split('?')[1] || ''}`); e.auth = res.status === 401 || res.status === 403; e.status = res.status; throw e; }
+      const res = await fetch(host + path, { signal: AbortSignal.timeout(25000), headers: { Cookie: `espn_s2=${S2}; SWID=${SWID}`, Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (wofford-league-extras)', ...headers } });
+      if (!res.ok) { const e = new Error(`HTTP ${res.status} from ${host}${path.split('?')[0].replace(/leagues\/\d+/, 'leagues/<id>')} ?${path.split('?')[1] || ''}`); e.auth = res.status === 401 || res.status === 403; e.status = res.status; e.final = res.status >= 400 && res.status < 500 && res.status !== 429; throw e; }
       const ct = res.headers.get('content-type') || '';
       if (!ct.includes('json')) throw new Error(`non-JSON response from ${host} (${ct})`);
       return await res.json();
-    } catch (e) { last = e; }
+    } catch (e) { last = e; if (e.auth) throw e; retryable = retryable || !e.final; }
   }
-  if (last && (last.auth || last.status === 400)) throw last;
-  if (attempt < 3) { await sleep(1500 * attempt); return get(path, headers, attempt + 1); }
+  if (retryable && attempt < 3) { await sleep(1000 * attempt); return get(path, headers, attempt + 1); }
   throw last;
 }
 const base = season => `/apis/v3/games/ffl/seasons/${season}/segments/0/leagues/${LEAGUE}`;
