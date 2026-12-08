@@ -1136,6 +1136,7 @@ if(typeof MATCHUPS==="undefined"){
       <span id="brandText">WOFFORD LEAGUE</span>
     </div>
     <div class="topbar-spacer"></div>
+    <a class="top-link" id="bylawsLink" href="#/bylaws" onclick="currentPage='Bylaws';renderNav();renderPage();window.scrollTo(0,0);return false;">Bylaws</a>
     <div class="search-wrap">
       <input type="text" id="teamSearch" placeholder="Search teams or features..." autocomplete="off">
       <div class="search-results" id="searchResults"></div>
@@ -3360,6 +3361,7 @@ function wrapBareTables(root){
 }
 function renderPage(){
   const app = document.getElementById("app");
+  { const bl = document.getElementById("bylawsLink"); if(bl) bl.classList.toggle("on", currentPage==="Bylaws"); }
   if(currentPage==="Home") app.innerHTML = pageHome();
   else if(currentPage==="Dashboard") app.innerHTML = pageDashboard();
   else if(currentPage==="Current Season") app.innerHTML = pageLiveSeason();
@@ -3600,7 +3602,7 @@ function homeSeasonStories(){
   const ng = games.filter(g=>g.sA>0||g.sB>0);
   add(()=>{ if(st.length<2) return null; const a=st[0], b=st[1], lead=a.w-b.w;
     return {tag:tag('Standings'), owner:a.owner, href:'#/current-season',
-      head:`${nm(a.owner)} Leads the League at ${a.w}-${a.l}`,
+      head:`${nm(a.owner)} Leads the League at ${a.w}\u2011${a.l}`,
       deck: lead>0 ? `${lead} ${lead===1?'game':'games'} clear of ${nm(b.owner)} after Week ${played}.` : `Level with ${nm(b.owner)} on wins, ahead on points, after Week ${played}.`}; });
   add(()=>{ const t=[...st].sort((a,b)=>b.pf-a.pf)[0];
     return {tag:tag('Scoring'), owner:t.owner, href:'#/current-season',
@@ -3636,11 +3638,11 @@ function homeSeasonStories(){
     const order = playoffPictureFor(st).order; const out1 = order[CURRENT_SEASON_PLAYOFF_SPOTS], last = order[CURRENT_SEASON_PLAYOFF_SPOTS-1];
     const r1 = st.find(x=>x.owner===out1), r2 = st.find(x=>x.owner===last); const gap = r2.w-r1.w;
     return {tag:tag('Playoff race'), owner:out1, href:'#/current-season',
-      head:`${nm(out1)} Sits First Out of the Playoffs at ${r1.w}-${r1.l}`,
+      head:`${nm(out1)} Sits First Out of the Playoffs at ${r1.w}\u2011${r1.l}`,
       deck: gap>0 ? `${gap} ${gap===1?'game':'games'} behind ${nm(last)} for the final spot.` : `Level on wins with ${nm(last)}, who holds the final spot.`}; });
   add(()=>{ const t=st[st.length-1]; const left = (typeof FULL_SCHEDULE!=='undefined' && FULL_SCHEDULE[L]) ? Math.max(0, Object.keys(FULL_SCHEDULE[L]).length-played) : null;
     return {tag:tag('Basement'), owner:t.owner, href:'#/current-season', tone:'bad',
-      head:`${nm(t.owner)} Is Stuck at the Bottom at ${t.w}-${t.l}`, deck: left? `${left} ${left===1?'week':'weeks'} left to climb out.` : `The worst record in the league after Week ${played}.`}; });
+      head:`${nm(t.owner)} Is Stuck at the Bottom at ${t.w}\u2011${t.l}`, deck: left? `${left} ${left===1?'week':'weeks'} left to climb out.` : `The worst record in the league after Week ${played}.`}; });
   add(()=>{ const c=commissionersCupStandings(L).standings[0]; if(!c) return null;
     return {tag:tag("Commissioner's Cup"), owner:c.owner, href:'#/history/records-and-awards',
       head:`${nm(c.owner)} Leads the Commissioner's Cup Race`, deck:`${fmt(c.points)} points through Week ${played}.`}; });
@@ -3714,11 +3716,10 @@ function pageHome(){
         <div>
           <div class="hc-car" id="hcCar">
             ${slides.map((s,i)=>`<a class="hc-slide${i===0?' on':''}${s.tone==='bad'?' bad':''}" href="${s.href}">
-              ${teamIcon(s.owner,210)}
-              <div class="hc-stext"><span class="hc-tag">${s.tag}</span><div class="hc-sh1">${s.head}</div><div class="hc-sd1">${s.deck}</div><div class="hc-more">Read more &rsaquo;</div></div>
+              <div class="hc-pane">${teamIcon(s.owner,190)}</div>
+              <div class="hc-body"><div class="hc-kick">${s.tag}</div><div class="hc-sh1">${s.head}</div><div class="hc-sd1">${s.deck}</div><span class="hc-read">Read the story &rarr;</span></div>
             </a>`).join("")}
-            <button type="button" class="hc-arr l" id="hcPrev" aria-label="Previous story">&lsaquo;</button>
-            <button type="button" class="hc-arr r" id="hcNext" aria-label="Next story">&rsaquo;</button>
+            <div class="hc-ctl"><span class="hc-count" id="hcCount">1 / ${slides.length}</span><button type="button" class="hc-arr" id="hcPrev" aria-label="Previous story">&lsaquo;</button><button type="button" class="hc-arr" id="hcNext" aria-label="Next story">&rsaquo;</button></div>
             <div class="hc-dots" id="hcDots">${slides.map((_,i)=>`<span class="${i===0?'on':''}"></span>`).join("")}</div>
           </div>
           <div class="hc-wall"><div class="hc-sh">Wall of Shame</div>
@@ -3744,7 +3745,7 @@ function fitHomeCover(){
   if(window.innerWidth<=860){ pg.style.height=""; return; }
   const top = pg.getBoundingClientRect().top + window.scrollY;
   const f = document.querySelector("footer");
-  pg.style.height = Math.max(window.innerHeight - top - (f?f.offsetHeight:0) - 22, 400) + "px";
+  pg.style.height = Math.max(window.innerHeight - top - (f?f.offsetHeight:0) - 26, 400) + "px";
 }
 if(!window._hcFitBound){ window._hcFitBound = true; window.addEventListener("resize",()=>{ if(currentPage==="Home") fitHomeCover(); }); }
 function initHomeCarousel(){
@@ -3753,7 +3754,7 @@ function initHomeCarousel(){
   const slides = [...car.querySelectorAll(".hc-slide")], dots = [...car.querySelectorAll("#hcDots span")];
   if(slides.length<2) return;
   let i = 0, paused = false;
-  const show = n=>{ i = (n+slides.length)%slides.length; slides.forEach((s,k)=>s.classList.toggle("on",k===i)); dots.forEach((d,k)=>d.classList.toggle("on",k===i)); };
+  const show = n=>{ i = (n+slides.length)%slides.length; slides.forEach((s,k)=>s.classList.toggle("on",k===i)); dots.forEach((d,k)=>d.classList.toggle("on",k===i)); const c=document.getElementById("hcCount"); if(c) c.textContent=(i+1)+" / "+slides.length; };
   document.getElementById("hcPrev").onclick = ()=>show(i-1);
   document.getElementById("hcNext").onclick = ()=>show(i+1);
   dots.forEach((d,k)=>{ d.onclick = ()=>show(k); });
@@ -3767,7 +3768,7 @@ function initHomeCarousel(){
 // Extra per-team career stats for the "Extended" standings view.
 function extendedStandingsStats(id){
   const games = allGames().filter(g => g.oA===id || g.oB===id);
-  let blowoutW=0, blowoutL=0, playoffW=0, playoffL=0;
+  let blowoutW=0, blowoutL=0, playoffW=0, playoffL=0, playoffPF=0, playoffPA=0;
   games.forEach(g=>{
     const diff = Math.abs(g.sA-g.sB);
     const mine = g.oA===id;
@@ -3777,6 +3778,7 @@ function extendedStandingsStats(id){
       const qualifiers = PLAYOFF_QUALIFIERS[g.year]||[];
       if(qualifiers.includes(g.oA) && qualifiers.includes(g.oB)){
         if(won) playoffW++; else playoffL++;
+        playoffPF += mine ? g.sA : g.sB; playoffPA += mine ? g.sB : g.sA;
       }
     }
   });
@@ -3787,7 +3789,7 @@ function extendedStandingsStats(id){
     const r = luckRating(id,year);
     if(r.actualW!=null){ xW+=r.xW; xL+=r.xL; }
   });
-  return {blowoutW, blowoutL, weeksFirst, xW, xL, playoffW, playoffL};
+  return {blowoutW, blowoutL, weeksFirst, xW, xL, playoffW, playoffL, playoffPF, playoffPA};
 }
 
 // League parity, by season: the spread (max - min) of win% across all 12
@@ -3942,6 +3944,7 @@ function renderSeasonPodiumHtml(roster){
   `;
 }
 
+function fmtPts(n){ return n.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}); }
 function pageHistory(){
   const years = [2025,2024,2023,2022];
   const cs = careerStats();
@@ -3979,7 +3982,7 @@ function pageHistory(){
       <thead><tr>
         <th>Team</th><th class="num-cell">Grade</th><th class="num-cell">W</th><th class="num-cell">L</th>
         <th class="num-cell">Win%</th><th class="num-cell">Titles</th><th class="num-cell">Avg. finish</th>
-        <th class="num-cell">Playoff W-L*</th><th class="num-cell" data-tip="All-time points for: every season with scoring on record (2022 on), including the current season to date.">PF</th><th class="num-cell" data-tip="All-time points against: every season with scoring on record (2022 on), including the current season to date.">PA</th>
+        <th class="num-cell">Playoff W-L*</th><th class="num-cell" data-tip="All-time points for, regular season only (2022 on, current season to date). Switch to Including playoffs to add points from real playoff-bracket games.">PF</th><th class="num-cell" data-tip="All-time points against, regular season only (2022 on, current season to date). Switch to Including playoffs to add points against in real playoff-bracket games.">PA</th>
         <th class="num-cell ext-col">Blowout W</th><th class="num-cell ext-col">Blowout L</th>
         <th class="num-cell ext-col" data-tip="Weeks in 1st place: regular-season weeks this team sat first in the standings after that week's games.">Weeks in 1st</th><th class="num-cell ext-col">xW</th><th class="num-cell ext-col">xL</th>
         <th class="num-cell ext-col">Bench Left**</th>
@@ -3997,8 +4000,8 @@ function pageHistory(){
           <td class="num-cell">${r.titles || 0}</td>
           <td class="num-cell">${r.avgRank.toFixed(1)}</td>
           <td class="num-cell">${ext.playoffW}-${ext.playoffL}</td>
-          <td class="num-cell">${r.pfYears? r.pf.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}) : '&mdash;'}</td>
-          <td class="num-cell">${r.pfYears? r.pa.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}) : '&mdash;'}</td>
+          <td class="num-cell" data-reg="${r.pfYears? fmtPts(r.pf) : '&mdash;'}" data-all="${r.pfYears? fmtPts(r.pf+ext.playoffPF) : '&mdash;'}">${r.pfYears? fmtPts(r.pf) : '&mdash;'}</td>
+          <td class="num-cell" data-reg="${r.pfYears? fmtPts(r.pa) : '&mdash;'}" data-all="${r.pfYears? fmtPts(r.pa+ext.playoffPA) : '&mdash;'}">${r.pfYears? fmtPts(r.pa) : '&mdash;'}</td>
           <td class="num-cell ext-col">${ext.blowoutW}</td>
           <td class="num-cell ext-col">${ext.blowoutL}</td>
           <td class="num-cell ext-col">${ext.weeksFirst}</td>
@@ -4397,10 +4400,10 @@ function pageRecords(){
       ${renderRivalryIndexHtml()}
     <div class="section-title" style="margin-top:28px">Notable Games</div>
     <div class="grid cols-4">
-      <div class="card"><div style="font-weight:800;font-size:13px;margin-bottom:8px">Closest margin ever</div>${gameLine(closest)}</div>
-      <div class="card"><div style="font-weight:800;font-size:13px;margin-bottom:8px">Biggest blowout</div>${gameLine(biggest)}</div>
-      <div class="card"><div style="font-weight:800;font-size:13px;margin-bottom:8px">Highest combined score</div>${gameLine(highest)}</div>
-      <div class="card"><div style="font-weight:800;font-size:13px;margin-bottom:8px">Lowest combined score</div>${gameLine(lowest)}</div>
+      <div class="card"><div class="rv-nh">Closest margin ever</div>${gameLine(closest)}</div>
+      <div class="card"><div class="rv-nh">Biggest blowout</div>${gameLine(biggest)}</div>
+      <div class="card"><div class="rv-nh">Highest combined score</div>${gameLine(highest)}</div>
+      <div class="card"><div class="rv-nh">Lowest combined score</div>${gameLine(lowest)}</div>
     </div>
 
     </div>
@@ -4499,10 +4502,10 @@ function renderRivalryReportHtml(a, b){
   const r = computeRivalryReport(a, b);
   const A = currentTeamName(a), B = currentTeamName(b), cA = ownerColor(a), cB = ownerColor(b);
   const gl = m=>`${m.year} Wk ${m.week}${m.champ?' &middot; Championship':m.playoff?' &middot; '+m.playoff:''}`;
-  const tile = (label, big, sub)=>`<div class="card" style="padding:9px 12px">
-      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--muted);margin-bottom:4px">${label}</div>
-      <div style="font-family:var(--font-display);font-weight:900;font-size:20px;line-height:1.1">${big}</div>
-      <div class="note" style="font-size:10.5px;margin-top:3px">${sub}</div></div>`;
+  const tile = (label, big, sub)=>`<div class="card rv-tile">
+      <div class="rv-tl">${label}</div>
+      <div class="rv-tv">${big}</div>
+      <div class="rv-ts">${sub}</div></div>`;
   const head = `<div class="section-title" style="margin-top:28px">${iconSvg('h2h')}Rivalry Report <span class="sub">${A} vs ${B}</span></div>`;
   if(!r.n) return head + `<p class="note">No meetings on record yet.</p>`;
   const leadId = r.aWins===r.bWins ? null : (r.aWins>r.bWins?a:b);
@@ -4510,7 +4513,7 @@ function renderRivalryReportHtml(a, b){
     + `${r.n} meeting${r.n===1?'':'s'} averaging a ${r.avgAbs.toFixed(1)}-point margin. `
     + (r.cur ? `${currentTeamName(r.cur.owner)} has won the last ${r.cur.n===1?'meeting':r.cur.n+' straight'}. ` : '')
     + (r.close ? `${r.close} of ${r.n} decided by under 10.` : `None decided by under 10.`);
-  const tiles = `<div class="grid cols-4" style="margin-top:10px">
+  const tiles = `<div class="grid cols-3 rv-tiles" style="margin-top:14px">
     ${tile('Series', `${r.aWins}&ndash;${r.bWins}`, `${A} &ndash; ${B}`)}
     ${tile('Current Streak', r.cur ? `${r.cur.n} ${r.cur.n===1?'win':'wins'}` : '&mdash;', r.cur ? currentTeamName(r.cur.owner) : '')}
     ${tile('Longest Streaks', `${r.longest[a]} &ndash; ${r.longest[b]}`, `${A} &ndash; ${B}`)}
@@ -4536,15 +4539,15 @@ function renderRivalryReportHtml(a, b){
     <p class="note" style="font-size:10.5px;margin-top:4px"><span style="color:${cA};font-weight:700">above the line: ${A} won</span> &middot; <span style="color:${cB};font-weight:700">below: ${B} won</span></p></div>`;
   const seasons = `<div class="card dash-panel" style="border-left:3px solid var(--green);padding:10px 14px">
     <div class="rr-h">By Season</div>
-    <table class="table-compact"><thead><tr><th>Year</th><th class="num-cell">${abbrev(A)}</th><th class="num-cell">${abbrev(B)}</th></tr></thead><tbody>
+    <table class="table-compact"><thead><tr><th>Year</th><th class="num-cell">${A}</th><th class="num-cell">${B}</th></tr></thead><tbody>
     ${r.byYear.map(y=>`<tr><td>${y.year}</td><td class="num-cell"><b>${y.a}</b></td><td class="num-cell"><b>${y.b}</b></td></tr>`).join('')}
     </tbody></table></div>`;
   const log = `<div class="card" style="padding:10px 14px"><div class="rr-h">Every Meeting</div>
-    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Game</th><th class="num-cell">${abbrev(A)}</th><th class="num-cell">${abbrev(B)}</th><th class="num-cell">Margin</th></tr></thead><tbody>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Game</th><th class="num-cell">${A}</th><th class="num-cell">${B}</th><th class="num-cell">Margin</th></tr></thead><tbody>
     ${r.meetings.slice().reverse().map(m=>`<tr><td>${gl(m)}</td><td class="num-cell" style="${m.margin>0?'font-weight:800':''}">${m.sa.toFixed(2)}</td><td class="num-cell" style="${m.margin<0?'font-weight:800':''}">${m.sb.toFixed(2)}</td><td class="num-cell">${Math.abs(m.margin).toFixed(2)}</td></tr>`).join('')}
     </tbody></table></div></div>`;
   return head
-    + `<p style="margin:0 0 4px;font-size:14px;line-height:1.5">${verdict}</p>`
+    + `<blockquote class="rv-verdict">${verdict}</blockquote>`
     + tiles
     + `<div class="grid cols-2" style="margin-top:10px;align-items:start">${chart}${seasons}</div>`
     + `<div style="margin-top:10px">${log}</div>`;
@@ -4562,21 +4565,24 @@ function renderH2HResult(){
   const initA = currentTeamName(a).split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join("");
   const initB = currentTeamName(b).split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join("");
   const last = games.length ? games[games.length-1] : null;
+  const nMeet = rec.aWins+rec.bWins;
   box.innerHTML = `
-    <div class="vs-card">
-      <div class="vs-team">
-        <div class="vs-initials" style="background:${ownerColor(a)}">${initA}</div>
-        <div class="vs-name">${currentTeamName(a)}</div>
-        <div class="vs-wins">${rec.aWins}</div>
+    <div class="rv-hero">
+      <div class="rv-team${rec.aWins>rec.bWins?' lead':''}" style="--tc:${ownerColor(a)}">
+        ${teamIcon(a,104)}
+        <div class="rv-name">${currentTeamName(a)}</div>
+        <div class="rv-sub">${nMeet?Math.round(rec.aWins/nMeet*100):0}% of meetings &middot; ${nMeet?(rec.aPts/nMeet).toFixed(1):'0.0'} pts a game</div>
       </div>
-      <div class="vs-center">
-        <div class="vs-label">VS</div>
-        <div class="vs-meetings">${rec.aWins+rec.bWins} meeting${rec.aWins+rec.bWins===1?'':'s'}</div>
+      <div class="rv-score">
+        <div class="rv-vs">Series</div>
+        <div class="rv-nums"><span class="${rec.aWins>rec.bWins?'on':''}">${rec.aWins}</span><i>&ndash;</i><span class="${rec.bWins>rec.aWins?'on':''}">${rec.bWins}</span></div>
+        <div class="rv-bar"><b style="flex:${rec.aWins||0.0001};background:${ownerColor(a)}"></b><b style="flex:${rec.bWins||0.0001};background:${ownerColor(b)}"></b></div>
+        <div class="rv-meet">${nMeet} meeting${nMeet===1?'':'s'}${rec.aWins===rec.bWins&&nMeet?' &middot; dead even':''}</div>
       </div>
-      <div class="vs-team">
-        <div class="vs-initials" style="background:${ownerColor(b)}">${initB}</div>
-        <div class="vs-name">${currentTeamName(b)}</div>
-        <div class="vs-wins">${rec.bWins}</div>
+      <div class="rv-team${rec.bWins>rec.aWins?' lead':''}" style="--tc:${ownerColor(b)}">
+        ${teamIcon(b,104)}
+        <div class="rv-name">${currentTeamName(b)}</div>
+        <div class="rv-sub">${nMeet?Math.round(rec.bWins/nMeet*100):0}% of meetings &middot; ${nMeet?(rec.bPts/nMeet).toFixed(1):'0.0'} pts a game</div>
       </div>
     </div>
     ${last?`<p class="note" style="text-align:center;margin:10px 0 0">Last meeting: ${last.tA} ${last.sA} &ndash; ${last.sB} ${last.tB} (${last.year}, Wk ${last.week}${last.champ?' · Championship':last.playoff?' · '+last.playoff:''})</p>`:''}
@@ -14484,7 +14490,7 @@ function pageLiveSeason(){
         })); }
       const prevPosById = {};
       if(prevStandings.length) playoffPictureFor(prevStandings).order.forEach((id,i)=>{ prevPosById[id] = i+1; });
-      const headRow = `<tr><th>#</th><th class="team-col">Team</th><th class="num-cell">W-L</th>${gbHeadHtml(gbs,true)}<th class="num-cell" data-tip="Points for.">PF</th><th class="num-cell" data-tip="Points against.">PA</th><th class="num-cell ext-col" data-tip="Points for per game.">PF/G</th><th class="num-cell ext-col" data-tip="Points against per game.">PA/G</th><th class="num-cell ext-col" data-tip="Rank in points for, 1 = most. Points for is the playoff tiebreaker after record.">PF Rk</th><th class="num-cell" data-tip="Strength of schedule: how well every other team would have done on this team's schedule so far. 100 = league-average schedule; above 100 is tougher, below is easier.">SOS</th><th class="num-cell" data-tip="All-play record: record if every team had played this team's exact schedule of weekly scores against all 11 opponents, not just their real one.">AP W-L</th><th class="num-cell" data-tip="Playoff odds from a 2,000-simulation Monte Carlo projection of the rest of the season.">Playoff%</th><th class="num-cell" data-tip="Title odds from a 2,000-simulation Monte Carlo projection of the rest of the season.">Title%</th><th class="num-cell ext-col" data-tip="Chance of finishing as the 1 seed (the first-round bye) in a 2,000-simulation Monte Carlo projection of the rest of the season.">1-Seed%</th><th class="num-cell" data-tip="Combined wins (if currently in a playoff spot) or combined wins + the current bubble team losing, needed to lock in / stay alive for a spot in the ${CURRENT_SEASON_PLAYOFF_SPOTS}-team field, based on today's cutoff line. The field counts the two division leaders as automatic qualifiers.">Magic #</th><th class="num-cell ext-col" data-tip="Current streak: W = wins in a row, L = losses in a row.">Streak</th><th class="num-cell ext-col" data-tip="Record against teams in the same division.">Div Rec</th><th class="num-cell ext-col" data-tip="Weeks in 1st place: regular-season weeks this team sat first in the standings (record, then points for) after that week's games.">Weeks in 1st</th></tr>`;
+      const headRow = `<tr><th>#</th><th class="team-col">Team</th><th class="num-cell">W-L</th>${gbHeadHtml(gbs,true)}<th class="num-cell" data-tip="Points for.">PF</th><th class="num-cell" data-tip="Points against.">PA</th><th class="num-cell ext-col" data-tip="Points for per game.">PF/G</th><th class="num-cell ext-col" data-tip="Points against per game.">PA/G</th><th class="num-cell ext-col" data-tip="Rank in points for, 1 = most. Points for is the playoff tiebreaker after record.">PF Rk</th><th class="num-cell" data-tip="Strength of schedule: how well every other team would have done on this team's schedule so far. 100 = league-average schedule; above 100 is tougher, below is easier.">SOS</th><th class="num-cell" data-tip="All-play record: record if every team had played this team's exact schedule of weekly scores against all 11 opponents, not just their real one.">AP W-L</th><th class="num-cell" data-tip="Playoff odds from a 2,000-simulation Monte Carlo projection of the rest of the season.">Playoff%</th><th class="num-cell" data-tip="Title odds from a 2,000-simulation Monte Carlo projection of the rest of the season.">Title%</th><th class="num-cell ext-col" data-tip="Chance of finishing as the 1 seed (the first-round bye) in a 2,000-simulation Monte Carlo projection of the rest of the season.">1-Seed%</th><th class="num-cell ext-col" data-tip="Current streak: W = wins in a row, L = losses in a row.">Streak</th><th class="num-cell ext-col" data-tip="Record against teams in the same division.">Div Rec</th><th class="num-cell ext-col" data-tip="Weeks in 1st place: regular-season weeks this team sat first in the standings (record, then points for) after that week's games.">Weeks in 1st</th></tr>`;
       function rowHtml(r, idSuffix='', pos=null, prevPos=null, lead=null){
         const ap = allPlayById[r.owner];
         const shownRank = pos!=null ? pos : r.rank;
@@ -14522,7 +14528,6 @@ function pageLiveSeason(){
           <td class="num-cell"><span id="mpCell${idSuffix}-${r.owner}"><span class="skeleton" style="width:24px">--</span></span></td>
           <td class="num-cell"><span id="wlCell${idSuffix}-${r.owner}"><span class="skeleton" style="width:24px">--</span></span></td>
           <td class="num-cell ext-col"><span id="osCell${idSuffix}-${r.owner}"><span class="skeleton" style="width:24px">--</span></span></td>
-          <td class="num-cell">${magicCell}</td>
           <td class="num-cell ext-col">${streakById[r.owner] ? (streakById[r.owner].win?'W':'L')+streakById[r.owner].len : '&mdash;'}</td>
           <td class="num-cell ext-col">${divRecById[r.owner] ? divRecById[r.owner][0]+'-'+divRecById[r.owner][1] : '0-0'}</td>
           <td class="num-cell ext-col">${wk1ById[r.owner]!=null ? wk1ById[r.owner] : 0}</td>
@@ -17410,7 +17415,7 @@ function attachPageHandlers(){
       const btn = e.target.closest("[data-scope]"); if(!btn) return;
       recToggle.querySelectorAll(".toggle-btn").forEach(b=>b.classList.toggle("active", b===btn));
       const key = btn.dataset.scope==="all" ? "data-all" : "data-reg";
-      stTable.querySelectorAll("td[data-reg]").forEach(td=>{ td.textContent = td.getAttribute(key); });
+      stTable.querySelectorAll("td[data-reg]").forEach(td=>{ td.innerHTML = td.getAttribute(key); });
     });
   }
 
@@ -18332,7 +18337,7 @@ function collapseWideTables(app){
     if(tb.dataset.colsDone) return;
     const heads = tb.querySelectorAll('thead tr');
     if(heads.length!==1 || [...tb.querySelectorAll('[colspan]')].some(c=>!c.closest('.playoff-line-row'))) { tb.dataset.colsDone="skip"; return; }
-    if(tb.closest('.heatmap-wrap, .no-collapse, .report-card, .trading-card')) { tb.dataset.colsDone="skip"; return; }
+    if(tb.id==='standingsTable' || tb.closest('.heatmap-wrap, .no-collapse, .report-card, .trading-card')) { tb.dataset.colsDone="skip"; return; }
     const n = heads[0].children.length;
     if(n<=9){ tb.dataset.colsDone="skip"; return; }
     tb.dataset.colsDone="1";
@@ -18771,6 +18776,100 @@ function condenseNotes(root){
 :root[data-theme="gridiron"] .toggle-btn.active,:root[data-theme="gridiron"] .chart-pill.active{box-shadow:0 2px 5px rgba(60,40,10,.28);}
 :root[data-theme="gridiron"] header.top{box-shadow:0 3px 10px rgba(40,25,5,.25);}
 :root[data-theme="gridiron"] .brand .crest{filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));}
+:root[data-theme="gridiron"] .top-link{font:700 12px/1 var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:#fff;text-decoration:none;padding:9px 14px;border:1px solid rgba(255,255,255,.55);white-space:nowrap;transition:background .15s ease;}
+:root[data-theme="gridiron"] .top-link:hover{background:rgba(255,255,255,.18);color:#fff;}
+:root[data-theme="gridiron"] .top-link.on{background:#fff;color:#5A4630;}
+
+/* ---- Rivalries ---- */
+.rv-hero{display:grid;grid-template-columns:1fr minmax(220px,300px) 1fr;align-items:center;gap:20px;padding:30px 24px 26px;background:linear-gradient(145deg,#FFFFFF 0%,#FAF6EC 60%,#F1E9D6 100%);border:1px solid #DCDCDC;border-top:4px solid #886E4C;box-shadow:0 10px 26px rgba(60,40,10,.12),0 2px 4px rgba(60,40,10,.08);}
+.rv-team{text-align:center;position:relative;padding-bottom:12px;opacity:.88}
+.rv-team.lead{opacity:1}
+.rv-team::after{content:"";position:absolute;left:22%;right:22%;bottom:0;height:4px;background:var(--tc);}
+.rv-team .hc-ico{margin:0 auto 12px;}
+.rv-team.lead .hc-ico{box-shadow:0 0 0 4px #fff,0 0 0 7px var(--tc),0 14px 28px rgba(40,25,5,.32);}
+.rv-name{font:italic 700 24px/1.15 var(--f-title);color:#111;}
+.rv-sub{font:300 13px var(--f-body);color:#6B6B6B;margin-top:6px;}
+.rv-score{text-align:center}
+.rv-vs{font:800 11px var(--f-body);letter-spacing:.2em;text-transform:uppercase;color:#886E4C;}
+.rv-nums{font:italic 700 64px/1.05 var(--f-title);color:#9a9a9a;margin:4px 0 10px;display:flex;justify-content:center;gap:12px;align-items:baseline}
+.rv-nums i{font-style:normal;color:#C9BFA9;font-weight:400}
+.rv-nums span.on{color:#111}
+.rv-bar{display:flex;height:8px;background:#E6E0D2;overflow:hidden;}
+.rv-bar b{display:block;min-width:0}
+.rv-meet{font:700 11px var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:#6B6B6B;margin-top:9px}
+.rv-verdict{margin:6px 0 4px;padding:6px 0 6px 20px;border-left:4px solid #886E4C;font:italic 400 21px/1.45 var(--f-title);color:#222;}
+.rv-tile{padding:16px 18px !important;}
+.rv-tl{font:800 10px var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:#886E4C;margin-bottom:6px}
+.rv-tv{font:italic 700 32px/1.1 var(--f-title);color:#111}
+.rv-ts{font:300 12px var(--f-body);color:#6B6B6B;margin-top:6px}
+.rv-nh{font:italic 700 17px var(--f-title);color:#5A4630;margin-bottom:8px}
+:root[data-theme="gridiron"] .rr-h{font:italic 700 18px var(--f-title);text-transform:none;letter-spacing:0;color:#111;margin-bottom:10px;}
+:root[data-theme="gridiron"] .seg{border-radius:0;border:1px solid #DCDCDC;background:#FAF6EC;box-shadow:none;}
+:root[data-theme="gridiron"] .seg button{border-radius:0;font-family:var(--f-body);font-weight:700;}
+:root[data-theme="gridiron"] .seg button.active{background:#886E4C;color:#fff;box-shadow:0 2px 5px rgba(60,40,10,.25);}
+:root[data-theme="gridiron"] select{font-family:var(--f-body);font-weight:700;color:#111;border:1px solid #CDBF9F;border-radius:0;background:#fff;box-shadow:0 2px 6px rgba(60,40,10,.08);}
+:root[data-theme="gridiron"] .draft-board-head{background:#FAF6EC !important;border:1px solid #DCDCDC;border-radius:0 !important;color:#5A4630;}
+:root[data-theme="gridiron"] .matchup-row .score.win{color:#111;font-weight:800;}
+@media(max-width:760px){.rv-hero{grid-template-columns:1fr;gap:14px}.rv-nums{font-size:48px}.rv-verdict{font-size:18px}}
+
+/* ---- Home: editorial layout ---- */
+:root[data-theme="gridiron"] .hc-car{background:#fff;border:1px solid #DCDCDC;border-top:none;box-shadow:0 8px 22px rgba(60,40,10,.12),0 1px 3px rgba(60,40,10,.10);}
+:root[data-theme="gridiron"] .hc-slide{display:grid;grid-template-columns:minmax(210px,34%) 1fr;gap:0;padding:0;align-items:stretch;color:#111;}
+:root[data-theme="gridiron"] .hc-pane{display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#9A7F5A 0%,#886E4C 45%,#5A4630 100%);position:relative;}
+:root[data-theme="gridiron"] .hc-slide.bad .hc-pane{background:linear-gradient(160deg,#C9453F 0%,#B3302B 45%,#7E2320 100%);}
+:root[data-theme="gridiron"] .hc-pane::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.22),transparent 55%);pointer-events:none;}
+:root[data-theme="gridiron"] .hc-slide .hc-ico,:root[data-theme="gridiron"] .hc-slide.bad .hc-ico{width:clamp(120px,22vh,200px);height:clamp(120px,22vh,200px);box-shadow:0 0 0 5px rgba(255,255,255,.95),0 16px 30px rgba(20,10,0,.45);position:relative;z-index:1;}
+:root[data-theme="gridiron"] .hc-body{display:flex;flex-direction:column;justify-content:center;padding:26px 56px 56px 38px;min-width:0;}
+:root[data-theme="gridiron"] .hc-kick{font:800 12px var(--f-body);letter-spacing:.18em;text-transform:uppercase;color:#886E4C;padding-bottom:10px;margin-bottom:14px;border-bottom:1px solid #E3DAC6;align-self:flex-start;padding-right:28px;}
+:root[data-theme="gridiron"] .hc-slide.bad .hc-kick{color:#B3302B;}
+:root[data-theme="gridiron"] .hc-sh1{color:#111;}
+:root[data-theme="gridiron"] .hc-sd1{color:#555;}
+:root[data-theme="gridiron"] .hc-read{margin-top:16px;font:800 12px var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:#5A4630;border-bottom:2px solid #886E4C;align-self:flex-start;padding-bottom:2px;}
+:root[data-theme="gridiron"] .hc-slide:hover .hc-read{color:#886E4C;}
+:root[data-theme="gridiron"] .hc-ctl{position:absolute;right:16px;bottom:12px;display:flex;align-items:center;gap:8px;z-index:3;}
+:root[data-theme="gridiron"] .hc-count{font:700 12px var(--f-body);letter-spacing:.1em;color:#6B6B6B;margin-right:4px;}
+:root[data-theme="gridiron"] .hc-arr{position:static;transform:none;width:30px;height:30px;border-radius:0;font-size:20px;border:1px solid #CDBF9F;background:#fff;color:#5A4630;box-shadow:none;}
+:root[data-theme="gridiron"] .hc-arr:hover{background:#886E4C;color:#fff;border-color:#886E4C;}
+:root[data-theme="gridiron"] .hc-arr:active{transform:scale(.94);}
+:root[data-theme="gridiron"] .hc-dots{left:calc(34% + 38px);right:auto;bottom:18px;justify-content:flex-start;gap:6px;}
+:root[data-theme="gridiron"] .hc-dots span{width:26px;height:3px;border-radius:0;background:#E3DAC6;transform:none;}
+:root[data-theme="gridiron"] .hc-dots span.on{background:#886E4C;transform:none;}
+:root[data-theme="gridiron"] .hc-wall{border-top:none;}
+:root[data-theme="gridiron"] .hc-rail .hc-it{border-bottom:1px solid #E3E3E3;}
+@media(min-width:861px){
+  :root[data-theme="gridiron"] .hc-rail{height:100%}
+  :root[data-theme="gridiron"] .hc-rail .hc-it{max-height:92px}
+  :root[data-theme="gridiron"] .hc-rail .hc-gap{flex:0 0 18px}
+  :root[data-theme="gridiron"] .hc-rail .hc-ex:first-of-type{margin-top:0}
+}
+@media(max-width:860px){
+  :root[data-theme="gridiron"] .hc-slide{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  :root[data-theme="gridiron"] .hc-pane{padding:18px 0}
+  :root[data-theme="gridiron"] .hc-slide .hc-ico,:root[data-theme="gridiron"] .hc-slide.bad .hc-ico{width:96px;height:96px}
+  :root[data-theme="gridiron"] .hc-body{padding:18px 18px 54px}
+  :root[data-theme="gridiron"] .hc-dots{left:18px}
+  :root[data-theme="gridiron"] .hc-car{height:auto;min-height:430px}
+}
+@media(min-width:861px){ :root[data-theme="gridiron"] .hc-pg{margin-bottom:26px;} }
+@media(min-width:861px) and (max-height:800px){
+  :root[data-theme="gridiron"] .hc-body{padding:12px 40px 40px 30px}
+  :root[data-theme="gridiron"] .hc-kick{padding-bottom:6px;margin-bottom:8px;font-size:11px}
+  :root[data-theme="gridiron"] .hc-read{margin-top:8px}
+  :root[data-theme="gridiron"] .hc-sd1{margin-top:6px}
+  :root[data-theme="gridiron"] .hc-ctl{bottom:8px}:root[data-theme="gridiron"] .hc-dots{bottom:14px}
+  :root[data-theme="gridiron"] .hc-wall .hc-sc{padding:6px 6px}
+  :root[data-theme="gridiron"] .hc-wall .hc-sc .hc-ico{width:38px;height:38px}
+}
+@media(min-width:861px) and (max-width:1400px){ :root[data-theme="gridiron"] .hc-mid span{font-size:17px} :root[data-theme="gridiron"] .hc-nm{font-size:10.5px;max-width:none} :root[data-theme="gridiron"] .hc-gm{padding:8px 4px;gap:4px} }
+@media(min-width:861px) and (max-height:800px){
+  :root[data-theme="gridiron"] .hc-rail .hc-it{max-height:48px;padding:3px 0}
+  :root[data-theme="gridiron"] .hc-rail .hc-it small{font-size:9px}
+  :root[data-theme="gridiron"] .hc-rail .hc-ex{padding:6px 0;font-size:14px}
+  :root[data-theme="gridiron"] .hc-rail .hc-gap{flex:0 0 8px}
+  :root[data-theme="gridiron"] .hc-rail h3{font-size:19px;padding-bottom:5px}
+  :root[data-theme="gridiron"] .hc-rail .hc-ico{width:30px;height:30px}
+}
+@media(max-width:640px){ :root[data-theme="gridiron"] .top-link{display:none} }
 </style>
 <script>
 (function(){
@@ -18779,7 +18878,7 @@ function condenseNotes(root){
   function slug(s){ return String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); }
   function icon(p){ return '<svg class="nav-icon" viewBox="0 0 24 24">'+((typeof NAV_ICONS!=='undefined'&&NAV_ICONS[p])||'')+'</svg>'; }
   function label(p){ return NAV_LABELS[p]||p; }
-  var GROUPS=[{l:'Home',p:['Home']},{l:'Season',p:['Current Season','Dashboard','Odds']},{l:'Teams',p:['Franchise','Transactions']},{l:'Analytics',p:['Analytics','History','Rivalries','Bylaws']},{l:'Play',p:['Games']}];
+  var GROUPS=[{l:'Home',p:['Home']},{l:'Season',p:['Current Season','Dashboard','Odds']},{l:'Teams',p:['Franchise','Transactions']},{l:'Analytics',p:['Analytics','History','Rivalries']},{l:'Play',p:['Games']}];
   GROUPS.forEach(function(g){ g.p=g.p.filter(function(p){ return PAGES.indexOf(p)>=0; }); });
   var DESC={'Home':'Trophies, banners and podiums','Current Season':'Standings, power rankings, rosters, schedule','Dashboard':'League KPIs, featured game, charts','Odds':'Lines, props and futures (display only)','Franchise':'One-team deep dives','Transactions':'Draft history and trades','Analytics':'Charts, stats lab, finder, draft value','History':'Timeline, records and awards','Rivalries':'Head-to-head records and network','Bylaws':'The league constitution','Games':'Trivia, higher or lower, arcade'};
   function gIdx(p){ for(var i=0;i<GROUPS.length;i++) if(GROUPS[i].p.indexOf(p)>=0) return i; return -1; }
