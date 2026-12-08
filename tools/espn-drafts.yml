@@ -1,0 +1,63 @@
+name: ESPN drafts, trades and waivers
+
+# Pulls drafts, trades and waiver / free-agent moves from ESPN into drafts_extra.js and
+# transactions_extra.js, then the best available players and preseason rankings / ADP into
+# espn_extras.js. (Weekly projections come from the weekly data refresh, not from here.)
+#
+# Schedule: every Thursday at 11:47 UTC (about 6:47am ET), after the week's waivers have run
+# and before the Gazette. Scheduled runs refresh only the season in progress and keep every
+# other season already saved in the two files.
+#
+# By hand: Actions tab > ESPN drafts, trades and waivers > Run workflow. Leave "seasons" blank for
+# 2022 through the current season, type "current" for just this season, or list years: 2023,2024.
+on:
+  schedule:
+    - cron: '47 11 * * 4'   # Thursday
+  workflow_dispatch:
+    inputs:
+      seasons:
+        description: 'Blank = 2022 through now, "current" = this season only, or a list like 2023,2024'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+# Same group as the weekly data refresh, so the two never push at the same moment.
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Pull history from ESPN
+        env:
+          ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
+          ESPN_S2: ${{ secrets.ESPN_S2 }}
+          ESPN_SWID: ${{ secrets.ESPN_SWID }}
+          SEASONS: ${{ github.event_name == 'schedule' && 'current' || github.event.inputs.seasons }}
+        run: node tools/espn_drafts.mjs
+      - name: Pull best available players and preseason rankings
+        # A problem here must not block the draft and waiver files from being saved.
+        continue-on-error: true
+        env:
+          ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
+          ESPN_S2: ${{ secrets.ESPN_S2 }}
+          ESPN_SWID: ${{ secrets.ESPN_SWID }}
+          SEASONS: current
+        run: node tools/espn_extras.mjs
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add drafts_extra.js transactions_extra.js espn_extras.js
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "Update league history from ESPN"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push
