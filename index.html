@@ -200,21 +200,22 @@ if(typeof MATCHUPS==="undefined"){
   .hc-mid span{font:700 20px "Arial Narrow",Impact,sans-serif;color:var(--hc-mut)}.hc-mid span.w{color:#111;font-weight:900}.hc-mid i{font:700 9px Arial;font-style:normal;letter-spacing:.12em}
   .hc-ico{border-radius:50%;object-fit:cover;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.12);display:block}
   .hc-pg{max-width:1180px;margin:28px auto 20px;padding:0 24px;display:grid;grid-template-columns:2fr 1fr;gap:36px;color:#111;text-align:left}
-  .hc-car{position:relative;overflow:hidden;background:linear-gradient(135deg,#1c1c1c,#3a3a3a);height:360px}
-  .hc-slide{position:absolute;inset:0;display:flex;align-items:center;gap:36px;padding:0 70px;opacity:0;visibility:hidden;transition:opacity .5s;text-decoration:none;color:#fff}
+  .hc-car{position:relative;overflow:hidden;background:#FAF6EC;border:1px solid #E3D9C2;border-top:4px solid var(--hc-gold);height:360px}
+  .hc-slide{position:absolute;inset:0;display:flex;align-items:center;gap:36px;padding:0 70px;opacity:0;visibility:hidden;transition:opacity .5s;text-decoration:none;color:#111}
   .hc-slide.on{opacity:1;visibility:visible}
-  .hc-slide .hc-ico{flex:0 0 auto;width:210px;height:210px;box-shadow:0 0 0 6px var(--hc-gold),0 12px 40px rgba(0,0,0,.5)}
-  .hc-slide.bad .hc-ico{box-shadow:0 0 0 6px var(--hc-red),0 12px 40px rgba(0,0,0,.5)}
+  .hc-slide .hc-ico{flex:0 0 auto;width:210px;height:210px;box-shadow:0 0 0 6px var(--hc-gold),0 10px 28px rgba(0,0,0,.18)}
+  .hc-slide.bad .hc-ico{box-shadow:0 0 0 6px var(--hc-red),0 10px 28px rgba(0,0,0,.18)}
   .hc-stext{min-width:0}
   .hc-tag{display:inline-block;background:var(--hc-gold);color:#fff;font:800 11px Arial;letter-spacing:.16em;padding:5px 9px;text-transform:uppercase;margin-bottom:12px}
   .hc-slide.bad .hc-tag{background:var(--hc-red)}
-  .hc-sh1{font:700 32px/1.14 Georgia,serif;letter-spacing:-.01em;color:#fff}
-  .hc-sd1{font:400 15px/1.5 Arial,sans-serif;color:#cfcfcf;margin-top:10px}
-  .hc-more{font:800 12px Arial;letter-spacing:.14em;text-transform:uppercase;color:#d8c29c;margin-top:16px}
-  .hc-arr{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.35);color:#fff;font:400 26px/1 Arial;cursor:pointer;z-index:2}
-  .hc-arr.l{left:14px}.hc-arr.r{right:14px}.hc-arr:hover{background:var(--hc-gold)}
+  .hc-sh1{font:700 32px/1.14 Georgia,serif;letter-spacing:-.01em;color:#111}
+  .hc-sd1{font:400 15px/1.5 Arial,sans-serif;color:#555;margin-top:10px}
+  .hc-more{font:800 12px Arial;letter-spacing:.14em;text-transform:uppercase;color:var(--hc-gold);margin-top:16px}
+  .hc-slide:hover .hc-sh1{color:var(--hc-gold-d)}
+  .hc-arr{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:1px solid #cdbf9f;background:#fff;color:#5A4630;font:400 26px/1 Arial;cursor:pointer;z-index:2}
+  .hc-arr.l{left:14px}.hc-arr.r{right:14px}.hc-arr:hover{background:var(--hc-gold);color:#fff}
   .hc-dots{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:8px;z-index:2}
-  .hc-dots span{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.35);cursor:pointer}.hc-dots span.on{background:var(--hc-gold);transform:scale(1.2)}
+  .hc-dots span{width:9px;height:9px;border-radius:50%;background:#d6c9ac;cursor:pointer}.hc-dots span.on{background:var(--hc-gold);transform:scale(1.2)}
   .hc-sh{font:900 26px "Arial Narrow",Impact,sans-serif;text-transform:uppercase;padding-bottom:12px;border-bottom:3px solid var(--hc-red);margin:36px 0 18px;color:var(--hc-red)}
   .hc-shame{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px}
   .hc-sc{background:#FBF1EF;border-top:4px solid var(--hc-red);padding:16px 10px 14px;display:flex;flex-direction:column;align-items:center;text-align:center}
@@ -3554,6 +3555,12 @@ function homeHistoryStories(){
     return {tag:'Trophy case', owner:top[0], href:'#/history/records-and-awards',
       head:`${currentTeamName(top[0])} Has the Fullest Trophy Case in the League`,
       deck:`${top[1]} trophies on the shelf, not counting the dubious ones.`}; });
+  add(()=>{ const ids=allOwnerIdsSorted().filter(i=>i!=='rm2'); let best=null;
+    for(let i=0;i<ids.length;i++) for(let j=i+1;j<ids.length;j++){ const h=h2hRecord(ids[i],ids[j]); const n=h.aWins+h.bWins; if(n<5) continue;
+      const lead=Math.abs(h.aWins-h.bWins); if(!best||lead>best.lead) best={lead,h,a:ids[i],b:ids[j],n}; }
+    if(!best) return null; const aw=best.h.aWins>=best.h.bWins; const w=aw?best.a:best.b, l=aw?best.b:best.a; const wn=Math.max(best.h.aWins,best.h.bWins), ln=Math.min(best.h.aWins,best.h.bWins);
+    return {tag:'Rivalry', owner:w, href:'#/rivalries',
+      head:`${currentTeamName(w)} Owns ${currentTeamName(l)} in the League's Most Lopsided Series`, deck:`${wn}-${ln} over ${best.n} meetings.`}; });
   return out;
 }
 function homeSeasonStories(){
@@ -3616,7 +3623,32 @@ function homeSeasonStories(){
   add(()=>{ const c=commissionersCupStandings(L).standings[0]; if(!c) return null;
     return {tag:tag("Commissioner's Cup"), owner:c.owner, href:'#/history/records-and-awards',
       head:`${nm(c.owner)} Leads the Commissioner's Cup Race`, deck:`${fmt(c.points)} points through Week ${played}.`}; });
+  add(()=>{ const P=PLAYER_SCORES[L]||{}; const tot={};
+    Object.values(P).forEach(teams=>Object.entries(teams).forEach(([team,arr])=>arr.forEach(p=>{
+      if(p.bench||p.pts==null||!['QB','RB','WR','TE'].includes(p.pos)) return;
+      const k=p.name+'|'+p.pos; (tot[k]=tot[k]||{name:p.name,pos:p.pos,pts:0,n:0,team}); tot[k].pts+=p.pts; tot[k].n++; tot[k].team=team; })));
+    const top=Object.values(tot).sort((a,b)=>b.pts-a.pts)[0]; if(!top) return null; const o=ownerForTeam(L,top.team); if(!o) return null;
+    return {tag:tag('Player milestone'), owner:o, href:'#/current-season',
+      head:`${top.name} Leads All Started Players With ${fmt(top.pts)} Points`, deck:`${top.pos} for ${nm(o)}, ${top.n} starts in ${L} and ${fmt(top.pts/top.n)} a start.`}; });
+  add(()=>{ const nx=(typeof FULL_SCHEDULE!=='undefined'?FULL_SCHEDULE[L]:null)||[]; const wk=nx.find(x=>x.w===played+1); if(!wk) return null;
+    const rec={}; st.forEach(r=>{ rec[r.owner]=r; });
+    let best=null; wk.g.forEach(([a,b])=>{ const oa=ownerForTeam(L,a), ob=ownerForTeam(L,b); if(!rec[oa]||!rec[ob]) return;
+      const sc=rec[oa].w+rec[ob].w-Math.abs(rec[oa].w-rec[ob].w)*0.75; if(!best||sc>best.sc) best={oa,ob,sc}; });
+    if(!best) return null; const A=rec[best.oA||best.oa], B=rec[best.ob]; const h=h2hRecord(best.oa,best.ob);
+    return {tag:tag('Matchup of the week'), owner:best.oa, href:'#/current-season',
+      head:`${nm(best.oa)} (${A.w}-${A.l}) Meets ${nm(best.ob)} (${B.w}-${B.l}) in Week ${played+1}`,
+      deck: (h.aWins+h.bWins) ? `The series stands ${h.aWins}-${h.bWins} in favor of ${h.aWins>=h.bWins?nm(best.oa):nm(best.ob)}${h.aWins===h.bWins?' (tied)':''}.`.replace(`${h.aWins}-${h.bWins} in favor of ${h.aWins>=h.bWins?nm(best.oa):nm(best.ob)}`, h.aWins>=h.bWins?`${h.aWins}-${h.bWins} for ${nm(best.oa)}`:`${h.bWins}-${h.aWins} for ${nm(best.ob)}`) : 'The two have not met before.'}; });
   return out;
+}
+function homeCoverSlides(){
+  const S = homeSeasonStories(), H = homeHistoryStories();
+  const byTag = k=>S.find(x=>x.tag.includes(k));
+  const first = [byTag('Standings'), byTag('Matchup of the week'), byTag('Player of the year')||byTag('Player milestone'), byTag('Streaks')].filter(Boolean);
+  const rest = S.filter(x=>!first.includes(x));
+  while(first.length<4 && rest.length) first.push(rest.shift());
+  const day = Math.floor(Date.now()/86400000);
+  if(H.length) first.push(H[day % H.length]);
+  return first.slice(0,5);
 }
 function homeStories(){
   const S = homeSeasonStories(), H = homeHistoryStories(), out = [];
@@ -3644,9 +3676,7 @@ function pageHome(){
   const latest = champs[0];
   const latestTeam = SEASONS[latest.year].find(x=>x.owner===latest.owner);
   const losers = champs.map(c=>({year:c.year, t:seasonLoser(c.year)})).filter(x=>x.t);
-  const slides = [{tag:'Reigning champion', owner:latest.owner, href:'#/history',
-    head:`${latestTeam.team} Wins the ${latest.year} League Title`, deck:`The ${latest.year} season is in the books. ${latestTeam.team} took the Wofford League crown.`}]
-    .concat(homeStories().slice(0,7));
+  const slides = homeCoverSlides();
   const rs = homeRecentScores();
   const code = id => TEAM_CODES[id] || String(id||'?').toUpperCase();
   return `
