@@ -54,6 +54,7 @@ if(typeof Chart==="undefined"){
 document.write('<script src="data.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="drafts_extra.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="transactions_extra.js?v='+Date.now()+'"><\/script>');
+document.write('<script src="espn_extras.js?v='+Date.now()+'"><\/script>');
 </script>
 <script>
 /* If data.js didn't load (index.html opened on its own, or uploaded without it),
@@ -1966,6 +1967,58 @@ const BYLAWS = [
     "The Committee will consider proposed amendments for inclusion in the following season's bylaws"
   ]}
 ];
+
+/* ---- Bylaw amendments ----
+   Add one entry here for every amendment ratified after the bylaws above were adopted.
+   The Bylaws page marks the affected rule, keeps the original wording, and lists the change in
+   the amendment log. Fields:
+     id        short label, e.g. "A1"
+     article   exact article title prefix, e.g. "Article V"
+     type      "change" (rewrites an existing rule), "add" (new rule), or "repeal" (removes one)
+     match     for change/repeal: a phrase from the existing rule's text
+     text      for change/add: the rule as it now reads
+     date      ratified, YYYY-MM-DD
+     effective first season it applies, e.g. 2027
+     summary   one line for the log
+     site      optional tag that puts the badge on the matching rule elsewhere on the site:
+               "playoff-spots", "home-field", "tiebreaker", "reseed", "last-place"
+   Example:
+     {id:"A1", article:"Article V", type:"change", match:"Seven (7) teams", text:"Eight (8) teams qualify to the playoffs",
+      date:"2027-03-14", effective:2027, summary:"Playoff field expands from 7 to 8", site:"playoff-spots"}
+*/
+const BYLAW_AMENDMENTS = [];
+const amFmt = d=>{ const [y,m,dd] = String(d||'').split('-').map(Number); if(!y) return ''; return ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]+' '+dd+', '+y; };
+function amBadgeHtml(a){
+  const lab = a.type==='add' ? 'New by amendment' : a.type==='repeal' ? 'Repealed' : 'Amended';
+  return `<span class="am-badge" title="${(a.summary||'').replace(/"/g,'&quot;')}">${lab} ${amFmt(a.date)}${a.effective?` &middot; from ${a.effective}`:''}</span>`;
+}
+// Badge for a rule shown outside the Bylaws page (Playoffs seeding list, etc.)
+function amBadgeFor(siteKey){
+  return BYLAW_AMENDMENTS.filter(a=>a.site===siteKey).map(amBadgeHtml).join('');
+}
+// The bylaws as they stand today: original articles with every amendment applied and flagged.
+function bylawsWithAmendments(){
+  const arts = BYLAWS.map(a=>({title:a.title, items:a.items.map(it=>typeof it==='string' ? {text:it} : {text:it.text, subs:it.subs})}));
+  const log = [];
+  BYLAW_AMENDMENTS.slice().sort((x,y)=>String(x.date).localeCompare(String(y.date))).forEach(a=>{
+    let art = arts.find(x=>x.title.startsWith(a.article));
+    if(!art){ art = {title:a.article, items:[]}; arts.push(art); }
+    if(a.type==='add'){ art.items.push({text:a.text, am:a}); }
+    else {
+      const it = art.items.find(x=>x.text.toLowerCase().includes(String(a.match||'').toLowerCase()));
+      if(!it){ art.items.push({text:a.text||a.match, am:a}); }
+      else if(a.type==='repeal'){ it.am = a; it.repealed = true; }
+      else { it.was = it.was || it.text; it.text = a.text; it.am = a; }
+    }
+    log.push(a);
+  });
+  return {arts, log};
+}
+function bylawAmendmentLogHtml(log){
+  if(!log.length) return `<div class="card am-log" style="max-width:760px;margin-bottom:16px"><b>Amendment log.</b> <span class="note">None since the bylaws were ratified. When a rule is added or changed later, it is marked in the text below and listed here with its date.</span></div>`;
+  return `<div class="card am-log" style="max-width:760px;margin-bottom:16px"><b>Amendment log</b> <span class="note">${log.length} since the bylaws were ratified</span>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Date</th><th>Article</th><th>Change</th><th>Applies from</th></tr></thead><tbody>${log.slice().reverse().map(a=>`<tr><td style="white-space:nowrap">${amFmt(a.date)}</td><td>${a.article}</td><td>${amBadgeHtml({...a,date:null,effective:null})} ${a.summary||''}</td><td class="num-cell">${a.effective||'&mdash;'}</td></tr>`).join('')}</tbody></table></div></div>`;
+}
 
 // team name aliases -> owner id, per year (for resolving matchup data)
 const ALIAS = {
@@ -7620,6 +7673,7 @@ function renderDraftYearHtml(year){
           <div id="draftBoardContent-${year}">${renderDraftBoard(d.picks)}</div>
         </div>
       ` : `<div class="note" style="margin-top:10px">Pick-by-pick results for ${year} haven't been entered yet. Send over the full draft recap and I'll fill in every round.</div>`}
+      ${draftAdpHtml(year)}
     </div>
   `;
 }
@@ -8680,9 +8734,54 @@ function renderPositionSurplusReportHtml(){
 }
 
 let _wvYear = null;
+
+/* ---- ESPN extras (tools/espn_extras.mjs): best available players and preseason rankings ---- */
+const EXTRAS = (typeof ESPN_EXTRAS!=="undefined" && ESPN_EXTRAS) ? {fa:ESPN_EXTRAS.fa||{}, pre:ESPN_EXTRAS.pre||{}} : {fa:{}, pre:{}};
+const _exNorm = n=>String(n||'').toLowerCase().replace(/\s*\(.*?\)\s*/g,'').replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g,'').replace(/[^a-z]/g,'');
+function exDate(d){ const [y,m,dd] = String(d||'').split('-').map(Number); return y ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]+' '+dd : ''; }
+function faWireHtml(){
+  const years = Object.keys(EXTRAS.fa).map(Number).sort((a,b)=>b-a);
+  if(!years.length) return '';
+  const y = years[0], weeks = Object.keys(EXTRAS.fa[y]).map(Number).sort((a,b)=>b-a);
+  if(!weeks.length) return '';
+  const snap = EXTRAS.fa[y][weeks[0]];
+  const top = snap.players.slice().sort((a,b)=>(b.pts||0)-(a.pts||0)).slice(0,12);
+  const f1 = v=>v==null?'&mdash;':v.toFixed(1);
+  const hist = weeks.slice().sort((a,b)=>a-b).map(w=>{ const p = EXTRAS.fa[y][w].players.slice().sort((a,b)=>(b.pts||0)-(a.pts||0))[0]; return p ? `<tr><td>Week ${w}</td><td>${p.n}</td><td>${p.pos}</td><td class="num-cell">${f1(p.pts)}</td><td class="num-cell">${f1(p.wk)}</td></tr>` : ''; }).join('');
+  return `<div id="jump-wire" class="section-title">Best on the Wire <span class="sub">${y} &middot; week ${weeks[0]} &middot; as of ${exDate(snap.asOf)}</span></div>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Player</th><th>Pos</th><th>Team</th><th class="num-cell">Season pts</th><th class="num-cell">This week</th><th class="num-cell">Projected</th><th class="num-cell">Owned %</th></tr></thead><tbody>
+    ${top.map(p=>`<tr><td>${p.n}</td><td>${p.pos}</td><td>${p.pro}</td><td class="num-cell">${f1(p.pts)}</td><td class="num-cell">${f1(p.wk)}</td><td class="num-cell">${f1(p.proj)}</td><td class="num-cell">${p.own==null?'&mdash;':Math.round(p.own)+'%'}</td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="note" style="margin:6px 0 14px">Best players not on any roster when the weekly pull ran, ranked by season points. Owned % is ESPN's share of leagues rostering him.</p>
+    ${weeks.length>1 ? `<div class="section-title minor">Top Free Agent, Week by Week</div><div class="table-wrap"><table class="table-compact"><thead><tr><th>Snapshot</th><th>Player</th><th>Pos</th><th class="num-cell">Season pts then</th><th class="num-cell">That week</th></tr></thead><tbody>${hist}</tbody></table></div>` : ''}`;
+}
+// Preseason rankings and ADP against where each player was actually taken in this league's draft.
+function draftAdpHtml(year){
+  const pre = EXTRAS.pre[year], d = DRAFTS[year];
+  if(!pre || !d || !d.picks || !d.order) return '';
+  const n = d.order.length;
+  const idx = {}; pre.players.forEach(p=>{ idx[_exNorm(p.n)] = p; });
+  const rows = [];
+  d.picks.forEach(pk=>{
+    const p = idx[_exNorm(pk.player)]; if(!p) return;
+    const ref = p.adp!=null ? p.adp : (p.rkP!=null ? p.rkP : p.rkS); if(ref==null) return;
+    const overall = (pk.round-1)*n + pk.pick;
+    rows.push({overall, name:pk.player, pos:pk.position||p.pos, owner:pk.teamOwner, ref, usedAdp:p.adp!=null, rk:p.rkP!=null?p.rkP:p.rkS, diff:overall-ref});
+  });
+  if(rows.length<10) return '';
+  const val = rows.slice().sort((a,b)=>b.diff-a.diff).slice(0,8), reach = rows.slice().sort((a,b)=>a.diff-b.diff).slice(0,8);
+  const tbl = list=>`<table class="table-compact"><thead><tr><th>Pick</th><th>Player</th><th>Team</th><th class="num-cell">ESPN ${rows[0].usedAdp?'ADP':'rank'}</th><th class="num-cell">Diff</th></tr></thead><tbody>${list.map(r=>`<tr><td>${r.overall}</td><td>${r.name} <span class="note">${r.pos}</span></td><td>${currentTeamName(r.owner)}</td><td class="num-cell">${r.ref.toFixed(1)}</td><td class="num-cell">${r.diff>0?'+':''}${r.diff.toFixed(1)}</td></tr>`).join('')}</tbody></table>`;
+  return `<div class="section-title minor" style="margin:14px 0 6px">Draft Day vs ESPN Rankings <span class="sub">${rows.length} picks matched</span></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">
+      <div><div class="note" style="margin-bottom:4px"><b>Biggest values</b> (taken later than ESPN ranked them)</div>${tbl(val)}</div>
+      <div><div class="note" style="margin-bottom:4px"><b>Biggest reaches</b> (taken earlier than ESPN ranked them)</div>${tbl(reach)}</div>
+    </div>
+    <p class="note" style="margin:6px 0 0">Diff is this league's overall pick number minus ESPN's ${rows[0].usedAdp?'average draft position':'preseason rank'}; a positive number means the player lasted longer than ESPN expected. ${pre.late?'These were saved after the draft, so ADP reflects the full season, not draft day. Seasons captured before the draft show true draft-day values.':'Saved '+exDate(pre.asOf)+', before the draft.'}</p>`;
+}
+
 function pageWaivers(){
   if(!WAIVER_MOVES.length){
-    return `<div class="section-title">Waivers</div><div class="card"><p class="note" style="margin:0">No waiver or free-agent moves loaded yet. Run <b>ESPN drafts, trades and waivers</b> from the Actions tab on GitHub; it writes <code>transactions_extra.js</code>, and every claim, drop and FAAB bid shows up here after the next page load.</p></div>`;
+    return `${faWireHtml()}<div class="section-title">Waivers</div><div class="card"><p class="note" style="margin:0">No waiver or free-agent moves loaded yet. Run <b>ESPN drafts, trades and waivers</b> from the Actions tab on GitHub; it writes <code>transactions_extra.js</code>, and every claim, drop and FAAB bid shows up here after the next page load.</p></div>`;
   }
   const years = [...new Set(WAIVER_MOVES.map(m=>m.year))].sort((a,b)=>b-a);
   const yr = (_wvYear && years.includes(_wvYear)) ? _wvYear : null;
@@ -8691,8 +8790,9 @@ function pageWaivers(){
   const sum = Object.keys(by).filter(o=>o!=='rm2').sort((a,b)=>by[b].n-by[a].n).map(o=>`<tr><td>${currentTeamName(o)}</td><td class="num-cell">${by[o].n}</td><td class="num-cell">${by[o].adds}</td><td class="num-cell">${by[o].bids?'$'+by[o].spent:'&mdash;'}</td><td class="num-cell">${by[o].bids?'$'+(by[o].spent/by[o].bids).toFixed(1):'&mdash;'}</td></tr>`).join('');
   const big = rows.filter(m=>m.bid!=null&&m.bid>0).sort((a,b)=>b.bid-a.bid).slice(0,10).map(m=>`<tr><td>${m.year} wk ${m.week}</td><td>${currentTeamName(m.owner)}</td><td>${m.add.join(', ')||'&mdash;'}</td><td>${m.drop.join(', ')||'&mdash;'}</td><td class="num-cell">$${m.bid}</td></tr>`).join('');
   const log = rows.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.week-a.week).map(m=>`<tr><td>${m.date||m.year}</td><td>${currentTeamName(m.owner)}</td><td>${m.type}</td><td>${m.add.join(', ')||'&mdash;'}</td><td>${m.drop.join(', ')||'&mdash;'}</td><td class="num-cell">${m.bid!=null&&m.type==='Waiver'?'$'+m.bid:'&mdash;'}</td></tr>`).join('');
-  return `<div class="section-title">${iconSvg('trade')}Waivers <span class="sub">${rows.length} moves${yr?' in '+yr:' across '+years.length+' seasons'}</span></div>
+  return `${faWireHtml()}<div class="section-title">${iconSvg('trade')}Waivers <span class="sub">${rows.length} moves${yr?' in '+yr:' across '+years.length+' seasons'}</span></div>
     <div style="margin:0 0 8px"><select onchange="_wvYear=this.value?+this.value:null;renderPage()"><option value="">All seasons</option>${years.map(y=>`<option value="${y}"${y===yr?' selected':''}>${y}</option>`).join('')}</select></div>
+    ${typeof _unmappedTx!=='undefined' && _unmappedTx ? `<p class="note" style="margin:0 0 8px">${_unmappedTx} ESPN moves or trades were skipped because their team could not be matched to an owner.</p>` : ''}
     <div class="section-title minor">By team</div>
     <div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Moves</th><th class="num-cell">Players added</th><th class="num-cell">FAAB spent</th><th class="num-cell">Avg bid</th></tr></thead><tbody>${sum}</tbody></table></div>
     ${big?`<div class="section-title minor" style="margin-top:18px">Biggest bids</div><div class="table-wrap"><table class="table-compact"><thead><tr><th>When</th><th>Team</th><th>Added</th><th>Dropped</th><th class="num-cell">Bid</th></tr></thead><tbody>${big}</tbody></table></div>`:''}
@@ -11763,11 +11863,11 @@ function pagePlayoffs(){
   <div class="card tb-card" style="padding:12px 16px">
     <ol class="tb-steps">
       <li><b>Division winners take the top seeds.</b> The East leader and the West leader are seeded ahead of every wild card, whatever the records say. Between them, more wins comes first.</li>
-      <li><b>Wild cards fill the remaining spots.</b> The next-best records league-wide get in until ${spots} teams are set.</li>
-      <li><b>Total points for breaks every tie.</b> Two teams on the same record are separated by points scored over the whole regular season (Bylaws, Article V). Head-to-head record is not used.</li>
-      <li><b>Higher seed gets +5 points</b> in each playoff round as home-field advantage.</li>
-      <li><b>No reseeding after Round 1.</b> The bracket is fixed once the field is set.</li>
-      <li><b>Last place is separate.</b> A tie for the worst record goes to the losers bracket (the consolation ladder), not to points.</li>
+      <li><b>Wild cards fill the remaining spots.</b> The next-best records league-wide get in until ${spots} teams are set.${amBadgeFor("playoff-spots")}</li>
+      <li><b>Total points for breaks every tie.</b> Two teams on the same record are separated by points scored over the whole regular season (Bylaws, Article V). Head-to-head record is not used.${amBadgeFor("tiebreaker")}</li>
+      <li><b>Higher seed gets +5 points</b> in each playoff round as home-field advantage.${amBadgeFor("home-field")}</li>
+      <li><b>No reseeding after Round 1.</b> The bracket is fixed once the field is set.${amBadgeFor("reseed")}</li>
+      <li><b>Last place is separate.</b> A tie for the worst record goes to the losers bracket (the consolation ladder), not to points.${amBadgeFor("last-place")}</li>
     </ol>
     <div class="section-title minor" style="margin:14px 0 6px">Ties that matter right now</div>
     ${renderTiebreakerLiveHtml(year)}
@@ -17350,16 +17450,14 @@ function renderRefSection(section){
       </div>`;
   }
   return `
-    <p class="note" style="margin-bottom:20px">The Wofford League constitution, as ratified by the Committee.</p>
+    <p class="note" style="margin-bottom:20px">The Wofford League constitution, as ratified by the Committee${BYLAW_AMENDMENTS.length?', with later amendments marked':''}.</p>
+    ${(()=>{ const B = bylawsWithAmendments(); return bylawAmendmentLogHtml(B.log); })()}
     <div class="card" style="max-width:760px">
-      ${BYLAWS.map(art=>`
+      ${bylawsWithAmendments().arts.map(art=>`
         <div class="bylaw-article">
           <h3>${art.title}</h3>
           <ol>
-            ${art.items.map(item=>{
-              if(typeof item === "string") return `<li>${item}</li>`;
-              return `<li>${item.text}<ul>${item.subs.map(s=>`<li>${s}</li>`).join("")}</ul></li>`;
-            }).join("")}
+            ${art.items.map(item=>`<li${item.am?' class="bylaw-am'+(item.repealed?' bylaw-repealed':'')+'"':''}>${item.repealed?`<s>${item.text}</s>`:item.text}${item.am?amBadgeHtml(item.am):''}${item.was?`<div class="am-was">Original: ${item.was}</div>`:''}${item.subs?`<ul>${item.subs.map(sb=>`<li>${sb}</li>`).join("")}</ul>`:''}</li>`).join("")}
           </ol>
         </div>
       `).join("")}
@@ -20325,22 +20423,25 @@ applySeasonSkin();
 const WAIVER_MOVES = [];
 if(typeof TRANSACTIONS_EXTRA!=="undefined"){
   const _tn = n=>String(n).toLowerCase().replace(/\s*\(.*?\)\s*/g,'').replace(/[^a-z]/g,'');
+  // Owner from the team name, or failing that from ESPN's team id (ids never change when a team is renamed).
+  var _unmappedTx = 0;
+  const _own = (y,name,id)=>{ let o = ownerForTeam(y,name); if(!o && id!=null && typeof TEAM_IDS!=="undefined" && TEAM_IDS[y] && TEAM_IDS[y][id]) o = ownerForTeam(y,TEAM_IDS[y][id]); if(!o) _unmappedTx++; return o; };
   Object.keys(TRANSACTIONS_EXTRA).forEach(y=>{
     const e = TRANSACTIONS_EXTRA[y]||{};
     (e.trades||[]).forEach(t=>{
-      const a = ownerForTeam(+y,t.teamA), b = ownerForTeam(+y,t.teamB); if(!a||!b) return;
+      const a = _own(+y,t.teamA,t.idA), b = _own(+y,t.teamB,t.idB); if(!a||!b) return;
       const names = new Set([...(t.sentA||[]),...(t.sentB||[])].map(_tn));
       const dup = TRADES.some(x=>x.year===+y && ((x.teamA===a&&x.teamB===b)||(x.teamA===b&&x.teamB===a)) && [...(x.sentA||[]),...(x.sentB||[])].some(n=>names.has(_tn(n))));
       if(!dup) TRADES.push({year:+y,date:t.date||String(y),teamA:a,teamB:b,sentA:t.sentA||[],sentB:t.sentB||[],note:"Imported from ESPN."});
     });
-    (e.moves||[]).forEach(m=>{ const o = ownerForTeam(+y,m.team); if(o) WAIVER_MOVES.push({year:+y,week:m.week,date:m.date,owner:o,type:m.type,add:m.add||[],drop:m.drop||[],bid:m.bid}); });
+    (e.moves||[]).forEach(m=>{ const o = _own(+y,m.team,m.teamId); if(o) WAIVER_MOVES.push({year:+y,week:m.week,date:m.date,owner:o,type:m.type,add:m.add||[],drop:m.drop||[],bid:m.bid}); });
   });
 }
 // Past drafts pulled by tools/espn_drafts.mjs (drafts_extra.js); years already in DRAFTS are left alone.
 if(typeof DRAFTS_EXTRA!=="undefined"){
   Object.keys(DRAFTS_EXTRA).forEach(y=>{
     if(DRAFTS[y]) return;
-    const picks = ((DRAFTS_EXTRA[y]||{}).picks||[]).map(pk=>({round:pk.round, pick:pk.pick, teamOwner:ownerForTeam(+y, pk.team), player:pk.player, position:pk.position})).filter(pk=>pk.teamOwner);
+    const picks = ((DRAFTS_EXTRA[y]||{}).picks||[]).map(pk=>({round:pk.round, pick:pk.pick, teamOwner:ownerForTeam(+y, pk.team) || (typeof TEAM_IDS!=="undefined" && TEAM_IDS[y] && pk.teamId!=null && TEAM_IDS[y][pk.teamId] ? ownerForTeam(+y, TEAM_IDS[y][pk.teamId]) : null), player:pk.player, position:pk.position})).filter(pk=>pk.teamOwner);
     if(!picks.length) return;
     const order = picks.filter(pk=>pk.round===1).sort((a,b)=>a.pick-b.pick).map(pk=>pk.teamOwner);
     DRAFTS[y] = {order, picks};
@@ -21349,6 +21450,10 @@ function condenseNotes(root){
 .ah-hub .ah-n{margin-top:auto}}
 @media(min-width:901px) and (max-height:800px){.ah-hub .ah-tile{padding:8px 12px}.ah-hub .ah-b{-webkit-line-clamp:2}}
 
+.am-badge{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:9px;background:#8a5a00;color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;vertical-align:1px}
+.bylaw-am{border-left:3px solid #c9a24a;padding-left:8px;margin-left:-11px}
+.am-was{font-size:12px;color:#7a6a55;margin-top:2px}
+.bylaw-repealed s{color:#8b2f26}
 .recap-body .recap-p{margin:0 0 10px}.recap-body .recap-p:last-child{margin-bottom:0}
 .hfe-a{color:#8a5a00;font-weight:700;font-size:12px}.hfe-b{color:#8b2f26;font-weight:700;font-size:12px}
 
