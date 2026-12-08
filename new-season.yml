@@ -1,0 +1,27 @@
+name: New season setup
+
+# Run once each summer after ESPN creates next year's league. It prints the divisions,
+# team names, playoff size and a SEASONS starter block in the run log; copy them into
+# index.html. Nothing is committed.
+on:
+  workflow_dispatch:
+    inputs:
+      season:
+        description: 'New season year, e.g. 2027'
+        required: true
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Read the new season from ESPN
+        env:
+          ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
+          ESPN_S2: ${{ secrets.ESPN_S2 }}
+          ESPN_SWID: ${{ secrets.ESPN_SWID }}
+          SEASON: ${{ github.event.inputs.season }}
+        run: node tools/new_season.mjs
