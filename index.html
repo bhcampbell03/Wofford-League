@@ -10182,8 +10182,163 @@ function applyHolidaySkin(){
   let h = q==="off" ? null : (q && LABELS[q] ? {id:q, label:LABELS[q]} : holidayForDate(new Date()));
   if(!h) return;
   document.documentElement.setAttribute("data-holiday", h.id);
-  const bar = document.createElement("div"); bar.className = "holiday-ribbon"; bar.textContent = h.label;
+  let label = h.label;
+  if(h.id==="newyear"){ const n = new Date(); label += " " + (n.getMonth()===0 ? n.getFullYear() : n.getFullYear()+1); }
+  const bar = document.createElement("div"); bar.className = "holiday-ribbon"; bar.textContent = label;
   const hd = document.querySelector("header.top"); if(hd) hd.insertAdjacentElement("afterend", bar);
+  try{ buildHolidayDecor(h.id, bar); }catch(e){}
+}
+/* Decorations: a strip hanging under the banner, ground scenery along the bottom edge (desktop),
+   and drifting particles. Everything is inline SVG or CSS; nothing is fetched. */
+function buildHolidayDecor(id, bar){
+  const uri = s => 'url("data:image/svg+xml,'+encodeURIComponent(s)+'")';
+  const svg = (w,h,inner) => '<svg xmlns="http://www.w3.org/2000/svg" width="'+w+'" height="'+h+'" viewBox="0 0 '+w+' '+h+'">'+inner+'</svg>';
+  const rnd = (a,b)=>a+Math.random()*(b-a);
+  const pumpkin = (cx,cy,r,face,fill)=>{
+    fill = fill||'#E8731A';
+    let s = '<rect x="'+(cx-1.5)+'" y="'+(cy-r*0.95)+'" width="3" height="'+(r*0.35)+'" rx="1" fill="#4F6B2A"/>';
+    s += '<ellipse cx="'+(cx-r*0.5)+'" cy="'+cy+'" rx="'+(r*0.55)+'" ry="'+(r*0.85)+'" fill="'+fill+'" stroke="#B4560C" stroke-width="1"/>';
+    s += '<ellipse cx="'+(cx+r*0.5)+'" cy="'+cy+'" rx="'+(r*0.55)+'" ry="'+(r*0.85)+'" fill="'+fill+'" stroke="#B4560C" stroke-width="1"/>';
+    s += '<ellipse cx="'+cx+'" cy="'+cy+'" rx="'+(r*0.6)+'" ry="'+(r*0.9)+'" fill="'+fill+'" stroke="#B4560C" stroke-width="1"/>';
+    if(face){
+      s += '<path d="M'+(cx-r*0.45)+' '+(cy-r*0.3)+' l'+(r*0.25)+' 0 l-'+(r*0.12)+' -'+(r*0.3)+'z M'+(cx+r*0.2)+' '+(cy-r*0.3)+' l'+(r*0.25)+' 0 l-'+(r*0.12)+' -'+(r*0.3)+'z" fill="#FFE08A"/>';
+      s += '<path d="M'+(cx-r*0.5)+' '+(cy+r*0.15)+' l'+(r*0.2)+' '+(r*0.25)+' l'+(r*0.15)+' -'+(r*0.15)+' l'+(r*0.15)+' '+(r*0.15)+' l'+(r*0.15)+' -'+(r*0.15)+' l'+(r*0.2)+' '+(r*0.15)+' l0 -'+(r*0.3)+'z" fill="#FFE08A"/>';
+    }
+    return s;
+  };
+  const leaf = (x,y,rot,col,sc)=>'<g transform="translate('+x+' '+y+') rotate('+rot+') scale('+(sc||1)+')"><path d="M0 0 C7 -5 13 5 0 20 C-13 5 -7 -5 0 0z" fill="'+col+'"/><path d="M0 1 L0 18" stroke="rgba(0,0,0,.28)" stroke-width="1"/></g>';
+  const quadY = (px,w,y0,dip)=>{ const t=(px+2)/(w+4); return y0 + 4*dip*t*(1-t); };   // y on a quadratic swag with end height y0 and sag dip
+
+  const strip = document.createElement("div"); strip.className = "holiday-strip"; strip.dataset.h = id;
+  const fx = document.createElement("div"); fx.className = "holiday-fx"; fx.dataset.h = id;
+  const ground = document.createElement("div"); ground.className = "holiday-ground"; ground.dataset.h = id;
+  let tileW = 120, tileH = 40, bulbs = null, particles = null;
+
+  if(id==="christmas"){
+    tileW = 120; tileH = 44;
+    const path = 'M-2 4 Q60 48 122 4';
+    strip.style.backgroundImage = uri(svg(tileW,tileH,
+      '<path d="'+path+'" fill="none" stroke="#14452A" stroke-width="10" stroke-linecap="round"/>'+
+      '<path d="'+path+'" fill="none" stroke="#2F7D4A" stroke-width="6" stroke-dasharray="4 2"/>'+
+      '<path d="'+path+'" fill="none" stroke="#5FA874" stroke-width="2" stroke-dasharray="1 6"/>'+
+      [0.25,0.75].map(t=>{const x=-2+124*t, y=4+88*t*(1-t); return '<circle cx="'+(x-2)+'" cy="'+(y+1)+'" r="2.4" fill="#C62828"/><circle cx="'+(x+2.5)+'" cy="'+(y+2)+'" r="2.4" fill="#C62828"/><circle cx="'+(x+.5)+'" cy="'+(y-1.5)+'" r="2.4" fill="#E53935"/>';}).join('')+
+      '<g><path d="M0 4 l-8 -5 l0 10z M0 4 l8 -5 l0 10z" fill="#B3302B"/><circle cx="0" cy="4" r="3" fill="#E5B84B"/></g>'+
+      '<g><path d="M120 4 l-8 -5 l0 10z M120 4 l8 -5 l0 10z" fill="#B3302B"/><circle cx="120" cy="4" r="3" fill="#E5B84B"/></g>'));
+    strip.style.backgroundSize = tileW+"px "+tileH+"px";
+    bulbs = ()=>{
+      strip.querySelectorAll(".hbulb").forEach(n=>n.remove());
+      const cols = ["#E53935","#FDD835","#43A047","#1E88E5","#FB8C00"];
+      const n = Math.min(80, Math.ceil(Math.max(innerWidth, 400)/30));
+      for(let k=0;k<n;k++){
+        const px = (k*30+15)%120, y = quadY(px,120,4,22)+5;
+        const b = document.createElement("i"); b.className = "hbulb";
+        b.style.cssText = "left:"+(k*30+15-4)+"px;top:"+y+"px;--c:"+cols[k%5]+";animation-delay:"+((k%5)*.35)+"s";
+        strip.appendChild(b);
+      }
+    };
+    particles = {n:48, mobile:26, make:(el,i)=>{
+      const big = Math.random()<.45, s = big ? rnd(12,20) : rnd(4,8);
+      el.className = big ? "hp flake" : "hp dot";
+      el.style.cssText = "left:"+rnd(0,100)+"%;width:"+s+"px;height:"+s+"px;--sw:"+rnd(-60,60)+"px;--rot:"+(big?rnd(-200,200):0)+"deg;animation-duration:"+rnd(9,20)+"s;animation-delay:-"+rnd(0,20)+"s";
+    }};
+    fx.style.setProperty("--flake", uri(svg(24,24,'<g stroke="#7FB0DC" stroke-width="2" stroke-linecap="round"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7"/><path d="M12 5l-2.5-2M12 5l2.5-2M12 19l-2.5 2M12 19l2.5 2M5 9.5l-.5-3M5 9.5l-3 .5M19 14.5l.5 3M19 14.5l3-.5M5 14.5l-.5 3M5 14.5l-3-.5M19 9.5l.5-3M19 9.5l3 .5" stroke-width="1.5"/></g>')));
+    ground.style.backgroundImage = uri(svg(300,34,
+      '<path d="M0 34 L0 22 Q25 6 55 20 Q90 4 130 19 Q165 7 200 20 Q245 3 280 19 Q292 15 300 20 L300 34z" fill="#FFFFFF" stroke="#B9CFE3" stroke-width="1.5"/>'+
+      '<path d="M0 34 L0 29 Q40 21 80 28 Q130 20 170 28 Q220 21 260 28 Q285 24 300 28 L300 34z" fill="#EAF2FA"/>'));
+    ground.style.backgroundSize = "300px 34px";
+  }
+  else if(id==="halloween"){
+    tileW = 220; tileH = 52;
+    strip.style.backgroundImage = uri(svg(tileW,tileH,
+      // spider on a thread
+      '<line x1="40" y1="0" x2="40" y2="26" stroke="#555" stroke-width="1"/><circle cx="40" cy="31" r="5" fill="#1B1B1B"/><circle cx="40" cy="25" r="2.6" fill="#1B1B1B"/>'+
+      '<g stroke="#1B1B1B" stroke-width="1.2" fill="none"><path d="M36 29 l-8 -4 l-3 6M36 32 l-8 2 l-2 6M44 29 l8 -4 l3 6M44 32 l8 2 l2 6"/></g>'+
+      '<circle cx="39" cy="24.5" r=".8" fill="#FF5A1F"/><circle cx="41.2" cy="24.5" r=".8" fill="#FF5A1F"/>'+
+      // hanging bat
+      '<line x1="110" y1="0" x2="110" y2="6" stroke="#2B1B12" stroke-width="2"/>'+
+      '<ellipse cx="110" cy="19" rx="5" ry="9" fill="#2B1B12"/><ellipse cx="103" cy="19" rx="4.5" ry="8" fill="#3B2A20"/><ellipse cx="117" cy="19" rx="4.5" ry="8" fill="#3B2A20"/>'+
+      '<path d="M106 8 l-2 -5 l5 3z M114 8 l2 -5 l-5 3z" fill="#2B1B12"/><circle cx="108.5" cy="11" r="1" fill="#FFB347"/><circle cx="111.5" cy="11" r="1" fill="#FFB347"/>'+
+      // dangling ghost
+      '<line x1="175" y1="0" x2="175" y2="12" stroke="#777" stroke-width="1"/>'+
+      '<path d="M165 42 V25 a10 10 0 0 1 20 0 V42 l-3.3 -3.5 -3.4 3.5 -3.3 -3.5 -3.4 3.5 -3.3 -3.5z" fill="#FFFFFF" stroke="#B8B8B8" stroke-width="1.2"/>'+
+      '<ellipse cx="171" cy="27" rx="1.8" ry="2.6" fill="#222"/><ellipse cx="179" cy="27" rx="1.8" ry="2.6" fill="#222"/><ellipse cx="175" cy="33" rx="2.4" ry="3" fill="#222"/>'));
+    strip.style.backgroundSize = tileW+"px "+tileH+"px"; tileH = 52;
+    const bat1 = svg(34,20,'<path d="M17 10 C13 2 5 1 1 5 C5 6 6 9 8 12 C10 10 13 11 14 14 L17 11 L20 14 C21 11 24 10 26 12 C28 9 29 6 33 5 C29 1 21 2 17 10z" fill="#2B1B12"/><circle cx="15.5" cy="9" r=".9" fill="#FF8A2B"/><circle cx="18.5" cy="9" r=".9" fill="#FF8A2B"/>');
+    const bat2 = svg(34,20,'<path d="M17 10 C14 12 8 16 1 13 C6 12 8 10 9 8 C11 9 13 8 14 6 L17 9 L20 6 C21 8 23 9 25 8 C26 10 28 12 33 13 C26 16 20 12 17 10z" fill="#2B1B12"/><circle cx="15.5" cy="9" r=".9" fill="#FF8A2B"/><circle cx="18.5" cy="9" r=".9" fill="#FF8A2B"/>');
+    fx.style.setProperty("--b1", uri(bat1)); fx.style.setProperty("--b2", uri(bat2));
+    particles = {n:5, mobile:3, make:(el,i)=>{
+      const s = rnd(34,56);
+      el.className = "hp bat";
+      el.style.cssText = "top:"+rnd(8,60)+"%;width:"+s+"px;height:"+(s*0.6)+"px;animation-duration:"+rnd(14,26)+"s,.45s;animation-delay:-"+rnd(0,24)+"s,0s;--dy:"+rnd(30,110)+"px";
+    }};
+    ground.style.backgroundImage = uri(svg(300,44,
+      pumpkin(34,32,11,true)+pumpkin(86,36,7,false,'#F08A24')+
+      '<path d="M130 44 V24 a12 12 0 0 1 24 0 V44z" fill="#8E9299" stroke="#5E6168" stroke-width="1.5"/><path d="M142 19 v13 M137 24 h10" stroke="#5E6168" stroke-width="2"/>'+
+      pumpkin(190,31,13,true)+
+      '<path d="M236 44 V30 a9 9 0 0 1 18 0 V44z" fill="#A3A7AE" stroke="#5E6168" stroke-width="1.5"/><text x="245" y="38" font-size="7" text-anchor="middle" fill="#5E6168" font-family="serif">RIP</text>'+
+      pumpkin(278,37,6,false,'#F08A24')));
+    ground.style.backgroundSize = "300px 44px";
+  }
+  else if(id==="thanksgiving"){
+    tileW = 160; tileH = 44;
+    const cols = ["#D2691E","#A52A2A","#DAA520","#B8541A","#8B3A1A"];
+    let inner = '<path d="M-2 5 Q20 12 40 5 T82 5 T122 5 T162 5" fill="none" stroke="#6B4423" stroke-width="3.5" stroke-linecap="round"/>';
+    [[14,6,10],[36,8,-14],[58,4,18],[80,6,-8],[104,8,14],[126,5,-18],[148,7,8]].forEach((p,i)=>{ inner += leaf(p[0],p[1],p[2]+180*0,cols[i%5],0.8+((i%3)*0.18)); });
+    inner += '<g><circle cx="48" cy="20" r="0" /></g>';
+    strip.style.backgroundImage = uri(svg(tileW,tileH,inner));
+    strip.style.backgroundSize = tileW+"px "+tileH+"px";
+    particles = {n:24, mobile:14, make:(el,i)=>{
+      const s = rnd(16,28), c = i%4;
+      el.className = "hp leaf l"+c;
+      el.style.cssText = "left:"+rnd(0,100)+"%;width:"+s+"px;height:"+s+"px;--sw:"+rnd(-140,140)+"px;--rot:"+rnd(300,900)+"deg;animation-duration:"+rnd(10,19)+"s;animation-delay:-"+rnd(0,19)+"s";
+    }};
+    ["#D2691E","#A52A2A","#DAA520","#B8541A"].forEach((c,i)=>fx.style.setProperty("--leaf"+i, uri(svg(24,24,'<g transform="translate(12 2) scale(.85)"><path d="M0 0 C8 -2 14 6 0 20 C-14 6 -8 -2 0 0z" fill="'+c+'"/><path d="M0 1 L0 19 M0 8 l-4 -3 M0 12 l4 -3" stroke="rgba(0,0,0,.3)" stroke-width="1" fill="none"/></g>'))));
+    ground.style.backgroundImage = uri(svg(300,40,
+      pumpkin(30,30,12,false,'#E8821E')+pumpkin(70,34,8,false,'#C9661A')+
+      // corn
+      '<g><path d="M120 40 Q113 24 120 8 Q127 24 120 40z" fill="#E7B93C" stroke="#B4881C" stroke-width="1"/><path d="M120 38 Q104 30 108 14 Q116 24 120 38z M120 38 Q136 30 132 14 Q124 24 120 38z" fill="#6F8F3A"/><path d="M115 20 h10 M114 26 h12 M115 32 h10" stroke="#B4881C" stroke-width="1"/></g>'+
+      pumpkin(170,31,11,false,'#D9731A')+
+      leaf(205,40,-70,"#A52A2A",0.9)+leaf(222,40,-110,"#DAA520",0.8)+leaf(240,40,-80,"#D2691E",0.9)+
+      pumpkin(272,35,9,false,'#E8821E')));
+    ground.style.backgroundSize = "300px 40px";
+  }
+  else if(id==="newyear"){
+    tileW = 120; tileH = 44;
+    const w = tileW, cols = ["#1E2A44","#D4AF37","#C0C5CE","#B8913A"];
+    let inner = '<path d="M-2 4 Q60 22 122 4" fill="none" stroke="#7A7F8C" stroke-width="1.6"/>';
+    for(let k=0;k<4;k++){
+      const x0 = 6+k*29, x1 = x0+22, ym = (x)=>quadY(x,w,4,9);
+      inner += '<path d="M'+x0+' '+ym(x0)+' L'+x1+' '+ym(x1)+' L'+((x0+x1)/2)+' '+(ym((x0+x1)/2)+24)+'z" fill="'+cols[k]+'" stroke="rgba(0,0,0,.25)" stroke-width="1"/>';
+    }
+    strip.style.backgroundImage = uri(svg(tileW,tileH,inner));
+    strip.style.backgroundSize = tileW+"px "+tileH+"px";
+    bulbs = ()=>{
+      strip.querySelectorAll(".hbulb").forEach(n=>n.remove());
+      const n = Math.min(40, Math.ceil(Math.max(innerWidth, 400)/70));
+      for(let k=0;k<n;k++){
+        const b = document.createElement("i"); b.className = "hbulb star";
+        b.style.cssText = "left:"+rnd(0,Math.max(innerWidth,400))+"px;top:"+rnd(2,34)+"px;animation-delay:-"+rnd(0,3)+"s;--sz:"+rnd(7,13)+"px";
+        strip.appendChild(b);
+      }
+    };
+    const cc = ["#D4AF37","#1E2A44","#C0C5CE","#E5484D","#F2D675","#3B5BA9"];
+    particles = {n:55, mobile:30, make:(el,i)=>{
+      const w = rnd(5,9);
+      el.className = "hp conf";
+      el.style.cssText = "left:"+rnd(0,100)+"%;width:"+w+"px;height:"+(w*1.7)+"px;background:"+cc[i%cc.length]+";--sw:"+rnd(-90,90)+"px;--rot:"+rnd(400,1100)+"deg;animation-duration:"+rnd(6,13)+"s;animation-delay:-"+rnd(0,13)+"s";
+    }};
+    ground.style.display = "none";
+  }
+
+  bar.insertAdjacentElement("afterend", strip);
+  strip.style.height = tileH+"px";
+  if(bulbs){ bulbs(); let rt; window.addEventListener("resize", ()=>{ clearTimeout(rt); rt = setTimeout(bulbs, 200); }); }
+  if(particles){
+    const mobile = innerWidth < 760, n = mobile ? particles.mobile : particles.n;
+    for(let i=0;i<n;i++){ const el = document.createElement("span"); particles.make(el,i); fx.appendChild(el); }
+  }
+  document.body.appendChild(fx);
+  document.body.appendChild(ground);
 }
 
 /* ============ PAGE: PLAYOFFS (appears only once a playoff spot can be clinched) ============ */
@@ -19590,6 +19745,38 @@ function condenseNotes(root){
 :root[data-theme="gridiron"] .aw-card{cursor:help}
 :root[data-theme="gridiron"] .tpm-r{text-transform:none !important}
 :root[data-theme="gridiron"] .trophy-nameplate{text-transform:none !important}
+
+/* ---- holiday decorations ---- */
+:root[data-theme="gridiron"] .holiday-ribbon{position:relative}
+:root[data-theme="gridiron"][data-holiday="christmas"] .holiday-ribbon{background:repeating-linear-gradient(135deg,#B3302B 0 14px,#9E2722 14px 28px);border-bottom:3px solid #FFFFFF;box-shadow:0 1px 0 #B3302B}
+:root[data-theme="gridiron"][data-holiday="halloween"] .holiday-ribbon{background:repeating-linear-gradient(90deg,#C8631A 0 22px,#2B1B12 22px 44px);color:#fff;text-shadow:0 1px 2px #000}
+:root[data-theme="gridiron"][data-holiday="thanksgiving"] .holiday-ribbon{background:repeating-linear-gradient(90deg,#8B3A1A 0 30px,#B5651D 30px 60px);text-shadow:0 1px 3px #000,0 0 6px #3a1a08}
+:root[data-theme="gridiron"][data-holiday="newyear"] .holiday-ribbon{background:linear-gradient(90deg,#1E2A44,#3B4A70 50%,#1E2A44);color:#F2D675;letter-spacing:.3em}
+:root[data-theme="gridiron"] .holiday-strip{position:relative;height:44px;margin-bottom:-4px;background-repeat:repeat-x;background-position:0 0;pointer-events:none;z-index:5;overflow:hidden}
+:root[data-theme="gridiron"] .hbulb{position:absolute;width:8px;height:12px;border-radius:50% 50% 45% 45%;background:var(--c);box-shadow:0 0 9px 2px var(--c);animation:hbulb 1.7s ease-in-out infinite;transform-origin:top center}
+:root[data-theme="gridiron"] .hbulb::before{content:"";position:absolute;left:2px;top:-3px;width:4px;height:4px;background:#3A3A3A;border-radius:1px}
+:root[data-theme="gridiron"] .hbulb.star{width:var(--sz);height:var(--sz);border-radius:0;background:#E9C65A;box-shadow:none;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation:hspark 2.4s ease-in-out infinite}
+:root[data-theme="gridiron"] .hbulb.star::before{display:none}
+@keyframes hbulb{0%,100%{opacity:1;filter:brightness(1.15)}50%{opacity:.35;filter:brightness(.8)}}
+@keyframes hspark{0%,100%{opacity:.25;transform:scale(.5) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(25deg)}}
+:root[data-theme="gridiron"] .holiday-fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:45}
+:root[data-theme="gridiron"] .holiday-fx .hp{position:absolute;top:0;will-change:transform}
+:root[data-theme="gridiron"] .hp.flake{background:var(--flake) center/contain no-repeat;opacity:.95;animation:hfall linear infinite}
+:root[data-theme="gridiron"] .hp.dot{border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(127,176,220,.8),0 0 4px rgba(127,176,220,.6);animation:hfall linear infinite}
+:root[data-theme="gridiron"] .hp.leaf{animation:hfall linear infinite;background-size:contain;background-repeat:no-repeat}
+:root[data-theme="gridiron"] .hp.leaf.l0{background-image:var(--leaf0)}
+:root[data-theme="gridiron"] .hp.leaf.l1{background-image:var(--leaf1)}
+:root[data-theme="gridiron"] .hp.leaf.l2{background-image:var(--leaf2)}
+:root[data-theme="gridiron"] .hp.leaf.l3{background-image:var(--leaf3)}
+:root[data-theme="gridiron"] .hp.conf{border-radius:1px;opacity:.9;animation:hfall linear infinite}
+:root[data-theme="gridiron"] .hp.bat{left:0;background:var(--b1) center/contain no-repeat;animation:hfly linear infinite,hflap steps(1) infinite}
+@keyframes hfall{0%{transform:translate3d(0,-10vh,0) rotate(0)}50%{transform:translate3d(calc(var(--sw)*-.5),55vh,0) rotate(calc(var(--rot)*.5))}100%{transform:translate3d(var(--sw),110vh,0) rotate(var(--rot))}}
+@keyframes hfly{0%{transform:translate3d(-12vw,0,0)}25%{transform:translate3d(22vw,calc(var(--dy)*-1),0)}50%{transform:translate3d(52vw,var(--dy),0)}75%{transform:translate3d(80vw,calc(var(--dy)*-.6),0)}100%{transform:translate3d(112vw,0,0)}}
+@keyframes hflap{0%{background-image:var(--b1)}50%{background-image:var(--b2)}}
+:root[data-theme="gridiron"] .holiday-ground{position:fixed;left:0;right:0;bottom:0;height:44px;background-repeat:repeat-x;background-position:0 100%;pointer-events:none;z-index:44}
+@media(max-width:760px){:root[data-theme="gridiron"] .holiday-ground{display:none}}
+@media(prefers-reduced-motion:reduce){:root[data-theme="gridiron"] .holiday-fx{display:none}:root[data-theme="gridiron"] .hbulb{animation:none}}
+@media print{:root[data-theme="gridiron"] .holiday-fx,:root[data-theme="gridiron"] .holiday-ground,:root[data-theme="gridiron"] .holiday-strip{display:none}}
 </style>
 <script>
 (function(){
