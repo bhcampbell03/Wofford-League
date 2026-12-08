@@ -192,18 +192,29 @@ if(typeof MATCHUPS==="undefined"){
   .hc-masthead span{font:700 12px Arial;letter-spacing:.2em;text-transform:uppercase;opacity:.85}
   .hc-strip{background:#fff;border-bottom:1px solid var(--hc-line);}
   .hc-strip-in{max-width:1180px;margin:0 auto;display:flex;overflow-x:auto;color:#111}
-  .hc-gm{flex:1 0 230px;border-right:1px solid var(--hc-line);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:12px 10px;gap:6px;text-align:center}
-  .hc-gm:first-child{border-left:1px solid var(--hc-line)}
-  .hc-tm{font:800 12px Arial;display:flex;flex-direction:column;align-items:center;gap:4px}
-  .hc-mid{font:700 11px Arial;color:var(--hc-mut);line-height:1.25}.hc-mid b{display:block;font:900 22px "Arial Narrow",Impact,sans-serif;color:#111}
-  .hc-tmk{font:700 9px Arial;letter-spacing:.12em;color:var(--hc-mut);text-transform:uppercase;margin-top:-2px}
+  .hc-sel{flex:0 0 auto;display:flex;flex-direction:column;justify-content:center;padding:0 22px;border-left:1px solid var(--hc-line);border-right:1px solid var(--hc-line);font:800 13px Arial;letter-spacing:.06em;text-transform:uppercase;white-space:nowrap}
+  .hc-sel small{font:700 11px Arial;color:var(--hc-mut);letter-spacing:.1em}
+  .hc-gm{flex:1 0 172px;border-right:1px solid var(--hc-line);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:12px 6px;gap:6px;text-align:center}
+  .hc-tm{font:800 12px Arial;display:flex;flex-direction:column;align-items:center;gap:4px;color:var(--hc-mut)}.hc-tm.win{color:#111}
+  .hc-mid{font:700 11px Arial;color:var(--hc-mut);display:flex;flex-direction:column;gap:2px;line-height:1.1}
+  .hc-mid span{font:700 20px "Arial Narrow",Impact,sans-serif;color:var(--hc-mut)}.hc-mid span.w{color:#111;font-weight:900}.hc-mid i{font:700 9px Arial;font-style:normal;letter-spacing:.12em}
   .hc-ico{border-radius:50%;object-fit:cover;background:#fff;box-shadow:0 0 0 1px rgba(0,0,0,.12);display:block}
   .hc-pg{max-width:1180px;margin:28px auto 20px;padding:0 24px;display:grid;grid-template-columns:2fr 1fr;gap:36px;color:#111;text-align:left}
-  .hc-feat{position:relative;overflow:hidden;background:linear-gradient(135deg,#1c1c1c,#3a3a3a);height:340px;display:flex;align-items:center;justify-content:center}
-  .hc-feat .hc-ico{box-shadow:0 0 0 6px var(--hc-gold),0 12px 40px rgba(0,0,0,.5)}
-  .hc-tag{position:absolute;left:18px;top:16px;background:var(--hc-gold);color:#fff;font:800 11px Arial;letter-spacing:.16em;padding:5px 9px;text-transform:uppercase}
-  .hc-h{font:700 32px/1.12 Georgia,serif;margin:14px 0 6px;letter-spacing:-.01em;color:#111}
-  .hc-by{font:600 13px Arial;color:var(--hc-mut)}.hc-by b{color:#111}
+  .hc-car{position:relative;overflow:hidden;background:linear-gradient(135deg,#1c1c1c,#3a3a3a);height:360px}
+  .hc-slide{position:absolute;inset:0;display:flex;align-items:center;gap:36px;padding:0 70px;opacity:0;visibility:hidden;transition:opacity .5s;text-decoration:none;color:#fff}
+  .hc-slide.on{opacity:1;visibility:visible}
+  .hc-slide .hc-ico{flex:0 0 auto;width:210px;height:210px;box-shadow:0 0 0 6px var(--hc-gold),0 12px 40px rgba(0,0,0,.5)}
+  .hc-slide.bad .hc-ico{box-shadow:0 0 0 6px var(--hc-red),0 12px 40px rgba(0,0,0,.5)}
+  .hc-stext{min-width:0}
+  .hc-tag{display:inline-block;background:var(--hc-gold);color:#fff;font:800 11px Arial;letter-spacing:.16em;padding:5px 9px;text-transform:uppercase;margin-bottom:12px}
+  .hc-slide.bad .hc-tag{background:var(--hc-red)}
+  .hc-sh1{font:700 32px/1.14 Georgia,serif;letter-spacing:-.01em;color:#fff}
+  .hc-sd1{font:400 15px/1.5 Arial,sans-serif;color:#cfcfcf;margin-top:10px}
+  .hc-more{font:800 12px Arial;letter-spacing:.14em;text-transform:uppercase;color:#d8c29c;margin-top:16px}
+  .hc-arr{position:absolute;top:50%;transform:translateY(-50%);width:38px;height:38px;border-radius:50%;border:1px solid rgba(255,255,255,.4);background:rgba(0,0,0,.35);color:#fff;font:400 26px/1 Arial;cursor:pointer;z-index:2}
+  .hc-arr.l{left:14px}.hc-arr.r{right:14px}.hc-arr:hover{background:var(--hc-gold)}
+  .hc-dots{position:absolute;left:0;right:0;bottom:14px;display:flex;justify-content:center;gap:8px;z-index:2}
+  .hc-dots span{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.35);cursor:pointer}.hc-dots span.on{background:var(--hc-gold);transform:scale(1.2)}
   .hc-sh{font:900 26px "Arial Narrow",Impact,sans-serif;text-transform:uppercase;padding-bottom:12px;border-bottom:3px solid var(--hc-red);margin:36px 0 18px;color:var(--hc-red)}
   .hc-shame{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px}
   .hc-sc{background:#FBF1EF;border-top:4px solid var(--hc-red);padding:16px 10px 14px;display:flex;flex-direction:column;align-items:center;text-align:center}
@@ -225,7 +236,7 @@ if(typeof MATCHUPS==="undefined"){
   .hc-gap{height:30px}
   .hc-ex{font:700 19px Arial;display:flex;justify-content:space-between;padding:16px 0;border-bottom:1px solid var(--hc-line);color:#111;text-decoration:none}
   .hc-ex span:last-child{color:var(--hc-gold)}.hc-ex:hover{background:rgba(136,110,76,.08)}
-  @media(max-width:860px){.hc-pg{grid-template-columns:1fr;gap:10px}.hc-feat{height:230px}.hc-feat .hc-ico{width:170px;height:170px}.hc-masthead h1{font-size:30px}.hc-h{font-size:26px}.hc-shead{font-size:19px}.hc-story .hc-ico{width:64px;height:64px}.hc-story{gap:14px}}
+  @media(max-width:860px){.hc-pg{grid-template-columns:1fr;gap:10px}.hc-car{height:430px}.hc-slide{flex-direction:column;justify-content:center;text-align:center;gap:16px;padding:20px 52px 40px}.hc-slide .hc-ico{width:130px;height:130px}.hc-sh1{font-size:22px}.hc-sd1{font-size:13px;margin-top:6px}.hc-arr{width:32px;height:32px;font-size:22px}.hc-arr.l{left:6px}.hc-arr.r{right:6px}.hc-masthead h1{font-size:30px}.hc-h{font-size:26px}.hc-shead{font-size:19px}.hc-story .hc-ico{width:64px;height:64px}.hc-story{gap:14px}}
   .hero{
     position:relative;margin:-14px -9999px 28px;
     background:var(--black);
@@ -3457,6 +3468,7 @@ function renderHeroRotateCard(t){
 // attachPageHandlers() can clear it whenever the page changes -- otherwise
 // leaving Home and coming back would stack up duplicate intervals.
 function initHeroTeamRotation(){
+  initHomeCarousel();
   const heroCrest = document.getElementById("heroCrest");
   const headerCrest = document.querySelector(".brand .crest");
   if(heroCrest && headerCrest) heroCrest.src = headerCrest.src;
@@ -3621,39 +3633,48 @@ function homeStoryHtml(s){
     <div><div class="hc-stag">${s.tag}</div><div class="hc-shead">${s.head}</div><div class="hc-sdeck">${s.deck}</div></div>
   </a>`;
 }
+function homeRecentScores(){
+  const L = currentSeasonInProgressYear() || Math.max(...Object.keys(MATCHUPS).map(Number));
+  const wks = (MATCHUPS[L]||[]).filter(w=>w.g.some(g=>g[1]>0||g[3]>0)).sort((a,b)=>a.w-b.w);
+  const wk = wks[wks.length-1];
+  return wk ? {year:L, week:wk.w, playoff:wk.playoff||null, games:wk.g.map(([tA,sA,tB,sB])=>({oA:ownerForTeam(L,tA),sA,oB:ownerForTeam(L,tB),sB}))} : null;
+}
 function pageHome(){
   const champs = CHAMPIONS.slice().sort((a,b)=>b.year-a.year);
   const latest = champs[0];
   const latestTeam = SEASONS[latest.year].find(x=>x.owner===latest.owner);
   const losers = champs.map(c=>({year:c.year, t:seasonLoser(c.year)})).filter(x=>x.t);
-  const stories = homeStories();
-  const code = id => TEAM_CODES[id] || String(id).toUpperCase();
+  const slides = [{tag:'Reigning champion', owner:latest.owner, href:'#/history',
+    head:`${latestTeam.team} Wins the ${latest.year} League Title`, deck:`The ${latest.year} season is in the books. ${latestTeam.team} took the Wofford League crown.`}]
+    .concat(homeStories().slice(0,7));
+  const rs = homeRecentScores();
+  const code = id => TEAM_CODES[id] || String(id||'?').toUpperCase();
   return `
     <div class="hc">
       <div class="hc-masthead"><div class="hc-masthead-in"><h1>Wofford League</h1><span>Est. 2022 &middot; 12 teams</span></div></div>
-      <div class="hc-strip"><div class="hc-strip-in">
-        ${champs.map(c=>{
-          const w = SEASONS[c.year].find(x=>x.owner===c.owner);
-          const l = seasonLoser(c.year);
-          return `<div class="hc-gm">
-            <div class="hc-tm">${teamIcon(c.owner,36)}${code(c.owner)}<span class="hc-tmk">Champion</span></div>
-            <div class="hc-mid"><b>${c.year}</b>FINAL</div>
-            <div class="hc-tm">${teamIcon(l.owner,36)}${code(l.owner)}<span class="hc-tmk">Last place</span></div>
-          </div>`;
-        }).join("")}
-      </div></div>
+      ${rs ? `<div class="hc-strip"><div class="hc-strip-in">
+        <div class="hc-sel">${rs.playoff||('Week '+rs.week)}<small>${rs.year}</small></div>
+        ${rs.games.map(g=>{ const aw=g.sA>g.sB, bw=g.sB>g.sA; return `<div class="hc-gm">
+          <div class="hc-tm${aw?' win':''}">${teamIcon(g.oA,34)}${code(g.oA)}</div>
+          <div class="hc-mid"><span class="${aw?'w':''}">${g.sA.toFixed(1)}</span><i>FINAL</i><span class="${bw?'w':''}">${g.sB.toFixed(1)}</span></div>
+          <div class="hc-tm${bw?' win':''}">${teamIcon(g.oB,34)}${code(g.oB)}</div>
+        </div>`; }).join("")}
+      </div></div>` : ''}
       <div class="hc-pg">
         <div>
-          <div class="hc-feat"><span class="hc-tag">Reigning champion</span>${teamIcon(latest.owner,230)}</div>
-          <div class="hc-h">${latestTeam.team} Wins the ${latest.year} League Title</div>
-          <div class="hc-by"><b>Wofford League</b> | ${latest.year} season</div>
-          <div class="hc-stories">${stories.slice(0,5).map(homeStoryHtml).join("")}</div>
+          <div class="hc-car" id="hcCar">
+            ${slides.map((s,i)=>`<a class="hc-slide${i===0?' on':''}${s.tone==='bad'?' bad':''}" href="${s.href}">
+              ${teamIcon(s.owner,210)}
+              <div class="hc-stext"><span class="hc-tag">${s.tag}</span><div class="hc-sh1">${s.head}</div><div class="hc-sd1">${s.deck}</div><div class="hc-more">Read more &rsaquo;</div></div>
+            </a>`).join("")}
+            <button type="button" class="hc-arr l" id="hcPrev" aria-label="Previous story">&lsaquo;</button>
+            <button type="button" class="hc-arr r" id="hcNext" aria-label="Next story">&rsaquo;</button>
+            <div class="hc-dots" id="hcDots">${slides.map((_,i)=>`<span class="${i===0?'on':''}"></span>`).join("")}</div>
+          </div>
           <div class="hc-sh">Wall of Shame</div>
           <div class="hc-shame">
             ${losers.map(x=>`<div class="hc-sc"><div class="y">${x.year}</div>${teamIcon(x.t.owner,64)}<div class="t">${x.t.team}</div><div class="r">${x.t.w}-${x.t.l} &middot; last place</div></div>`).join("")}
           </div>
-          <div class="hc-sh gold">More Stories</div>
-          <div class="hc-stories">${stories.slice(5).map(homeStoryHtml).join("")}</div>
         </div>
         <div class="hc-rail">
           <h3>Recent Winners</h3>
@@ -3668,6 +3689,19 @@ function pageHome(){
     <p class="note" style="text-align:center;margin-top:32px">Champions and podiums run through the ${Math.max(...Object.keys(CHAMPIONS.reduce((a,c)=>(a[c.year]=1,a),{})).map(Number))} season. Standings and stats are current through ${(()=>{ const ys = Object.keys(MATCHUPS).map(Number); const y = Math.max(...ys); const w = (MATCHUPS[y]||[]).filter(x=>!x.playoff).length; return w ? `${y} Week ${Math.max(...MATCHUPS[y].map(x=>x.w))}` : `the start of ${y}`; })()}.</p>
     </div>
   `;
+}
+function initHomeCarousel(){
+  const car = document.getElementById("hcCar"); if(!car) return;
+  const slides = [...car.querySelectorAll(".hc-slide")], dots = [...car.querySelectorAll("#hcDots span")];
+  if(slides.length<2) return;
+  let i = 0, paused = false;
+  const show = n=>{ i = (n+slides.length)%slides.length; slides.forEach((s,k)=>s.classList.toggle("on",k===i)); dots.forEach((d,k)=>d.classList.toggle("on",k===i)); };
+  document.getElementById("hcPrev").onclick = ()=>show(i-1);
+  document.getElementById("hcNext").onclick = ()=>show(i+1);
+  dots.forEach((d,k)=>{ d.onclick = ()=>show(k); });
+  car.addEventListener("mouseenter",()=>{ paused=true; });
+  car.addEventListener("mouseleave",()=>{ paused=false; });
+  _heroRotateTimer = setInterval(()=>{ if(!paused) show(i+1); }, 7000);
 }
 
 /* ============ PAGE: HISTORY ============ */
