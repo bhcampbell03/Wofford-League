@@ -498,7 +498,7 @@ function renderSeasonGradeTableHtml(prefix){
   const st = seasonGradeState(prefix);
   const col = SEASON_GRADE_COLUMNS.find(c=>c.key===st.sort) || SEASON_GRADE_COLUMNS.find(c=>c.key==='grade');
   let rows = computeSeasonGrades();
-  if(col.filterNull) rows = rows.filter(r=>col.get(r)!=null); // 2022-2023 have no PF on record
+  if(col.filterNull) rows = rows.filter(r=>col.get(r)!=null); // rows with no PF are left out of the sort
 
   const sorted = rows.slice().sort((a,b)=>{
     const av=col.get(a), bv=col.get(b);

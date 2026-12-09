@@ -505,7 +505,7 @@ function computePlayoffImplicationGames(year){
 // close-game and margin records, projection-based slate facts, milestones and
 // streaks, and a recap of last week. Each returns {value,label} like the rest
 // of the pool; per-category lists are capped so one category can't flood the
-// rotation. League history here means the seasons on file (2024 onward).
+// rotation. League history here means the seasons on file (2022 onward).
 function _ffOrd(n){ const s=['th','st','nd','rd'], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
 function _ffName(o){ return `<b>${currentTeamName(o)}</b>`; }
 function _ffPos(n){ return /s$/i.test(n) ? n+"'" : n+"'s"; }
@@ -2814,14 +2814,14 @@ const GLOSSARY = [
   {term:"Luckiest Win / Unluckiest Loss", def:"Within a single week, the lowest-scoring team that still won (Luckiest Win) and the highest-scoring team that still lost (Unluckiest Loss)."},
   {term:"Blowout margin", def:"Any game decided by 30 or more points, used for the Draft Pick Value and blowout-related stats."},
   {term:"Box-and-whisker (scoring range)", def:"The gold box spans a team's 25th&ndash;75th percentile weekly score (the typical week); the red line is the median; the whiskers reach out to the lowest and highest score that season."},
-  {term:"Draft Position, Skill & Final Standing", def:"One point per team-season (2024 onward), not averaged by slot. X is draft slot, Y is final standing, and dot color is that team's own average draft value-over-baseline that year (red=below the league baseline, green=above) &mdash; a way to compare draft position against draft skill as predictors of where a team finished."},
+  {term:"Draft Position, Skill & Final Standing", def:"One point per team-season (every completed draft, 2022 onward), not averaged by slot. X is draft slot, Y is final standing, and dot color is that team's own average draft value-over-baseline that year (red=below the league baseline, green=above) &mdash; a way to compare draft position against draft skill as predictors of where a team finished."},
   {term:"Week 18 exclusions", def:"Rosters often sit starters in Week 18 once playoff seeding is set, which skews low-score stats. It's excluded from lowest-score calculations for that reason."},
   {term:"Franchise vs. owner", def:"A \"team\" tracks a roster slot across name changes (e.g. Wide Receiver U was once Columbia P00P). Ryan Methot (2022&ndash;2023) and Reid Mario (2024&ndash;2025) held the same slot but are tracked as separate franchises, since they're different people."}
 ];
 
 const FAQS = [
   {q:"How is Team Grade calculated?", a:"See the Team Grade entry in the Stats Glossary above for the exact formula. In short: win%, average finish, top-3 and bottom-3 finish rates, titles, playoff/semifinal appearance rate, and points scored, blended into one 0&ndash;100 number on a school-letter scale."},
-  {q:"Do 2022 and 2023 have weekly stats, charts, and box scores?", a:"Weekly scores do. ESPN hid those seasons, but their week-by-week scores were recovered, so head-to-head, records and score charts cover 2022 onward. Box scores (who started, player points, bench points, lineup grades) cover 2024 onward: the recovered 2022 and 2023 lineups came from end-of-season rosters and do not add up to the real scores, so they are left out rather than shown wrong. Draft tools and the trade log cover 2024 onward because the 2022 and 2023 drafts and trades were not recovered."},
+  {q:"Do 2022 and 2023 have weekly stats, charts, and box scores?", a:"Yes, all of it. Weekly scores, head-to-head, records and score charts cover 2022 onward. Box scores (who started, player points, bench points, lineup grades) also cover 2022 onward: the real week-by-week lineups for 2022 and 2023 were re-pulled from ESPN, and each week's starters add up to the recorded team score. The full 192-pick drafts for every season are on file. Trades and waiver moves cover 2022 onward too; for 2022&ndash;24 the trades were rebuilt from week-to-week rosters, so a trade made before Week 1 may be missing."},
   {q:"Why does a chart look like it's just a dot or a flat line early in the season?", a:"A handful of Analytics charts (like the Team Scoring Range box-and-whisker) need several weeks of scores to show real spread. With only 1&ndash;2 games played, a team's low/typical/high score are nearly identical, so there's nothing to draw a box or whiskers around yet &mdash; those charts show a single dot and a note instead, and fill back in normally as more weeks are played. Pick a completed season from the year dropdown for the full picture in the meantime."},
   {q:"Does the site update itself automatically?", a:"No &mdash; this is a static file with no backend. Updates happen by generating a new version and re-uploading it wherever the site is hosted (see the GitHub Pages instructions if you're hosting it there)."},
   {q:"What's the difference between the Rivalries and Records & Awards pages?", a:"Rivalries covers head-to-head history, flagged rivalries with milestones, and notable games between teams. Records & Awards covers season-driven superlatives (most championships, best win%, etc.) and the all-time Record Book of single-game/season bests."},
@@ -2930,9 +2930,14 @@ function draftPicksWithPPG(year){
 // round, pooled across both drafted seasons. This is the only honest baseline
 // available without external ADP/ranking data -- "value" means beating what
 // picks at that spot in this league actually returned, not a national average.
+// Seasons whose draft can be scored: a draft is on file and the season is finished (it has a champion). 2022-23 count now that their
+// full 192-pick drafts and real lineups are on file.
+function draftValueYears(){
+  return Object.keys(DRAFTS).map(Number).filter(y=>DRAFTS[y] && DRAFTS[y].picks && DRAFTS[y].picks.length && CHAMPIONS.some(c=>c.year===y)).sort((a,b)=>a-b);
+}
 function draftRoundBaseline(){
   const byRound = {};
-  [2024,2025].forEach(year=>{
+  draftValueYears().forEach(year=>{
     draftPicksWithPPG(year).forEach(p=>{
       if(p.ppg==null) return;
       (byRound[p.round] = byRound[p.round] || []).push(p.ppg);
@@ -3246,7 +3251,7 @@ window.pickRankSet = function(){
 function allDraftPicksWithValue(){
   const baseline = draftRoundBaseline();
   const out = [];
-  [2024,2025].forEach(year=>{
+  draftValueYears().forEach(year=>{
     draftPicksWithPPG(year).forEach(p=>{
       if(p.ppg==null) return;
       out.push({...p, year, baseline: baseline[p.round], value: p.ppg - baseline[p.round]});
@@ -4453,7 +4458,7 @@ function renderDraftValueHtml(){
 function draftTendencies(id){
   const picks = [];
   const years = [];
-  [2024,2025].forEach(year=>{
+  Object.keys(DRAFTS).map(Number).sort((a,b)=>a-b).forEach(year=>{
     const d = DRAFTS[year];
     if(d && d.picks){
       const mine = d.picks.filter(p=>p.teamOwner===id && p.position!=="D/ST");

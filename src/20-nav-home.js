@@ -249,8 +249,7 @@ function renderPage(){
 }
 
 /* ============ DATA COVERAGE LABELS ============ */
-// Not every kind of data exists for every season (2022-23 have scores and box scores but no draft board
-// or trade log, for instance). Section titles that depend on a kind of data get a small pill saying which
+// Not every kind of data exists for every season (trades are rebuilt rather than logged for 2022-24, for instance). Section titles that depend on a kind of data get a small pill saying which
 // seasons it covers, computed from the data itself so it never goes stale.
 function dataCoverage(){
   const yrs = o=>Object.keys(o||{}).map(Number).sort((a,b)=>a-b);
