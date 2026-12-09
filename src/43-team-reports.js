@@ -94,14 +94,15 @@ function franchiseDraftHistoryHtml(id){
     if(!d || !d.picks) return null;
     const picks = d.picks.filter(p=>p.teamOwner===id).sort((a,b)=> a.round-b.round || a.pick-b.pick);
     if(!picks.length) return null;
-    const capRow = draftCapitalGradeByOwnerSeason(year).find(r=>r.owner===id);
+    const scored = draftPicksWithPPG(year), base = draftRoundBaseline();
+    const ppgOf = p=>{ const m = scored.find(x=>x.round===p.round && x.pick===p.pick); return m && m.ppg!=null ? m : null; };
     return `
     <div class="report-section">
-      <h4>${year}${capRow ? ` <span class="note" style="font-weight:400;font-size:12px">&middot; Draft Capital Grade: ${capRow.letter} (${capRow.score.toFixed(1)})</span>` : ''}</h4>
+      <h4>${year}</h4>
       <table class="sortable">
-        <thead><tr><th class="num-cell">Round</th><th class="num-cell">Pick</th><th>Player</th><th>Position</th><th class="num-cell" data-tip="This player's Site Model trade value for that ${year} season -- how he graded at the time, not how he's playing now. 100 = a league-average starter at his position.">${year} Value</th></tr></thead>
+        <thead><tr><th class="num-cell">Round</th><th class="num-cell">Pick</th><th>Player</th><th>Position</th><th class="num-cell" data-tip="Points per game this player scored in ${year}, in the weeks he was on a roster.">${year} PPG</th><th class="num-cell" data-tip="PPG minus the league's average PPG for picks in the same round, across every completed draft. Positive = outproduced the slot. Kickers and defenses are not graded.">vs Round Avg</th></tr></thead>
         <tbody>
-          ${picks.map(p=>`<tr><td class="num-cell">${p.round}</td><td class="num-cell">${p.pick}</td><td>${p.player}</td><td>${p.position}</td><td class="num-cell">${tradeCalcSiteValue(p.player,p.position,year).toFixed(1)}</td></tr>`).join("")}
+          ${picks.map(p=>{ const m = ppgOf(p); const v = m && base[p.round]!=null ? m.ppg-base[p.round] : null; return `<tr><td class="num-cell">${p.round}</td><td class="num-cell">${p.pick}</td><td>${p.player}</td><td>${p.position}</td><td class="num-cell">${m?m.ppg.toFixed(1):'&mdash;'}</td><td class="num-cell">${v==null?'&mdash;':(v>=0?'+':'')+v.toFixed(1)}</td></tr>`; }).join("")}
         </tbody>
       </table>
     </div>`;
@@ -239,7 +240,7 @@ function pageTeamHub(selectedId){
         </div>
         <div class="grade-mini-grid">
           <div class="grade-mini"><div class="gmnum">${tLetter}</div><div class="gmlabel">Team &middot; ${tGrade.toFixed(0)}</div></div>
-          <div class="grade-mini" title="Production (how each pick outproduced its round at the time): ${draftGrade.prodScore.toFixed(0)} &middot; Draft Capital (what those picks are worth in today's Site Model market): ${draftGrade.capScore.toFixed(0)} (${draftGrade.capLetter}) &middot; blended evenly"><div class="gmnum">${dLetter}</div><div class="gmlabel">Draft &middot; ${dGrade.toFixed(0)}</div></div>
+          <div class="grade-mini" title="How each pick outproduced its round, by points per game in the season it was drafted for"><div class="gmnum">${dLetter}</div><div class="gmlabel">Draft &middot; ${dGrade.toFixed(0)}</div></div>
         </div>
       </div>
       <div class="grade-facts">

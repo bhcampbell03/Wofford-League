@@ -944,7 +944,7 @@ function commissionersCupStandings(year){
   const highWeek = highestSingleWeekByOwner(year);
   const streaks = longestWinStreakByOwner(year);
   const tradeNet = netTradeValueThisSeasonByOwner(year);
-  const draftScores = {}; draftCapitalGradeByOwnerSeason(year).forEach(r=>{ draftScores[r.owner]=r.score; });
+  const draftScores = {}; draftGradeByOwner(year).forEach(r=>{ draftScores[r.owner]=r.score; });
   const categories = [
     {key:'highWeek', values: owners.map(o=>highWeek[o])},
     {key:'pf', values: owners.map(o=>pfByOwner[o])},
@@ -1093,7 +1093,7 @@ function simulateCommissionersCupOdds(year, sims){
   });
 
   const tradeNet = netTradeValueThisSeasonByOwner(year);
-  const draftScores = {}; draftCapitalGradeByOwnerSeason(year).forEach(r=>{ draftScores[r.owner]=r.score; });
+  const draftScores = {}; draftGradeByOwner(year).forEach(r=>{ draftScores[r.owner]=r.score; });
   const fixedSos = regSeasonWeeksPlayed(year) >= 6 ? toughestScheduleSurvivorByOwner(year) : null;
   const fixedSweepBonus = divisionSweepBonusByOwner(year).bonus;
 

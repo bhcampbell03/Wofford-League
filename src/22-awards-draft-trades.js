@@ -540,14 +540,6 @@ function pageDraftTrades(){
   const defaultYear = years[0];
 
   return `
-    ${renderJumpNav([
-      {id:'jump-capital', label:'Draft Capital Grades'},
-      {id:'jump-draft', label:'Draft Board'}
-    ])}
-
-    <div id="jump-capital" class="section-title" style="margin-top:20px">${iconSvg('draft')}Draft Capital Grades <span class="sub">pick it turned into, priced in the Site Model dynasty market</span></div>
-    <p class="note" style="margin:-4px 0 10px">Different question than the Analytics page's draft grade: that one asks whether a pick outproduced its round at the time it was made. This one asks whether the player it turned into was (or still is) worth something. Pick a season above: 2024 and 2025 are frozen at that season's own end -- graded only against that year's own round-by-round field, not pooled across years -- and feed the "Draft" grade on each team's Franchise page (averaged with the production-based grade). The Live tab pools every past pick and prices it in today's market instead, moving week to week as the season plays out. Click any team to see the grade pick by pick.</p>
-    ${renderDraftCapitalGradesHtml()}
 
     <div id="jump-draft" class="section-title" style="margin-top:20px">${iconSvg('draft')}Draft</div>
     <p class="note" style="margin:-4px 0 14px">Draft pick value, draft skill grades, and every team's draft report now live on the Analytics page.</p>

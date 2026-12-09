@@ -3350,8 +3350,9 @@ function letterGrade(score){
 // worth only 1.1 grade points, on purpose -- a below-average draft still
 // reads as a real grade (C-/D range) instead of bottoming out at F the way
 // the symmetric version did for a team with one rough draft class.
-function draftGradeByOwner(){
-  const all = allDraftPicksWithValue();
+function draftGradeByOwner(year){
+  // With a year, only that draft class is graded, against its own round-by-round field (works for the season in progress too).
+  const all = year!=null ? draftPicksWithPPG(year).filter(p=>p.ppg!=null) : allDraftPicksWithValue();
   const owners = allOwnerIdsSorted().filter(id=>id!=="rm2");
   const byRound = {};
   all.forEach(p=>{ (byRound[p.round] = byRound[p.round] || []).push(p.ppg); });
@@ -3372,179 +3373,6 @@ function draftGradeByOwner(){
     const score = Math.max(0, Math.min(100, 76.5 + diff*slope));
     return {owner, score, letter: letterGrade(score)};
   }).filter(Boolean).sort((a,b)=>b.score-a.score);
-}
-
-// "Draft Capital Grades" -- grades every pick by what it's worth in the
-// Site Model dynasty market (the same engine behind the Trade Calculator),
-// not by the production-based PPG-vs-round-baseline grade already on the
-// Analytics page. The two answer different questions: the Analytics grade
-// asks "did this pick outproduce its draft slot at the time," this one asks
-// "is the player this pick turned into worth something" -- a Round 1 bust
-// still grades fine here if that pick's since been flipped into someone
-// who's a stud, and a Round 10 dart that's fallen off every roster grades
-// at zero, same as it would in a trade. K/D-ST picks carry no Site Model
-// value, same convention as the Trade Calculator.
-//
-// `asOfYear` pins WHEN that value is measured: pass the draft's own year to
-// freeze it at the end of that season (the 2024 tab grades 2024 picks by
-// what they were worth when 2024 wrapped, not by how the market's since
-// moved), or omit it for today's live market (the 2026/Live tab). Either
-// way the percentile-within-round pool is drawn only from that one draft
-// year's own class, not pooled across years -- a weak 2024 TE class
-// shouldn't make a 2025 pick look better (or worse) than it really was
-// relative to its own draft.
-function allDraftPicksWithCurrentValue(year, asOfYear){
-  const d = DRAFTS[year];
-  if(!d || !d.picks) return [];
-  return d.picks.map(p=>({...p, year, currentValue: tradeCalcSiteValue(p.player, p.position, asOfYear)}));
-}
-// Shared grading curve: percentile-within-round -> letter grade, identical
-// to draftGradeByOwner's. Takes an already-valued pick list (from
-// allDraftPicksWithCurrentValue, possibly for just one draft year).
-function gradeDraftPicksByOwner(all){
-  if(!all.length) return [];
-  const owners = allOwnerIdsSorted().filter(id=>id!=="rm2");
-  const byRound = {};
-  all.forEach(p=>{ (byRound[p.round]=byRound[p.round]||[]).push(p.currentValue); });
-  function percentile(p){
-    const arr = byRound[p.round];
-    const n = arr.length;
-    if(n<=1) return 50;
-    let less=0, equal=0;
-    arr.forEach(v=>{ if(v<p.currentValue) less++; else if(v===p.currentValue) equal++; });
-    return (less+(equal-1)/2)/(n-1)*100;
-  }
-  return owners.map(owner=>{
-    const picks = all.filter(p=>p.teamOwner===owner);
-    if(!picks.length) return null;
-    const avgPercentile = picks.reduce((a,p)=>a+percentile(p),0)/picks.length;
-    const diff = avgPercentile-50;
-    const slope = diff>=0 ? 2.3 : 1.1;
-    const score = Math.max(0, Math.min(100, 76.5+diff*slope));
-    const bestPick = picks.slice().sort((a,b)=>b.currentValue-a.currentValue)[0];
-    const totalValue = picks.reduce((a,p)=>a+p.currentValue,0);
-    const stillValuable = picks.filter(p=>p.currentValue>100).length;
-    return {owner, score, letter: letterGrade(score), picks: picks.length, totalValue, stillValuable, bestPick};
-  }).filter(Boolean).sort((a,b)=>b.score-a.score);
-}
-// One past draft class, frozen at the moment that season ended -- "still
-// valuable" and "total current value" mean valuable AS OF that season's
-// last week, not today.
-function draftCapitalGradeByOwnerSeason(year){
-  return gradeDraftPicksByOwner(allDraftPicksWithCurrentValue(year, year)).map(r=>({...r, year}));
-}
-// Every past draft pick (every year with picks entered), priced in TODAY's
-// live market and graded as one combined field -- this is the "2026 /
-// Live" tab, and it moves week to week as the Site Model's own inputs
-// (this season's scoring) update, same as the Trade Calculator.
-function draftCapitalGradeByOwnerLive(){
-  const all = draftCapitalGradedYears().flatMap(y=>allDraftPicksWithCurrentValue(y));
-  return gradeDraftPicksByOwner(all);
-}
-// Every draft year that has picks entered, most recent first.
-function draftCapitalGradedYears(){
-  return Object.keys(DRAFTS).map(Number).filter(y=>DRAFTS[y] && DRAFTS[y].picks).sort((a,b)=>b-a);
-}
-// Career roll-up: a straight average of an owner's own available per-season
-// (frozen-at-season-end) Draft Capital scores -- one 2024 class and one
-// 2025 class each count equally, regardless of draft size. This is the
-// number that feeds the Draft grade on the Franchise page.
-function draftCapitalGradeByOwnerCareer(){
-  const years = draftCapitalGradedYears();
-  const bySeason = years.map(y=>draftCapitalGradeByOwnerSeason(y));
-  const owners = allOwnerIdsSorted().filter(id=>id!=="rm2");
-  return owners.map(owner=>{
-    const rows = bySeason.map(rows=>rows.find(r=>r.owner===owner)).filter(Boolean);
-    if(!rows.length) return null;
-    const score = rows.reduce((a,r)=>a+r.score,0)/rows.length;
-    return {owner, score, letter: letterGrade(score), seasons: rows.length};
-  }).filter(Boolean).sort((a,b)=>b.score-a.score);
-}
-// Draft Capital Grades table for one tab (a frozen past season, or the live
-// "2026" pool) -- each team's row expands in place (click the team name) to
-// show every individual pick that owner made that tab's data covers, with
-// its own measured value, so "who drafted well" can be checked pick by pick
-// instead of just trusting the rolled-up grade.
-function renderDraftCapitalGradeTableHtml(rows, all, showYearInBestAsset){
-  if(!rows.length) return `<p class="note">No draft data to grade yet.</p>`;
-  const picksByOwner = {};
-  all.forEach(p=>{ (picksByOwner[p.teamOwner]=picksByOwner[p.teamOwner]||[]).push(p); });
-  return `
-    <div class="table-wrap">
-    <table class="sortable">
-      <thead><tr><th>Team</th><th class="num-cell">Grade</th><th class="num-cell" data-tip="Picks priced above a league-average starter at the time this grade measures.">Picks Still Valuable</th><th class="num-cell">Total Value</th><th>Best Asset</th></tr></thead>
-      <tbody>
-        ${rows.map(r=>{
-          const picks = (picksByOwner[r.owner]||[]).slice().sort((a,b)=>a.round-b.round || a.pick-b.pick);
-          return `
-          <tr class="draft-capital-head focus-row-target" style="cursor:pointer" onclick="const b=this.nextElementSibling; const open=b.style.display==='table-row'; b.style.display=open?'none':'table-row'; const a=this.querySelector('.draft-board-arrow'); if(a) a.style.transform=open?'rotate(0deg)':'rotate(180deg)';">
-            <td class="team-name">${currentTeamName(r.owner)} <span class="draft-board-arrow" style="display:inline-block;font-size:9px;transition:transform .15s;color:var(--muted)">&#9662;</span></td>
-            <td class="num-cell" style="font-weight:700">${r.letter} <span class="note">(${r.score.toFixed(1)})</span></td>
-            <td class="num-cell">${r.stillValuable} / ${r.picks}</td>
-            <td class="num-cell">${r.totalValue.toFixed(1)}</td>
-            <td>${r.bestPick.player} <span class="note">(Rd ${r.bestPick.round}${showYearInBestAsset?`, ${r.bestPick.year}`:''} &middot; ${r.bestPick.currentValue.toFixed(1)})</span></td>
-          </tr>
-          <tr style="display:none">
-            <td colspan="5" style="padding:2px 0 12px">
-              <table class="table-compact" style="margin:0">
-                <thead><tr><th class="num-cell">Rd</th><th class="num-cell">Pick</th><th>Player</th><th>Pos</th>${showYearInBestAsset?'<th class="num-cell">Year</th>':''}<th class="num-cell">Value</th></tr></thead>
-                <tbody>
-                  ${picks.map(p=>`<tr>
-                    <td class="num-cell">${p.round}</td>
-                    <td class="num-cell">${p.pick}</td>
-                    <td>${p.player}</td>
-                    <td>${p.position}</td>
-                    ${showYearInBestAsset?`<td class="num-cell">${p.year}</td>`:''}
-                    <td class="num-cell ${p.currentValue>100?'luck-pos':p.currentValue<100?'luck-neg':''}">${p.currentValue.toFixed(1)}</td>
-                  </tr>`).join("")}
-                </tbody>
-              </table>
-            </td>
-          </tr>`;
-        }).join("")}
-      </tbody>
-    </table>
-    </div>
-  `;
-}
-// tabKey: 'live' for the today's-market tab (grade and total value pool
-// every past draft class, priced live), or a specific draft year's number
-// for that season's own frozen-at-season-end grade. Best Asset always comes
-// from the draft class the tab is actually displaying -- the latest class
-// on file (the live tab's own "year," priced live) for the Live tab, or
-// that season's own class for a frozen tab -- never pooled across years,
-// so it never surfaces a different draft year's pick than the one the tab
-// name promises.
-function renderDraftCapitalTabHtml(tabKey){
-  if(tabKey==='live'){
-    const years = draftCapitalGradedYears();
-    const all = years.flatMap(y=>allDraftPicksWithCurrentValue(y));
-    const rows = gradeDraftPicksByOwner(all);
-    const latestDraftYear = years[0];
-    const bestByOwner = {};
-    allDraftPicksWithCurrentValue(latestDraftYear).forEach(p=>{
-      const cur = bestByOwner[p.teamOwner];
-      if(!cur || p.currentValue>cur.currentValue) bestByOwner[p.teamOwner] = p;
-    });
-    const rowsWithLatestBest = rows.map(r=>bestByOwner[r.owner] ? {...r, bestPick: bestByOwner[r.owner]} : r);
-    return renderDraftCapitalGradeTableHtml(rowsWithLatestBest, all, true);
-  }
-  const year = +tabKey;
-  const all = allDraftPicksWithCurrentValue(year, year);
-  return renderDraftCapitalGradeTableHtml(gradeDraftPicksByOwner(all), all, false);
-}
-function renderDraftCapitalGradesHtml(){
-  const years = draftCapitalGradedYears();
-  if(!years.length) return `<p class="note">No draft data to grade yet.</p>`;
-  const liveYear = Math.max(...Object.keys(PLAYER_SCORES).map(Number));
-  const options = [{key:'live', label:`${liveYear} (Live)`}, ...years.map(y=>({key:String(y), label:String(y)}))];
-  return `
-    <div class="chart-toolbar" style="margin-bottom:10px">
-      <span class="note">Season:</span>
-      <select id="capitalYearSelect">${options.map(o=>`<option value="${o.key}">${o.label}</option>`).join("")}</select>
-    </div>
-    <div id="capitalYearWrap">${renderDraftCapitalTabHtml('live')}</div>
-  `;
 }
 
 // Injury / Missed Games Impact -- replaces the old draft-only "Worst Injury
@@ -4500,20 +4328,11 @@ function draftTendencies(id){
 }
 
 
-// The Franchise page's "Draft" grade: blends the production-based grade
-// (draftGradeByOwner -- did each pick outproduce its round at the time)
-// with the Draft Capital career grade above (draftCapitalGradeByOwnerCareer
-// -- is the player each pick turned into still worth something right now),
-// weighted evenly. A GM can win on one and lose on the other -- nailing a
-// Round 8 flyer who's since cratered in value scores well on production,
-// poorly on capital -- so this is meant to reward both finding production
-// AND the asset still holding up today, not just one or the other.
+// The Franchise page's "Draft" grade: the production-based grade (draftGradeByOwner -- did each pick outproduce its round, by points per
+// game in the season it was drafted for). This is a redraft league, so picks are not priced in a dynasty / keeper value market.
 function franchiseDraftGradeFor(id){
   const prodRow = draftGradeByOwner().find(r=>r.owner===id);
-  const prodScore = prodRow ? prodRow.score : 50;
-  const capRow = draftCapitalGradeByOwnerCareer().find(r=>r.owner===id);
-  const capScore = capRow ? capRow.score : 50;
-  const score = Math.max(0, Math.min(100, prodScore*0.5 + capScore*0.5));
-  return { score, letter: letterGrade(score), prodScore, capScore, capLetter: capRow ? capRow.letter : 'N/A' };
+  const score = prodRow ? prodRow.score : 50;
+  return { score, letter: letterGrade(score), prodScore: score };
 }
 

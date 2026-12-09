@@ -238,14 +238,6 @@ function attachPageHandlers(){
     });
   }
 
-  const capitalYearSelect = document.getElementById('capitalYearSelect');
-  if(capitalYearSelect){
-    capitalYearSelect.addEventListener('change', ()=>{
-      const wrap = document.getElementById('capitalYearWrap');
-      if(wrap) wrap.innerHTML = renderDraftCapitalTabHtml(capitalYearSelect.value);
-    });
-  }
-
   const cupHistoryYearSelect = document.getElementById('cupHistoryYearSelect');
   if(cupHistoryYearSelect){
     cupHistoryYearSelect.addEventListener('change', ()=>{
@@ -1037,7 +1029,6 @@ const FEATURE_INDEX = [
   {label:"Team Leaderboards", page:"Analytics", keywords:["leaderboard","rank teams","by season","career stats","compare teams"]},
   {label:"League Leaders by Position", page:"History", subTab:"Records & Awards", keywords:["league leaders","top scorer","best qb","best rb","best wr","best te","season totals"]},
   {label:"Draft Order & Board", page:"Transactions", subTab:"Draft", keywords:["draft","pick"]},
-  {label:"Draft Capital Grades", page:"Transactions", subTab:"Draft", keywords:["draft grade","draft capital","today's value","dynasty value","pick value"]},
   {label:"Games", page:"Games", keywords:["games","trivia","higher or lower","start sit","guess the owner","blind ranking","bracket challenge","arcade","field goal","kicker","mini game"]},
   {label:"Draft Pick Value", page:"Analytics", keywords:["draft grade","steal rate","bust rate","value curve","hit rate"]},
   {label:"Trades", page:"Transactions", subTab:"Trades", keywords:["trade","traded"]},

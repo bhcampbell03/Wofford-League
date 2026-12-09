@@ -345,10 +345,7 @@ function renderSiteMapContent(){
     {page:"History", blurb:"League timeline, league parity over time, season-by-season recaps, career Team Grades, playoff brackets, and weekly box scores.", items:[]},
     {page:"Rivalries", blurb:"One page for head-to-head: compare any two teams, the rivalry network, the full grid, and every series with flagged rivalries.", items:[]},
     {page:"History", subTab:"Records & Awards", blurb:"Records & Awards sub-tab: league records, awards, and league leaders by position.", items:[]},
-    {page:"Transactions", subTab:"Draft", blurb:"Draft sub-tab: Draft Capital Grades, and the draft order/board for every year.", items:[
-      {id:'jump-capital', label:'Draft Capital Grades'},
-      {id:'jump-draft', label:'Draft Board'}
-    ]},
+    {page:"Transactions", subTab:"Draft", blurb:"Draft sub-tab: the draft order and board for every year.", items:[]},
     {page:"Transactions", subTab:"Trades", blurb:"Trades sub-tab: leaderboard, Trade Grades, Trade Network, and every trade on record, filterable by year.", items:[]},
     {page:"Franchise", blurb:"Each franchise's full career page &mdash; grades, rank-over-time, draft history, trade history, and profile. Pick an owner from the dropdown once you're there.", items:[]},
     {page:"Bylaws", blurb:"The Wofford League constitution, article by article.", items:[]}
