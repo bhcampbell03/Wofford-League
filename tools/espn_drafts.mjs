@@ -135,7 +135,7 @@ for (const season of SEASONS) {
   // ---- transactions: one request per scoring period, de-duplicated by id ----
   // First pass asks for waivers, free agents and trades explicitly. If that comes back empty for the
   // whole season, a second pass asks with no filter in case ESPN ignores the filter for this league.
-  const TYPES = ['FREE_AGENT', 'WAIVER', 'WAIVER_ERROR', 'TRADE_ACCEPT', 'TRADE_PROPOSAL', 'TRADE_DECLINE', 'TRADE_VETO', 'TRADE_UPHOLD'];
+  const TYPES = ['FREE_AGENT', 'FREEAGENT', 'WAIVER', 'WAIVER_ERROR', 'TRADE_ACCEPT', 'TRADE_PROPOSAL', 'TRADE_DECLINE', 'TRADE_VETO', 'TRADE_UPHOLD'];
   const seen = new Map();
   const WEEKS = Array.from({ length: 19 }, (_, i) => i);                       // 0 = preseason, 1-18 = NFL weeks
   for (const filtered of [true, false]) {
@@ -162,7 +162,7 @@ for (const season of SEASONS) {
     }
     if (pending.length) gaps.push(`${season}: transactions missing for weeks ${pending.join(',')}`);
     if (authFail) break;
-    if ([...seen.values()].some(t => t.type === 'WAIVER' || t.type === 'FREE_AGENT')) break;
+    if ([...seen.values()].some(t => t.type === 'WAIVER' || t.type === 'FREE_AGENT' || t.type === 'FREEAGENT')) break;
     if (filtered) console.warn(`${stamp()} ${season}: no waiver or free-agent transactions with the filter, retrying without it.`);
   }
   const all = [...seen.values()].filter(t => !t.status || t.status === 'EXECUTED');
@@ -179,7 +179,7 @@ for (const season of SEASONS) {
       const A = tr[0].fromTeamId, B = tr[0].toTeamId;
       trades.push({ id: t.id, date: dateOf(t), week: t.scoringPeriodId || t._wk, teamA: tn(A), teamB: tn(B), idA: A, idB: B,
         sentA: tr.filter(i => i.fromTeamId === A).map(i => nameOf(i.playerId)), sentB: tr.filter(i => i.fromTeamId === B).map(i => nameOf(i.playerId)) });
-    } else if (t.type === 'WAIVER' || t.type === 'FREE_AGENT') {
+    } else if (t.type === 'WAIVER' || t.type === 'FREE_AGENT' || t.type === 'FREEAGENT') {
       const add = items.filter(i => i.type === 'ADD').map(i => nameOf(i.playerId)), drop = items.filter(i => i.type === 'DROP').map(i => nameOf(i.playerId));
       if (!add.length && !drop.length) return;
       const addItem = items.find(i => i.type === 'ADD'), dropItem = items.find(i => i.type === 'DROP');
