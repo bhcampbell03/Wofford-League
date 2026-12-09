@@ -5881,7 +5881,8 @@ function pageAnalytics(){
       {id:'jump-slotcurve', label:'Draft Position Curve'},
       {id:'jump-halves', label:'First vs Second Half'},
       {id:'jump-war', label:'Player WAR'},
-      {id:'jump-warteam', label:'Team WAR'}
+      {id:'jump-warteam', label:'Team WAR'},
+      ...analyticsProjJump()
     ])}
     <div class="section-title">${iconSvg('chart')}Analytics <span class="sub">scoring, luck, charts, leaderboards, and draft value</span></div>
 
@@ -6064,6 +6065,7 @@ function pageAnalytics(){
 
     <div id="jump-warteam" class="section-title" style="margin-top:32px;">${iconSvg('standings')}Team WAR <span class="sub">roster wins above replacement, built up week by week</span></div>
     ${renderWarTeamsHtml()}
+    ${analyticsProjectionsHtml()}
 
     <div class="footnotes">
       <p>Lowest single-game score excludes Week 18 &mdash; rosters sit starters that week, which skews low scores.</p>
@@ -8934,6 +8936,15 @@ function projBeatersHtml(year){
     <div class="card" style="padding:12px 16px"><div class="rr-h">Biggest misses</div><ol style="margin:6px 0 0 18px;padding:0;font-size:13px;line-height:1.6">${low.map(li).join('')}</ol></div></div>`;
 }
 
+function analyticsProjYear(){
+  const ys = Object.keys(typeof LGX!=="undefined"?LGX:{}).map(Number).sort((a,b)=>b-a);
+  return ys.find(y=>{ try{ return !!projAccuracyHtml(y); }catch(e){ return false; } }) || null;
+}
+function analyticsProjJump(){ return analyticsProjYear()==null ? [] : [{id:'jump-cs-proj',label:'Projections'},{id:'jump-cs-beaters',label:'Projection Beaters'}]; }
+function analyticsProjectionsHtml(){
+  const y = analyticsProjYear(); if(y==null) return '';
+  return projAccuracyHtml(y) + projBeatersHtml(y);
+}
 // Home page: a short recap of the latest scored week.
 function homeRecapCardHtml(){
   const rs = homeRecentScores(); if(!rs) return '';
@@ -21146,7 +21157,8 @@ const AH_FEATURES = [
   {key:'whatif',  icon:'trade',    title:'Schedule What-If',  blurb:'Replay a season on any other team\'s schedule and see which records came from the schedule and which from the team.', years:false, secs:[['jump-whatif','Schedule What-If']]},
   {key:'slotcurve', icon:'draft',  title:'Draft Position Curve', blurb:'Where each draft slot finished: every team-season as a dot, the average by slot, and how strongly slot predicts the standings.', years:false, secs:[['jump-slotcurve','Draft Position Curve']]},
   {key:'halves',  icon:'timeline', title:'First Half vs Second Half', blurb:'Which owners surge after the midpoint and which fade, by win percentage and points per game across every season.', years:false, secs:[['jump-halves','First Half vs Second Half']]},
-  {key:'war',     icon:'power',    title:'WAR',               blurb:'Wins above replacement for every starter and every roster, on a baseball-style scale, with team totals built up week by week.', years:false, secs:[['jump-war','Player WAR'],['jump-warteam','Team WAR']]}
+  {key:'war',     icon:'power',    title:'WAR',               blurb:'Wins above replacement for every starter and every roster, on a baseball-style scale, with team totals built up week by week.', years:false, secs:[['jump-war','Player WAR'],['jump-warteam','Team WAR']]},
+  {key:'proj',    icon:'target',   title:'Projections',       blurb:"How each lineup scored against ESPN's projection, with the biggest single-game beats and misses of the season.", years:false, secs:[['jump-cs-proj','Projection Accuracy'],['jump-cs-beaters','Projection Beaters']]}
 ];
 const AH_ABOUT = {
   charts:{text:"Season-long visuals for comparing teams at a glance. Use it to see who has been lucky or unlucky with the schedule, how each team's standing has moved week by week, how the power rankings compare, how points scored stack up against points allowed, and how any team's strengths look on the radar. Every chart follows the season or year range chosen above, and hovering a point shows the exact number."},
