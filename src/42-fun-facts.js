@@ -1370,8 +1370,10 @@ function computeLastPlaceRace(year, sims){
     const wins = {}; st.forEach(r=>{ wins[r.owner]=r.w; });
     games.forEach(g=>{ if(Math.random()<g.p) wins[g.a]++; else wins[g.b]++; });
     const min = Math.min(...st.map(r=>wins[r.owner]));
-    const tied = st.filter(r=>wins[r.owner]===min).sort((x,y)=>x.pf-y.pf); // tie: fewer points scored finishes lower
-    cnt[tied[0].owner]++;
+    // League loser rule (Bylaws Article VI): a tie for the worst record is settled by the losers bracket, never by points scored.
+    // That bracket isn't played yet, so a tie is split evenly among the tied teams.
+    const tied = st.filter(r=>wins[r.owner]===min);
+    tied.forEach(r=>{ cnt[r.owner] += 1/tied.length; });
   }
   const lastWins = Math.min(...st.map(r=>r.w));
   return st.map(r=>{
@@ -1380,7 +1382,7 @@ function computeLastPlaceRace(year, sims){
       return {w:g.w, opp, pw};
     });
     return {owner:r.owner, w:r.w, l:r.l, pf:r.pf, pa:r.pa, pLast:cnt[r.owner]/sims, back:r.w-lastWins, opps};
-  }).sort((a,b)=>b.pLast-a.pLast || a.w-b.w || a.pf-b.pf);
+  }).sort((a,b)=>b.pLast-a.pLast || a.w-b.w || a.l-b.l);
 }
 function renderPlayoffRaceStripHtml(year){
   const ck = year + ':' + (MATCHUPS[year]||[]).length;
@@ -1421,7 +1423,7 @@ function renderLastPlaceRaceHtml(year){
       <td style="font-size:11px;vertical-align:top">${r.opps.length ? r.opps.map(o=>`<span style="white-space:nowrap">Wk ${o.w} ${currentTeamName(o.opp)} <b>${Math.round(o.pw*100)}%</b></span>`).join(' &middot; ') : '<span class="note">season complete</span>'}</td>
     </tr>`).join('')}
   </tbody></table>
-  <p class="note" style="margin-top:6px;font-size:10.5px">Chance to finish with the worst regular-season record, from 6,000 simulated finishes. A tie for worst goes to the team with fewer points scored (the real tiebreaker is the losers bracket). (+N W) is how many wins above the current last-place team.</p>`;
+  <p class="note" style="margin-top:6px;font-size:10.5px">Chance to finish with the worst regular-season record, from 6,000 simulated finishes. A tie for worst is settled by the losers bracket, not points scored (Bylaws Article VI). That bracket hasn't been played, so a tie is split evenly among the tied teams. (+N W) is how many wins above the current last-place team.</p>`;
 }
 function fillDashboardRaces(year){
   const a = document.getElementById('dashPlayoffRace'), b = document.getElementById('dashLastPlace');
