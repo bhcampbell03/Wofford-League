@@ -1131,6 +1131,40 @@ if(typeof MATCHUPS==="undefined"){
 .gm-link{background:none;border:0;padding:0;margin:0 6px;color:var(--gold-deep,#8a6d0b);text-decoration:underline;font:inherit;font-size:12.5px;cursor:pointer}
 
 </style>
+<style id="mobile-rev">
+.m-chips,.m-menu{display:none}
+@media (max-width:640px){
+  @supports (font: -apple-system-body){ html{font:-apple-system-body} }
+  body{font-size:.94rem}
+  .ticker-wrap,.jtooltip{display:none !important}
+  [data-tip]{cursor:default;border-bottom:none}
+  .ah-tile[data-ah="lab"],.ah-tile[data-ah="finder"],.jump-nav a[href="#jump-statslab"],.jump-nav a[href="#jump-finder"]{display:none !important}
+  .holiday-fx{display:none !important}
+  .m-menu{display:flex;align-items:center;justify-content:center;width:40px;height:40px;margin-left:auto;background:none;border:1px solid var(--line);border-radius:10px;color:inherit;cursor:pointer}
+  .m-menu.on{background:#886E4C;color:#fff;border-color:#886E4C}
+  .m-chips{display:flex;gap:8px;overflow-x:auto;padding:10px 12px 4px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .m-chips::-webkit-scrollbar{display:none}
+  .m-chip{flex:0 0 auto;border:1px solid var(--line,#DCDCDC);border-radius:999px;padding:8px 15px;background:#fff;color:inherit;font:inherit;font-weight:700;font-size:.82rem;cursor:pointer;white-space:nowrap}
+  .m-chip.on{background:#886E4C;color:#fff;border-color:#886E4C}
+  .chart-toolbar{display:flex;flex-wrap:nowrap;overflow-x:auto;gap:6px;scrollbar-width:none}
+  .chart-toolbar::-webkit-scrollbar{display:none}
+  .chart-toolbar .toggle-btn{flex:0 0 auto;white-space:nowrap}
+  table.m-stack,table.m-stack tbody,table.m-stack tr,table.m-stack td{display:block;width:100% !important;box-sizing:border-box}
+  table.m-stack{min-width:0 !important;border:0}
+  table.m-stack thead{display:none}
+  table.m-stack tr{border:1px solid var(--line,#DCDCDC);border-radius:10px;margin:0 0 8px;padding:6px 12px;background:#fff}
+  table.m-stack td{display:flex;justify-content:space-between;align-items:baseline;gap:14px;padding:4px 0;border:0 !important;text-align:right;white-space:normal}
+  table.m-stack td::before{content:attr(data-label);flex:0 0 auto;max-width:48%;font-weight:700;font-size:.72rem;letter-spacing:.02em;text-transform:uppercase;color:var(--muted,#6b6b6b);text-align:left}
+  table.m-stack td:first-child{justify-content:flex-start;text-align:left;font-weight:700;border-bottom:1px solid var(--line,#DCDCDC) !important;padding-bottom:6px;margin-bottom:3px}
+  table.m-stack td:first-child::before{display:none}
+  table.m-stack td:empty{display:none}
+  table.m-cap tbody tr:nth-child(n+6){display:none}
+  table.m-scroll th:first-child,table.m-scroll td:first-child{position:sticky;left:0;z-index:1;background:#fff}
+  .m-more{margin:6px 0 14px}
+  #mChartPop{position:fixed;z-index:200;max-width:200px;padding:7px 10px;border-radius:8px;background:#222;color:#fff;font-size:.78rem;line-height:1.35;pointer-events:none;display:none}
+  .hc-ask{min-height:300px}
+}
+</style>
 </head>
 <body>
 
@@ -1141,6 +1175,7 @@ if(typeof MATCHUPS==="undefined"){
       <span id="brandText">WOFFORD LEAGUE</span>
     </div>
     <div class="topbar-spacer"></div>
+    <button type="button" class="m-menu" id="mobileMenuBtn" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button>
     <a class="top-link" id="glossaryLink" href="#/glossary" onclick="currentPage='Glossary';renderNav();renderPage();window.scrollTo(0,0);return false;">Glossary</a>
     <a class="top-link" id="bylawsLink" href="#/bylaws" onclick="currentPage='Bylaws';renderNav();renderPage();window.scrollTo(0,0);return false;">Bylaws</a>
     <div class="search-wrap">
@@ -1151,6 +1186,7 @@ if(typeof MATCHUPS==="undefined"){
   <nav class="tabs" id="tabs"></nav>
 </header>
 
+<div class="m-chips" id="mChips"></div>
 <main class="wrap" id="app"></main>
 <button id="backToTop" title="Back to top" aria-label="Back to top">&#9650;</button>
 
@@ -3710,6 +3746,7 @@ function renderNav(){
     btn.addEventListener("click",()=>{ currentPage=btn.dataset.page; renderNav(); renderPage(); window.scrollTo(0,0); });
   });
   renderMobileTabbar();
+  try{ renderMobileChips(); }catch(e){}
 }
 
 // Mobile bottom tab bar -- a genuinely different nav for small screens rather
@@ -3717,24 +3754,26 @@ function renderNav(){
 // button that opens a sheet for the rest of the pages. Hidden above 640px
 // (the desktop nav.tabs row is used there instead); see the CSS media query.
 const MOBILE_PRIMARY_PAGES = ["Home","Current Season","Analytics","Franchise"];
+const MOBILE_TABS = [
+  {label:'Home', target:'Home', pages:['Home'], icon:'Home'},
+  {label:'Season', target:'Current Season', pages:['Dashboard','Current Season','Odds','Playoffs'], icon:'Current Season'},
+  {label:'Analytics', target:'Analytics', pages:['Analytics'], icon:'Analytics'},
+  {label:'History', target:'History', pages:['History'], icon:'History'}
+];
+function mobileMenuPages(){ const used = MOBILE_TABS.flatMap(t=>t.pages); return PAGES.filter(p=>!used.includes(p)); }
 function renderMobileTabbar(){
   const bar = document.getElementById("mobileTabbar");
   if(!bar) return;
-  const morePages = PAGES.filter(p=>!MOBILE_PRIMARY_PAGES.includes(p));
-  const moreActive = morePages.includes(currentPage);
-  bar.innerHTML = `
-    ${MOBILE_PRIMARY_PAGES.map(p=>`<button data-page="${p}" class="${p===currentPage?'active':''}"><svg class="nav-icon" viewBox="0 0 24 24">${NAV_ICONS[p]||''}</svg><span>${NAV_LABELS[p]||p}</span></button>`).join("")}
-    <button id="mobileMoreBtn" class="${moreActive?'active':''}"><svg class="nav-icon" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg><span>More</span></button>
-  `;
-  bar.querySelectorAll("button[data-page]").forEach(btn=>{
+  bar.innerHTML = MOBILE_TABS.map(t=>`<button data-mtab="${t.target}" class="${t.pages.includes(currentPage)?'active':''}"><svg class="nav-icon" viewBox="0 0 24 24">${NAV_ICONS[t.icon]||''}</svg><span>${t.label}</span></button>`).join("");
+  bar.querySelectorAll("button[data-mtab]").forEach(btn=>{
     btn.addEventListener("click", ()=>{
-      currentPage = btn.dataset.page; if(currentPage==="Franchise") _hubOwnerId = null;
+      currentPage = btn.dataset.mtab;
       closeMobileMoreSheet();
       renderNav(); renderPage(); window.scrollTo(0,0);
     });
   });
-  const moreBtn = document.getElementById("mobileMoreBtn");
-  if(moreBtn) moreBtn.addEventListener("click", ()=> toggleMobileMoreSheet(morePages));
+  const mb = document.getElementById("mobileMenuBtn");
+  if(mb) mb.classList.toggle("on", mobileMenuPages().includes(currentPage));
 }
 function toggleMobileMoreSheet(morePages){
   const sheet = document.getElementById("mobileMoreSheet");
@@ -20894,6 +20933,7 @@ function applySeasonSkin(){
 applySeasonSkin();
 // Trades and waiver moves pulled by tools/espn_drafts.mjs (transactions_extra.js).
 const WAIVER_MOVES = [];
+const IMPORT_ESPN_TRADES_FROM = 2026;
 if(typeof TRANSACTIONS_EXTRA!=="undefined"){
   const _tn = n=>String(n).toLowerCase().replace(/\s*\(.*?\)\s*/g,'').replace(/[^a-z]/g,'');
   // Owner from the team name, or failing that from ESPN's team id (ids never change when a team is renamed).
@@ -20901,7 +20941,8 @@ if(typeof TRANSACTIONS_EXTRA!=="undefined"){
   const _own = (y,name,id)=>{ let o = ownerForTeam(y,name); if(!o && id!=null && typeof TEAM_IDS!=="undefined" && TEAM_IDS[y] && TEAM_IDS[y][id]) o = ownerForTeam(y,TEAM_IDS[y][id]); if(!o) _unmappedTx++; return o; };
   Object.keys(TRANSACTIONS_EXTRA).forEach(y=>{
     const e = TRANSACTIONS_EXTRA[y]||{};
-    (e.trades||[]).forEach(t=>{
+    // 2024-2025 trades come only from the screenshots entered by hand in TRADES; ESPN's trade log is used from 2026 on.
+    (+y>=IMPORT_ESPN_TRADES_FROM ? (e.trades||[]) : []).forEach(t=>{
       const a = _own(+y,t.teamA,t.idA), b = _own(+y,t.teamB,t.idB); if(!a||!b) return;
       const names = new Set([...(t.sentA||[]),...(t.sentB||[])].map(_tn));
       const dup = TRADES.some(x=>x.year===+y && ((x.teamA===a&&x.teamB===b)||(x.teamA===b&&x.teamB===a)) && [...(x.sentA||[]),...(x.sentB||[])].some(n=>names.has(_tn(n))));
@@ -21121,6 +21162,7 @@ setupSearch();
 // no room above (e.g. a sticky table header near the top of the viewport).
 function setupDataTipTooltips(){
   let tipEl = null;
+  const _noTips = ()=>window.matchMedia && window.matchMedia('(max-width:640px)').matches;
   function ensureTip(){
     if(!tipEl){
       tipEl = document.createElement("div");
@@ -21153,6 +21195,7 @@ function setupDataTipTooltips(){
   }
   function hideTip(){ if(tipEl) tipEl.style.display = "none"; }
   document.addEventListener("mouseover", e=>{
+    if(_noTips()) return;
     const t = e.target.closest("[data-tip]");
     if(t) showTip(t);
   });
@@ -21218,6 +21261,77 @@ function collapseSections(app){
     });
   });
 }
+
+/* ---- Phone layout (640px and under): sub-page chips, stacked table cards, top-5 rows, tap popovers for chart points ---- */
+const _isPhone = ()=>!!(window.matchMedia && window.matchMedia('(max-width:640px)').matches);
+function renderMobileChips(){
+  const el = document.getElementById('mChips'); if(!el) return;
+  let html = '';
+  if(_isPhone()){
+    if(['Dashboard','Current Season','Odds','Playoffs'].includes(currentPage)){
+      const items = [['Dashboard','Dashboard'],['Current Season','Current Season'],...(typeof SHOW_ODDS!=="undefined"&&SHOW_ODDS?[['Odds','Odds']]:[]),['Playoffs','Playoffs']];
+      html = items.map(([pg,l])=>`<button type="button" class="m-chip${pg===currentPage?' on':''}" data-mpage="${pg}">${l}</button>`).join('');
+    } else if(currentPage==='Analytics' && typeof AH_FEATURES!=="undefined"){
+      const open = window.AH && window.AH.open;
+      html = `<button type="button" class="m-chip${!open?' on':''}" data-mah="">All</button>` + AH_FEATURES.filter(f=>!['lab','finder'].includes(f.key)).map(f=>`<button type="button" class="m-chip${open===f.key?' on':''}" data-mah="${f.key}">${f.title}</button>`).join('');
+    }
+  }
+  el.innerHTML = html; el.style.display = html ? 'flex' : 'none';
+}
+document.addEventListener('click', e=>{
+  const c = e.target.closest('.m-chip');
+  if(c){
+    if(c.dataset.mpage){ currentPage = c.dataset.mpage; renderNav(); renderPage(); window.scrollTo(0,0); return; }
+    if(c.dataset.mah!==undefined){
+      const key = c.dataset.mah;
+      if(key==='') { const back = document.querySelector('.ah-back'); if(back) back.click(); }
+      else { const tile = document.querySelector(`.ah-tile[data-ah="${key}"]`); if(tile) tile.click(); }
+      window.scrollTo(0,0); setTimeout(renderMobileChips,60); return;
+    }
+  }
+  if(e.target.closest('#mobileMenuBtn')){ toggleMobileMoreSheet(mobileMenuPages()); return; }
+  // tap a chart point (SVG titles) to read its details
+  if(_isPhone()){
+    let txt = null; const svg = e.target.closest('svg');
+    if(svg){ let n = e.target; while(n && n!==svg.parentNode){ const ti = [...(n.children||[])].find(x=>x.tagName && x.tagName.toLowerCase()==='title'); if(ti){ txt = ti.textContent; break; } n = n.parentNode; } }
+    let pop = document.getElementById('mChartPop');
+    if(!txt){ if(pop) pop.style.display='none'; return; }
+    if(!pop){ pop = document.createElement('div'); pop.id='mChartPop'; document.body.appendChild(pop); }
+    pop.textContent = txt; pop.style.display='block';
+    const x = Math.min(Math.max(8, e.clientX-80), window.innerWidth-200);
+    pop.style.left = x+'px'; pop.style.top = Math.max(8, e.clientY-64)+'px';
+    clearTimeout(pop._t); pop._t = setTimeout(()=>{ pop.style.display='none'; }, 4000);
+  }
+});
+function mobilizeTables(app){
+  if(!_isPhone()) return;
+  app.querySelectorAll('table').forEach(tb=>{
+    if(tb.dataset.mob) return; tb.dataset.mob = '1';
+    const heads = tb.querySelectorAll('thead tr');
+    const rows = [...tb.querySelectorAll('tbody tr')];
+    const n = heads.length ? heads[0].children.length : 0;
+    const skip = tb.id==='standingsTable' || tb.closest('.heatmap-wrap, .no-collapse, .no-stack, .report-card, .trading-card, .tg-detail-panel')
+      || tb.querySelector('.playoff-line-row, tr[class*="detail"], tr[class*="toggle"]');
+    const spans = tb.querySelector('[colspan],[rowspan]');
+    if(!skip && !spans && heads.length===1 && n>=2 && n<=9 && rows.length){
+      const labels = [...heads[0].children].map(h=>h.textContent.trim());
+      rows.forEach(r=>[...r.children].forEach((c,i)=>{ if(c.tagName==='TD') c.setAttribute('data-label', labels[i]||''); }));
+      tb.classList.add('m-stack'); tb.dataset.colsDone = 'skip';
+    } else if(n>9){ tb.classList.add('m-scroll'); }
+    if(!skip && rows.length>6){
+      tb.classList.add('m-cap');
+      const wrap = tb.closest('.table-wrap') || tb;
+      const btn = document.createElement('button'); btn.type='button'; btn.className='cols-toggle no-print m-more';
+      const label = ()=> tb.classList.contains('m-cap') ? `Show all ${rows.length} rows` : 'Show top 5';
+      btn.textContent = label();
+      btn.addEventListener('click', ()=>{ tb.classList.toggle('m-cap'); btn.textContent = label(); });
+      wrap.parentNode.insertBefore(btn, wrap.nextSibling);
+    }
+  });
+}
+(function(){ let q = false; const run = ()=>{ q = false; const app = document.getElementById('app'); if(app) mobilizeTables(app); };
+  const app = document.getElementById('app'); if(app && window.MutationObserver) new MutationObserver(()=>{ if(!q){ q = true; requestAnimationFrame(run); } }).observe(app,{childList:true,subtree:true}); })();
+
 function collapseWideTables(app){
   app.querySelectorAll('table.sortable, table.table-compact').forEach(tb=>{
     if(tb.dataset.colsDone) return;
@@ -21426,7 +21540,7 @@ function analyticsHubInit(app){
   syncLinked();
 }
 function polishPage(app){
-  collapseSections(app); if(currentPage==='Analytics') analyticsHubInit(app); collapseWideTables(app); animateNumbers(app); updateJumpNavOffset(); updateJumpNavSpy();
+  collapseSections(app); if(currentPage==='Analytics') analyticsHubInit(app); mobilizeTables(app); collapseWideTables(app); renderMobileChips(); animateNumbers(app); updateJumpNavOffset(); updateJumpNavSpy();
 }
 (function(){
   let ticking=false;
