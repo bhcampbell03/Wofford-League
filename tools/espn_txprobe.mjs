@@ -47,6 +47,11 @@ for (const y of SEASONS) {
   const trade = [...seen.values()].filter(t => /TRADE/.test(t.type || '')).slice(0, 3);
   out.push(`- Trade-type records in C: ${[...seen.values()].filter(t => /TRADE/.test(t.type || '')).length}`);
   trade.forEach(t => out.push('  - sample: ' + JSON.stringify({ type: t.type, status: t.status, wk: t._wk, scoringPeriodId: t.scoringPeriodId, items: (t.items || []).slice(0, 4).map(i => ({ type: i.type, from: i.fromTeamId, to: i.toTeamId })) })));
+  // E: every non-cancelled trade record, compact, so the chain proposal -> accept can be read
+  const short = v => v ? String(v).slice(0, 6) : '-';
+  const tr = [...seen.values()].filter(t => /TRADE/.test(t.type || '') && t.status !== 'CANCELED').sort((x, y) => (x.proposedDate || 0) - (y.proposedDate || 0));
+  out.push(`- E non-cancelled trade records (${tr.length}); keys on a TRADE_ACCEPT: ${JSON.stringify(Object.keys((tr.find(t => t.type === 'TRADE_ACCEPT') || {})))}`);
+  tr.slice(0, 70).forEach(t => out.push(`  - ${t.type}/${t.status} id=${short(t.id)} rel=${short(t.relatedTransactionId)} sp=${t.scoringPeriodId} prop=${t.proposedDate ? new Date(t.proposedDate).toISOString().slice(0, 10) : '-'} proc=${t.processDate ? new Date(t.processDate).toISOString().slice(0, 10) : '-'} items=${(t.items || []).length} team=${t.teamId} ${(t.items || []).slice(0, 2).map(i => i.fromTeamId + '>' + i.toTeamId + ':' + i.playerId).join(' ')}`));
   out.push('');
 }
 writeFileSync('txprobe.md', out.join('\n') + '\n');
