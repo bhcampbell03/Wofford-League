@@ -623,7 +623,6 @@ function pageHome(){
   const champs = CHAMPIONS.slice().sort((a,b)=>b.year-a.year);
   const latest = champs[0];
   const latestTeam = SEASONS[latest.year].find(x=>x.owner===latest.owner);
-  const losers = champs.map(c=>({year:c.year, t:seasonLoser(c.year)})).filter(x=>x.t);
   const slides = homeCoverSlides();
   const rs = homeRecentScores();
   const code = id => TEAM_CODES[id] || String(id||'?').toUpperCase();
@@ -648,23 +647,19 @@ function pageHome(){
             <div class="hc-ctl"><span class="hc-count" id="hcCount">1 / ${slides.length}</span><button type="button" class="hc-arr" id="hcPrev" aria-label="Previous story">&lsaquo;</button><button type="button" class="hc-arr" id="hcNext" aria-label="Next story">&rsaquo;</button></div>
             <div class="hc-dots" id="hcDots">${slides.map((_,i)=>`<span class="${i===0?'on':''}"></span>`).join("")}</div>
           </div>
-          <div class="hc-wall"><div class="hc-sh">Wall of Shame</div>
+          <div class="hc-wall"><div class="hc-sh">Recent Winners</div>
           <div class="hc-shame">
-            ${losers.map(x=>`<div class="hc-sc"><div class="y">${x.year}</div>${teamIcon(x.t.owner,64)}<div class="t">${x.t.team}</div><div class="r">${x.t.w}-${x.t.l} &middot; last place</div></div>`).join("")}
+            ${champs.map(c=>{ const t = SEASONS[c.year].find(x=>x.owner===c.owner); return `<div class="hc-sc"><div class="y">${c.year}</div>${teamIcon(c.owner,64)}<div class="t">${t.team}</div><div class="r">league champion</div></div>`; }).join("")}
           </div></div>
         </div>
         <div class="hc-rail">
-          <h3>Recent Winners</h3>
-          ${champs.map(c=>{ const t = SEASONS[c.year].find(x=>x.owner===c.owner); return `<div class="hc-it">${teamIcon(c.owner,44)}<div><small>${c.year} league champion</small>${t.team}</div></div>`; }).join("")}
-          ${seasonBannerHtml()}
-          ${homeRecapCardHtml()}
-          ${storylinesCardHtml(6)}
-          <div class="hc-explore"><a href="#/history/records-and-awards">Records</a><a href="#/transactions/trades">Trades</a><a href="#/analytics">Analytics</a></div>
           <div class="hc-ask" id="askPanel">
             <div class="ask-head"><span>Ask the League</span></div>
             <div id="askLog" class="ask-log"><div class="ask-empty">Ask about anything in league history</div></div>
             <div class="ask-row"><input id="askInput" type="text" placeholder="Ask about anything in league history" autocomplete="off"><button type="button" onclick="askLeagueRun()">Ask</button></div>
           </div>
+          ${seasonBannerHtml()}
+          ${homeRecapCardHtml()}
         </div>
       </div>
     </div>
@@ -672,10 +667,16 @@ function pageHome(){
 }
 function fitHomeCover(){
   const pg = document.querySelector(".hc-pg"); if(!pg) return;
-  if(window.innerWidth<=860){ pg.style.height=""; return; }
+  const rail = pg.querySelector(".hc-rail"), extras = rail ? [...rail.children].filter(c=>c.id!=="askPanel").reverse() : [];
+  if(window.innerWidth<=860){ pg.style.height=""; extras.forEach(c=>{ c.style.display=""; }); if(rail) rail.style.overflow=""; return; }
   const top = pg.getBoundingClientRect().top + window.scrollY;
   const f = document.querySelector("footer");
   pg.style.height = Math.max(window.innerHeight - top - (f?f.offsetHeight:0) - 26, 400) + "px";
+  // Desktop Home never scrolls: the chatbot keeps its place and the cards under it drop out, last one first, when they do not fit.
+  if(rail){ rail.style.overflow = "hidden"; extras.forEach(c=>{ c.style.display=""; });
+    const ask = document.getElementById("askPanel");
+    for(const c of extras){ if(rail.scrollHeight <= rail.clientHeight + 1) break; c.style.display = "none"; }
+  }
 }
 if(!window._hcFitBound){ window._hcFitBound = true; window.addEventListener("resize",()=>{ if(currentPage==="Home") fitHomeCover(); }); }
 function initHomeCarousel(){

@@ -1776,6 +1776,7 @@ function pageAnalytics(){
   const currentAnalyticsYear = Math.max(...allAnalyticsYears);
 
   return `
+    ${storylinesCardHtml(8)}
     ${renderJumpNav([
       {id:'jump-charts', label:'Charts'},
       {id:'jump-scoringluck', label:'Scoring & Luck'},
