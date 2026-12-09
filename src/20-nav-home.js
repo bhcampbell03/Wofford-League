@@ -103,9 +103,9 @@ function pageHistoryHub(){
 
 function pageTransactions(){
   return `
-    <div id="jump-gmrisk" class="section-title">${iconSvg('draft')}GM Risk Archetype <span class="sub">draft-pick volatility &times; trade activity, relative to the league</span></div>
-    ${renderGMRiskArchetypeHtml()}
     ${renderSubTabBarHtml("transactions", draftRoomOpen() ? ["Draft","Trades","Waivers","Draft Room"] : ["Draft","Trades","Waivers"], _transactionsSubTab)}
+    ${_transactionsSubTab==="Draft Room" ? "" : `    <div id="jump-gmrisk" class="section-title">${iconSvg('draft')}GM Risk Archetype <span class="sub">draft-pick volatility &times; trade activity, relative to the league</span></div>
+    ${renderGMRiskArchetypeHtml()}`}
     ${_transactionsSubTab==="Draft Room" && draftRoomOpen() ? draftRoomHtml() : _transactionsSubTab==="Draft" || _transactionsSubTab==="Draft Room" ? pageDraftTrades() : _transactionsSubTab==="Waivers" ? pageWaivers() : pageTrades()}
   `;
 }

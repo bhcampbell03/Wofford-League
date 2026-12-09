@@ -722,7 +722,8 @@ function seasonIcs(){
   lines.push('END:VCALENDAR'); return lines.join('\r\n');
 }
 function seasonDownloadIcs(){ const blob = new Blob([seasonIcs()], {type:'text/calendar'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'wofford-league-calendar.ics'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500); }
-function draftRoomOpen(){ try{ if(/[?&]draftroom=1/.test(location.search)) return true; }catch(e){} const k = seasonPhase().key; return k==='offseason' || k==='preseason'; }
+function draftRoomLive(){ const k = seasonPhase().key; return k==='offseason' || k==='preseason'; }
+function draftRoomOpen(){ return true; }
 function seasonBannerHtml(){
   let ph, ev; try{ ph = seasonPhase(); ev = seasonEvents(); }catch(e){ return ''; }
   const next = ev.slice(0,4);
@@ -750,6 +751,7 @@ function draftRoomHtml(){
   const rounds = {}; Object.keys(DRAFTS).forEach(y=>(DRAFTS[y].picks||[]).forEach(p=>{ const r = rounds[p.round]=rounds[p.round]||{n:0,QB:0,RB:0,WR:0,TE:0,K:0,'D/ST':0}; r.n++; if(r[p.position]!=null) r[p.position]++; }));
   const posShare = Object.keys(rounds).map(Number).sort((a,b)=>a-b).slice(0,10).map(r=>{ const x = rounds[r], pc = k=>Math.round(x[k]/x.n*100)+'%'; return [r, pc('QB'), pc('RB'), pc('WR'), pc('TE'), pc('K')+' / '+pc('D/ST')]; });
   return `<div class="section-title">Draft Room <span class="sub">${nextYear} draft prep, built from the three drafts on record</span></div>
+    ${draftRoomLive()?'':'<div class="note" style="margin:6px 0 10px"><b>Preview.</b> The Draft Room is open to everyone from the offseason; until then the pool ranks players by their 2026 points.</div>'}
   <div class="card" style="padding:12px 16px">
     <p style="margin:0 0 6px">Draft position for ${nextYear} comes from the March Madness bracket pool (Article VII): the pool winner picks a slot first, then each team has 24 hours from the prior selection. Until it is set, use the tools below to plan for any slot.</p>
     <p class="note" style="margin:0">Player values below are ${pool.length?'the ' + Object.keys(EXTRAS.pre).sort().pop() + ' season points':'not loaded yet'}. Next year's ADP is added when ESPN opens the new season.</p>
