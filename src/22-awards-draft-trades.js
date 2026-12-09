@@ -548,6 +548,7 @@ function pageDraftTrades(){
       <select id="draftYearSelect">${years.map(y=>`<option value="${y}">${y}</option>`).join("")}</select>
     </div>
     <div id="draftYearWrap">${renderDraftYearHtml(defaultYear)}</div>
+    ${draftSlotValueHtml()}
   `;
 }
 

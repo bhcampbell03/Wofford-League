@@ -204,7 +204,7 @@ function waiverValueData(){
           if(!best || r.pts>best.pts) best = r;
         }
       }
-      adds.push({owner:m.owner, year:m.year, week:m.week, name, found:list.length>0, weeks, starts, pts, par, best});
+      adds.push({owner:m.owner, year:m.year, week:m.week, date:m.date||null, type:m.type||null, pos:(list[0]&&list[0].pos)||null, name, found:list.length>0, weeks, starts, pts, par, best});
     });
   });
   const by = {};
@@ -293,88 +293,15 @@ function dynastyHtml(){
 }
 
 // ---- Franchise Grade v2: eight graded categories on a curve, with a plain-language reason ----
-const FG_CATS = [
-  {key:'results',  label:'Results',     w:22, tip:'Win percentage and average finish.'},
-  {key:'playoffs', label:'Playoffs',    w:20, tip:'Playoff trips, semifinals and titles.'},
-  {key:'scoring',  label:'Scoring',     w:14, tip:'Average points per game.'},
-  {key:'consistency', label:'Consistency', w:6, tip:'How steady the weekly score is. Lower swings grade higher.'},
-  {key:'drafting', label:'Drafting',    w:10, tip:'Draft class grade.'},
-  {key:'waivers',  label:'Waivers',     w:6, tip:'Points over replacement from pickups.'},
-  {key:'trades',   label:'Trades',      w:6, tip:'Net points over replacement from trades.'},
-  {key:'lineup',   label:'Lineup',      w:10, tip:'Share of the best possible lineup actually started.'}
-];
-let _fgCache = null;
-function luckByOwner(){
+function luckByOwner(year){
   const out = {}, wk = {};
-  allGamesForLow().filter(g=>!g.playoff&&typeof g.sA==='number'&&typeof g.sB==='number'&&g.sA>0&&g.sB>0).forEach(g=>{ const k=g.year+'|'+g.week; (wk[k]=wk[k]||[]).push(g); });
+  allGamesForLow().filter(g=>(!year||g.year===year)&&!g.playoff&&typeof g.sA==='number'&&typeof g.sB==='number'&&g.sA>0&&g.sB>0).forEach(g=>{ const k=g.year+'|'+g.week; (wk[k]=wk[k]||[]).push(g); });
   Object.values(wk).forEach(gs=>{
     const all = []; gs.forEach(g=>{ all.push(g.sA, g.sB); });
     gs.forEach(g=>[[g.oA,g.sA,g.sB],[g.oB,g.sB,g.sA]].forEach(([o,s,opp])=>{ if(!o||o==='rm2') return; const exp = all.filter(x=>x<s).length/(all.length-1); const act = s>opp?1:s===opp?0.5:0; out[o] = (out[o]||0) + act - exp; }));
   });
   return out;
 }
-function franchiseGradesV2(){
-  if(_fgCache) return _fgCache;
-  const years = Object.keys(SEASONS).map(Number);
-  const ids = allOwnerIdsSorted().filter(id=>id!=='rm2' && years.some(y=>SEASONS[y].some(t=>t.owner===id)));
-  const games = allGamesForLow().filter(g=>!g.playoff&&typeof g.sA==='number'&&typeof g.sB==='number'&&g.sA>0&&g.sB>0);
-  const sc = {}; games.forEach(g=>{ if(g.oA) (sc[g.oA]=sc[g.oA]||[]).push(g.sA); if(g.oB) (sc[g.oB]=sc[g.oB]||[]).push(g.sB); });
-  const draftRows = draftGradeByOwner(); const wv = waiverValueData(); const bench = {}; benchPointsLeftByOwner().forEach(r=>{ bench[r.owner]=r; });
-  const raw = {};
-  ids.forEach(id=>{
-    const seasons = years.map(y=>SEASONS[y].find(t=>t.owner===id)).filter(Boolean);
-    const w = seasons.reduce((a,t)=>a+t.w,0), l = seasons.reduce((a,t)=>a+t.l,0);
-    const avgRank = seasons.reduce((a,t)=>a+t.rank,0)/seasons.length;
-    const titles = seasons.reduce((a,t)=>a+t.titles,0);
-    const r = {};
-    r.results = 0.55*(w/(w+l||1)) + 0.45*((12-avgRank)/11);
-    r.playoffs = 0.45*playoffAppearanceRate(id) + 0.25*semifinalAppearanceRate(id) + 0.30*Math.min(titles,2)/2;
-    const s = sc[id]||[];
-    if(s.length){ const m = s.reduce((a,b)=>a+b,0)/s.length; const sd = Math.sqrt(s.reduce((a,b)=>a+(b-m)*(b-m),0)/s.length); r.scoring = m; r.consistency = -(sd/m); }
-    if(draftRows.some(x=>x.owner===id)){ const dg = franchiseDraftGradeFor(id); if(dg && isFinite(dg.score)) r.drafting = dg.score; }
-    const wo = wv.owners.find(x=>x.owner===id); if(wo) r.waivers = wo.par;
-    const ts = teamTradeSummary(id); if(ts && ts.trades>0) r.trades = ts.netValue;
-    const b = bench[id]; if(b && b.optimal>0) r.lineup = b.actual/b.optimal;
-    raw[id] = r;
-  });
-  const comp = {};
-  ids.forEach(id=>{ comp[id] = {}; });
-  FG_CATS.forEach(c=>{
-    const vals = ids.filter(id=>raw[id][c.key]!=null).map(id=>raw[id][c.key]);
-    if(vals.length<3) return;
-    const m = vals.reduce((a,b)=>a+b,0)/vals.length, sd = Math.sqrt(vals.reduce((a,b)=>a+(b-m)*(b-m),0)/vals.length) || 1;
-    ids.forEach(id=>{ if(raw[id][c.key]!=null) comp[id][c.key] = Math.max(45, Math.min(100, 76 + 11*(raw[id][c.key]-m)/sd)); });
-  });
-  const wavg = {};
-  ids.forEach(id=>{ let tw=0, ts=0; FG_CATS.forEach(c=>{ if(comp[id][c.key]!=null){ tw+=c.w; ts+=c.w*comp[id][c.key]; } }); wavg[id] = tw? ts/tw : 76; });
-  const vals = ids.map(id=>wavg[id]); const mean = vals.reduce((a,b)=>a+b,0)/vals.length; const sd = Math.sqrt(vals.reduce((a,b)=>a+(b-mean)*(b-mean),0)/vals.length) || 1;
-  const k = Math.max(1, Math.min(2.6, 8.5/sd));
-  const byId = {}; const rank = ids.slice().sort((a,b)=>wavg[b]-wavg[a]);
-  const luck = luckByOwner();
-  ids.forEach(id=>{
-    const score = Math.max(0, Math.min(100, 76 + k*(wavg[id]-mean)));
-    const parts = FG_CATS.filter(c=>comp[id][c.key]!=null).map(c=>({key:c.key,label:c.label,score:comp[id][c.key],letter:letterGrade(comp[id][c.key]),w:c.w}));
-    const up = parts.slice().sort((a,b)=>(b.score-76)*b.w-(a.score-76)*a.w).filter(p=>p.score>=82).slice(0,2);
-    const down = parts.slice().sort((a,b)=>(a.score-76)*a.w-(b.score-76)*b.w).filter(p=>p.score<=70).slice(0,2);
-    const fmt = a=>a.map(p=>`${p.label} (${p.letter})`).join(' and '); const vb = (a,s,pl)=>a.length>1?pl:s;
-    let why;
-    if(up.length && down.length) why = `${fmt(up)} ${vb(up,'carries','carry')} the grade; ${fmt(down)} ${vb(down,'holds','hold')} it back.`;
-    else if(up.length) why = `${fmt(up)} ${vb(up,'lifts','lift')} the grade, and nothing drags it down.`;
-    else if(down.length) why = `${fmt(down)} ${vb(down,'pulls','pull')} the grade down, with no category standing out as a strength.`;
-    else why = 'Every category sits near the league middle.';
-    byId[id] = {id, score, letter:letterGrade(score), parts, why, rank:rank.indexOf(id)+1, of:ids.length};
-  });
-  return _fgCache = {byId, order: rank.map(id=>byId[id]), luck};
-}
-function franchiseGradesHtml(){
-  const g = franchiseGradesV2(); if(!g.order.length) return '';
-  const hue = s=>Math.max(0, Math.min(120, (s-55)*2.4));
-  const cards = g.order.map(r=>`<div class="fg-card"><div class="fg-head"><div class="fg-badge" style="background:hsl(${hue(r.score)} 55% 38%)">${r.letter}</div><div><div class="fg-name">${currentTeamName(r.id)}</div><div class="fg-score">${r.score.toFixed(1)} &middot; ${r.rank} of ${r.of}</div></div></div><div class="fg-luck">Luck ${g.luck[r.id]==null?'n/a':(g.luck[r.id]>=0?'+':'')+g.luck[r.id].toFixed(1)+' wins vs expected'} <span class="note">(not graded)</span></div><div class="fg-why">${r.why}</div><div class="fg-bars">${r.parts.map(p=>`<div class="fg-row" title="${(FG_CATS.find(c=>c.key===p.key)||{}).tip||''}"><span class="fg-lab">${p.label}</span><span class="fg-track"><span class="fg-fill" style="width:${Math.max(4,Math.min(100,(p.score-45)/55*100)).toFixed(0)}%;background:hsl(${hue(p.score)} 55% 42%)"></span></span><span class="fg-let">${p.letter}</span></div>`).join('')}</div></div>`).join('');
-  return `<div id="jump-franchisegrades" class="section-title">${iconSvg('standings')}Franchise Grades <span class="sub">eight categories, graded on a curve across the league</span></div>
-  <div class="fg-grid">${cards}</div>
-  <p class="note" style="margin:6px 0 14px">Each category is scored against the other teams (an average team lands near a C+), then weighted: Results 22, Playoffs 20, Scoring 14, Drafting 10, Lineup 10, Consistency 6, Waivers 6, Trades 6. A category with no data for a team (no trades yet, say) is left out and the rest are re-weighted. Luck is not graded. The overall number is stretched so the league spans a normal range of letters. Team Methot is left out.</p>`;
-}
-
 function pageHistory(){
   const years = [2025,2024,2023,2022];
   const cs = careerStats();
@@ -396,6 +323,7 @@ function pageHistory(){
 
   return `
     ${franchiseGradesHtml()}
+    ${pointsSourceHtml()}
     <div class="section-title">${iconSvg('timeline')}League History Timeline <span class="sub">champions, franchise changes, and all-time records</span></div>
     ${renderTimelineHtml()}
 

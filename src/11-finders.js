@@ -422,48 +422,18 @@ function teamGradeLegacy(id){
 
 function teamGrade(id){ try{ const g = franchiseGradesV2().byId[id]; if(g) return g.score; }catch(e){} return teamGradeLegacy(id); }
 
-// Single-season analog of the career Team Grade above -- same formula,
-// same weights, just fed one season's inputs instead of a career's worth.
-// Every "rate" or "count" term in teamGrade() collapses to its one-season
-// equivalent: top3/bottom3/titles become 0-or-1 instead of a running count,
-// and playoff/semifinal rate become 0 or 1 (did it happen this year) instead
-// of a career fraction. PF score defaults to the same neutral 115 pts/game
-// (-> 50 pfScore) teamGrade() uses when no scoring data exists, so 2022-2023
-// seasons aren't penalized for predating weekly scoring. One entry per
-// team-SEASON (2022-2025 -- 2026 is still in progress, no final entry yet).
+// Single-season Team Grade: the same eight categories and weights as the career grade (see fgGrades in 24-grades-sources.js),
+// scored against the other teams in that one season. One entry per team-SEASON; the season in progress has no entry until it ends.
 function computeSeasonGrades(){
   const years = Object.keys(SEASONS).map(Number).sort((a,b)=>a-b);
   const rows = [];
   years.forEach(year=>{
+    const g = fgGrades(year);
     SEASONS[year].forEach(t=>{
       const games = t.w+t.l;
-      const pct = games ? t.w/games : 0;
-      const winPctScore = pct*100;
-      const rankScore = ((12-t.rank)/11)*100;
-      const top3Bonus = t.rank<=3 ? 4 : 0;
-      const bottom3Penalty = t.rank>=10 ? 15 : 0;
-      const titleBonus = t.titles>0 ? 5 : 0;
-      // A title is proof of having made (and won) the playoffs and the semifinal,
-      // even in years with no separate PLAYOFF_QUALIFIERS/bracket record (2022-2023).
+      const gr = g.byId[t.owner];
       const madePlayoffs = PLAYOFF_QUALIFIERS[year] ? PLAYOFF_QUALIFIERS[year].includes(t.owner) : (t.titles>0);
-      const playoffRate = madePlayoffs ? 1 : 0;
-      let madeSemi = t.titles>0;
-      if(PLAYOFF_QUALIFIERS[year]){
-        const {roundOut} = layoutChampionshipBracket(year);
-        if(roundOut && roundOut.length>=2){
-          const semi = roundOut[roundOut.length-2];
-          madeSemi = semi.games.some(g=>ownerForTeam(year,g.tA)===t.owner || ownerForTeam(year,g.tB)===t.owner);
-        }
-      }
-      const semiRate = madeSemi ? 1 : 0;
-      const pfPerGame = (t.pf!=null && games) ? t.pf/games : 115;
-      const pfScore = Math.max(0, Math.min(100, ((pfPerGame-95)/40)*100));
-
-      const nonBase = 0.20*winPctScore + 0.15*rankScore + top3Bonus + titleBonus - bottom3Penalty
-        + 0.08*(playoffRate*100) + 0.10*(semiRate*100) + 0.10*pfScore;
-      const grade = Math.max(0, Math.min(100, 55 + 0.5935*nonBase));
-
-      rows.push({owner:t.owner, team:t.team, year, w:t.w, l:t.l, pct, rank:t.rank, pf:t.pf, pa:t.pa, titles:t.titles, madePlayoffs, grade});
+      rows.push({owner:t.owner, team:t.team, year, w:t.w, l:t.l, pct:games ? t.w/games : 0, rank:t.rank, pf:t.pf, pa:t.pa, titles:t.titles, madePlayoffs, grade: gr ? gr.score : 0});
     });
   });
   return rows;
