@@ -1,0 +1,52 @@
+name: ESPN Recent Activity probe
+
+# Manual diagnostic. Opens ESPN's Recent Activity page in a headless browser with the league cookies and saves what the page
+# requests and shows to activity_probe.md.
+on:
+  workflow_dispatch:
+    inputs:
+      seasons:
+        description: 'Seasons to open, e.g. 2026,2024'
+        required: false
+        default: '2026,2024'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install a headless browser
+        run: |
+          mkdir -p /tmp/pw && cd /tmp/pw && npm init -y >/dev/null && npm i playwright >/dev/null && npx playwright install --with-deps chromium >/dev/null
+      - name: Open Recent Activity
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+          ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
+          ESPN_S2: ${{ secrets.ESPN_S2 }}
+          ESPN_SWID: ${{ secrets.ESPN_SWID }}
+          ESPN_S2_ALT: ${{ secrets.ESPN_S2_ALT }}
+          ESPN_SWID_ALT: ${{ secrets.ESPN_SWID_ALT }}
+          SEASONS: ${{ github.event.inputs.seasons }}
+        run: |
+          cp tools/espn_activity_probe.mjs /tmp/pw/probe.mjs && cd /tmp/pw && ESPN_OUT=1 node probe.mjs && cp activity_probe.md "$GITHUB_WORKSPACE/activity_probe.md"
+      - name: Commit
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -f activity_probe.md ] && git add activity_probe.md
+          git diff --cached --quiet && exit 0
+          git commit -m "ESPN Recent Activity probe results"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push
