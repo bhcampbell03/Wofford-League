@@ -1,6 +1,6 @@
 # ESPN transaction probe
 
-Run: 2026-12-09T18:47:07.929Z
+Run: 2026-12-09T18:48:22.142Z
 
 ## 2022
 Account: alt
@@ -12,6 +12,40 @@ Account: alt
   - sample: {"type":"TRADE_PROPOSAL","status":"CANCELED","wk":1,"scoringPeriodId":1,"items":[{"type":"TRADE","from":4,"to":1},{"type":"TRADE","from":4,"to":1},{"type":"TRADE","from":1,"to":4},{"type":"TRADE","from":1,"to":4}]}
   - sample: {"type":"TRADE_DECLINE","status":"EXECUTED","wk":1,"scoringPeriodId":1,"items":[]}
   - sample: {"type":"TRADE_PROPOSAL","status":"CANCELED","wk":1,"scoringPeriodId":1,"items":[{"type":"TRADE","from":1,"to":4},{"type":"TRADE","from":1,"to":4},{"type":"TRADE","from":4,"to":1},{"type":"TRADE","from":4,"to":1}]}
+- E non-cancelled trade records (33); keys on a TRADE_ACCEPT: ["bidAmount","executionType","id","isActingAsTeamOwner","isLeagueManager","isPending","items","memberId","proposedDate","rating","relatedTransactionId","scoringPeriodId","status","teamId","type","_wk"]
+  - TRADE_DECLINE/EXECUTED id=6a06d9 rel=b81362 sp=1 prop=2022-09-06 proc=- items=0 team=4 
+  - TRADE_DECLINE/EXECUTED id=39426b rel=6ec57c sp=1 prop=2022-09-07 proc=- items=0 team=9 
+  - TRADE_DECLINE/EXECUTED id=2347f7 rel=a5dc2a sp=2 prop=2022-09-14 proc=- items=0 team=11 
+  - TRADE_ACCEPT/EXECUTED id=e9c03f rel=746ce3 sp=5 prop=2022-10-04 proc=- items=0 team=7 
+  - TRADE_DECLINE/EXECUTED id=9c018f rel=13b473 sp=5 prop=2022-10-04 proc=- items=0 team=9 
+  - TRADE_ACCEPT/EXECUTED id=6e6740 rel=c05792 sp=5 prop=2022-10-04 proc=- items=1 team=1 1>0:4567156
+  - TRADE_DECLINE/EXECUTED id=af7aaf rel=25ca1f sp=5 prop=2022-10-04 proc=- items=0 team=1 
+  - TRADE_DECLINE/EXECUTED id=dc1eea rel=a7ff60 sp=5 prop=2022-10-04 proc=- items=0 team=10 
+  - TRADE_PROPOSAL/PENDING id=7d5f44 rel=- sp=5 prop=2022-10-05 proc=- items=3 team=3 11>3:4047646 3>11:4241478
+  - TRADE_DECLINE/EXECUTED id=e0a9d1 rel=25d435 sp=6 prop=2022-10-17 proc=- items=0 team=8 
+  - TRADE_DECLINE/EXECUTED id=ed7aa7 rel=0dfd40 sp=6 prop=2022-10-17 proc=- items=0 team=1 
+  - TRADE_ACCEPT/undefined id=e7b6d6 rel=ee6a55 sp=6 prop=2022-10-17 proc=- items=0 team=1 
+  - TRADE_PROPOSAL/PENDING id=c66641 rel=- sp=7 prop=2022-10-18 proc=- items=2 team=1 1>3:4239934 3>1:4242214
+  - TRADE_DECLINE/EXECUTED id=f089d1 rel=c66641 sp=7 prop=2022-10-18 proc=- items=0 team=3 
+  - TRADE_PROPOSAL/PENDING id=1e95a0 rel=- sp=7 prop=2022-10-24 proc=- items=5 team=1 3>1:16737 3>1:4240657
+  - TRADE_ACCEPT/EXECUTED id=1edf2e rel=96ed33 sp=8 prop=2022-10-25 proc=- items=1 team=7 7>0:11237
+  - TRADE_ACCEPT/EXECUTED id=4adafe rel=1dbc67 sp=8 prop=2022-10-26 proc=- items=0 team=1 
+  - TRADE_PROPOSAL/PENDING id=55a48e rel=- sp=8 prop=2022-10-27 proc=- items=3 team=3 3>9:3918639 3>9:16737
+  - TRADE_DECLINE/EXECUTED id=38559a rel=55a48e sp=8 prop=2022-10-27 proc=- items=0 team=9 
+  - TRADE_PROPOSAL/PENDING id=2ba146 rel=- sp=9 prop=2022-11-02 proc=- items=4 team=1 1>3:4035886 1>3:3120348
+  - TRADE_DECLINE/EXECUTED id=c752a3 rel=2ba146 sp=9 prop=2022-11-02 proc=- items=0 team=3 
+  - TRADE_PROPOSAL/PENDING id=434e6f rel=- sp=9 prop=2022-11-02 proc=- items=4 team=1 1>3:4035886 1>3:3120348
+  - TRADE_PROPOSAL/PENDING id=a7c39a rel=- sp=11 prop=2022-11-16 proc=- items=4 team=1 3>1:16737 3>1:4242214
+  - TRADE_ACCEPT/EXECUTED id=13668a rel=7d6a72 sp=13 prop=2022-12-01 proc=- items=0 team=10 
+  - TRADE_DECLINE/EXECUTED id=045b23 rel=c3187c sp=13 prop=2022-12-01 proc=- items=0 team=4 
+  - TRADE_PROPOSAL/PENDING id=c204be rel=- sp=13 prop=2022-12-02 proc=- items=2 team=1 3>1:4567156 1>3:4241372
+  - TRADE_PROPOSAL/PENDING id=a87ebf rel=- sp=13 prop=2022-12-06 proc=- items=2 team=3 3>1:16737 1>3:4241372
+  - TRADE_PROPOSAL/PENDING id=7c9cab rel=- sp=13 prop=2022-12-06 proc=- items=2 team=3 3>6:16737 6>3:2577327
+  - TRADE_PROPOSAL/PENDING id=4c8056 rel=- sp=13 prop=2022-12-06 proc=- items=2 team=3 3>12:3128390 12>3:4361529
+  - TRADE_ACCEPT/undefined id=61440b rel=7c9cab sp=13 prop=2022-12-06 proc=- items=0 team=6 
+  - TRADE_ACCEPT/EXECUTED id=349a9a rel=7c9cab sp=14 prop=2022-12-06 proc=2022-12-06 items=2 team=3 3>6:16737 6>3:2577327
+  - TRADE_DECLINE/EXECUTED id=3b0cb8 rel=524948 sp=14 prop=2022-12-06 proc=- items=0 team=1 
+  - TRADE_ACCEPT/EXECUTED id=bc80f7 rel=06f706 sp=14 prop=2022-12-06 proc=- items=0 team=1 
 
 ## 2023
 Account: alt
@@ -23,6 +57,32 @@ Account: alt
   - sample: {"type":"TRADE_PROPOSAL","status":"CANCELED","wk":1,"scoringPeriodId":1,"items":[{"type":"TRADE","from":7,"to":3},{"type":"TRADE","from":3,"to":7},{"type":"TRADE","from":7,"to":3}]}
   - sample: {"type":"TRADE_PROPOSAL","status":"PENDING","wk":1,"scoringPeriodId":1,"items":[{"type":"TRADE","from":7,"to":3},{"type":"TRADE","from":3,"to":7},{"type":"TRADE","from":7,"to":3}]}
   - sample: {"type":"TRADE_PROPOSAL","status":"PENDING","wk":2,"scoringPeriodId":2,"items":[{"type":"TRADE","from":11,"to":3},{"type":"TRADE","from":3,"to":11},{"type":"TRADE","from":3,"to":11}]}
+- E non-cancelled trade records (25); keys on a TRADE_ACCEPT: ["bidAmount","executionType","id","isActingAsTeamOwner","isLeagueManager","isPending","items","memberId","proposedDate","rating","relatedTransactionId","scoringPeriodId","status","teamId","type","_wk"]
+  - TRADE_PROPOSAL/PENDING id=a06aac rel=- sp=1 prop=2023-09-06 proc=- items=3 team=7 7>3:4239934 3>7:2980453
+  - TRADE_PROPOSAL/PENDING id=7a7762 rel=- sp=2 prop=2023-09-19 proc=- items=3 team=3 11>3:3916148 3>11:2980453
+  - TRADE_PROPOSAL/PENDING id=ba580f rel=- sp=4 prop=2023-10-02 proc=- items=3 team=3 11>3:4430807 3>11:4239996
+  - TRADE_DECLINE/EXECUTED id=3cb735 rel=3c3bc0 sp=5 prop=2023-10-03 proc=- items=0 team=10 
+  - TRADE_DECLINE/EXECUTED id=22d406 rel=d4ab49 sp=5 prop=2023-10-03 proc=- items=0 team=8 
+  - TRADE_PROPOSAL/PENDING id=df5ae4 rel=- sp=5 prop=2023-10-04 proc=- items=4 team=3 9>3:4379399 3>9:4239996
+  - TRADE_DECLINE/EXECUTED id=634662 rel=035c5b sp=5 prop=2023-10-06 proc=- items=0 team=10 
+  - TRADE_PROPOSAL/PENDING id=b57bfa rel=- sp=6 prop=2023-10-10 proc=- items=4 team=10 3>10:4047646 3>10:3046439
+  - TRADE_PROPOSAL/PENDING id=2337f9 rel=- sp=6 prop=2023-10-11 proc=- items=3 team=3 3>1:4372019 3>1:2976499
+  - TRADE_DECLINE/EXECUTED id=76554e rel=b57bfa sp=6 prop=2023-10-11 proc=- items=0 team=3 
+  - TRADE_DECLINE/EXECUTED id=4941d0 rel=2337f9 sp=6 prop=2023-10-13 proc=- items=0 team=1 
+  - TRADE_ACCEPT/EXECUTED id=f0d9d7 rel=3477e9 sp=7 prop=2023-10-20 proc=- items=0 team=5 
+  - TRADE_PROPOSAL/PENDING id=e31cb0 rel=- sp=8 prop=2023-10-24 proc=- items=3 team=1 1>3:2576925 1>3:4361370
+  - TRADE_DECLINE/EXECUTED id=13632b rel=3460ac sp=8 prop=2023-10-24 proc=- items=0 team=10 
+  - TRADE_DECLINE/EXECUTED id=bacade rel=e31cb0 sp=8 prop=2023-10-24 proc=- items=1 team=3 0>0:2576925
+  - TRADE_PROPOSAL/PENDING id=7dd4cc rel=- sp=10 prop=2023-11-08 proc=- items=2 team=3 11>3:4258595 3>11:4361307
+  - TRADE_PROPOSAL/PENDING id=b8b08a rel=- sp=10 prop=2023-11-08 proc=- items=4 team=3 7>3:4374302 7>3:4366031
+  - TRADE_DECLINE/EXECUTED id=9807e6 rel=b8b08a sp=10 prop=2023-11-08 proc=- items=0 team=7 
+  - TRADE_PROPOSAL/PENDING id=9c3d5f rel=- sp=10 prop=2023-11-08 proc=- items=5 team=7 7>3:3932905 7>3:4366031
+  - TRADE_PROPOSAL/PENDING id=60b5bb rel=- sp=10 prop=2023-11-08 proc=- items=4 team=7 7>3:4429795 7>3:4374302
+  - TRADE_PROPOSAL/PENDING id=45260e rel=- sp=10 prop=2023-11-08 proc=- items=4 team=8 8>3:4241389 8>3:4373626
+  - TRADE_DECLINE/EXECUTED id=781dcd rel=9c3d5f sp=10 prop=2023-11-09 proc=- items=0 team=3 
+  - TRADE_DECLINE/EXECUTED id=9c121c rel=60b5bb sp=10 prop=2023-11-09 proc=- items=0 team=3 
+  - TRADE_DECLINE/EXECUTED id=fd2520 rel=45260e sp=10 prop=2023-11-10 proc=- items=1 team=3 0>0:4239996
+  - TRADE_PROPOSAL/PENDING id=652bca rel=- sp=13 prop=2023-11-30 proc=- items=2 team=10 3>10:4241416 10>3:4429205
 
 ## 2024
 Account: primary
@@ -34,4 +94,180 @@ Account: primary
   - sample: {"type":"TRADE_PROPOSAL","status":"CANCELED","wk":1,"scoringPeriodId":1,"items":[{"type":"TRADE","from":3,"to":1},{"type":"TRADE","from":1,"to":3},{"type":"TRADE","from":1,"to":3},{"type":"TRADE","from":1,"to":3}]}
   - sample: {"type":"TRADE_PROPOSAL","status":"PENDING","wk":1,"scoringPeriodId":1,"items":[{"type":"TRADE","from":3,"to":1},{"type":"TRADE","from":1,"to":3},{"type":"TRADE","from":1,"to":3},{"type":"TRADE","from":1,"to":3}]}
   - sample: {"type":"TRADE_DECLINE","status":"EXECUTED","wk":2,"scoringPeriodId":2,"items":[]}
+- E non-cancelled trade records (11); keys on a TRADE_ACCEPT: ["bidAmount","executionType","id","isActingAsTeamOwner","isLeagueManager","isPending","items","memberId","proposedDate","rating","relatedTransactionId","scoringPeriodId","teamId","type","_wk"]
+  - TRADE_PROPOSAL/PENDING id=9841fe rel=- sp=1 prop=2024-09-07 proc=- items=8 team=3 3>1:2976499 1>3:3121422
+  - TRADE_DECLINE/EXECUTED id=5b2160 rel=1de73d sp=2 prop=2024-09-10 proc=- items=0 team=7 
+  - TRADE_DECLINE/EXECUTED id=e1b796 rel=7af5de sp=2 prop=2024-09-14 proc=- items=0 team=1 
+  - TRADE_DECLINE/EXECUTED id=7ae0f4 rel=b148b3 sp=4 prop=2024-10-01 proc=- items=0 team=7 
+  - TRADE_ACCEPT/undefined id=34ca19 rel=180a7d sp=4 prop=2024-10-01 proc=- items=0 team=11 
+  - TRADE_PROPOSAL/PENDING id=f2616d rel=- sp=5 prop=2024-10-04 proc=- items=3 team=7 7>3:4429025 3>7:4362249
+  - TRADE_DECLINE/EXECUTED id=022085 rel=f7fc54 sp=9 prop=2024-10-30 proc=- items=0 team=1 
+  - TRADE_ACCEPT/EXECUTED id=c37c88 rel=521c9d sp=9 prop=2024-10-30 proc=- items=0 team=6 
+  - TRADE_DECLINE/EXECUTED id=51c2bc rel=1af2ad sp=9 prop=2024-10-30 proc=- items=0 team=7 
+  - TRADE_ACCEPT/undefined id=820f20 rel=5bf29d sp=11 prop=2024-11-19 proc=- items=0 team=6 
+  - TRADE_ACCEPT/EXECUTED id=00280e rel=fabbdf sp=14 prop=2024-12-04 proc=- items=2 team=12 12>0:3117251 12>0:-16015
+
+## 2025
+Account: primary
+- A whole season, no filter: 1 txns; ROSTER/EXECUTED=1
+- B whole season, all types filter: non-JSON
+- C per week 0-18, no filter: 1093 txns; ROSTER/EXECUTED=48, DRAFT/EXECUTED=192, FREEAGENT/EXECUTED=182, WAIVER/FAILED_INVALIDPLAYERSOURCE=68, WAIVER/FAILED_ROSTERLIMIT=3, WAIVER/EXECUTED=165, FUTURE_ROSTER/EXECUTED=226, WAIVER/PENDING=23, TRADE_DECLINE/EXECUTED=28, TRADE_PROPOSAL/CANCELED=53, TRADE_ACCEPT/EXECUTED=32, TRADE_PROPOSAL/PENDING=28, WAIVER/CANCELED=21, WAIVER/FAILED_PLAYERALREADYDROPPED=5, TRADE_UPHOLD/EXECUTED=9, TRADE_ACCEPT/undefined=9, WAIVER/FAILED_POSITIONLIMIT=1
+- D activity feed: non-JSON
+- Trade-type records in C: 159
+  - sample: {"type":"TRADE_DECLINE","status":"EXECUTED","wk":3,"scoringPeriodId":3,"items":[]}
+  - sample: {"type":"TRADE_PROPOSAL","status":"CANCELED","wk":4,"scoringPeriodId":4,"items":[{"type":"TRADE","from":9,"to":10},{"type":"TRADE","from":10,"to":9},{"type":"TRADE","from":10,"to":9}]}
+  - sample: {"type":"TRADE_DECLINE","status":"EXECUTED","wk":4,"scoringPeriodId":4,"items":[]}
+- E non-cancelled trade records (106); keys on a TRADE_ACCEPT: ["bidAmount","executionType","id","isActingAsTeamOwner","isLeagueManager","isPending","items","memberId","proposedDate","rating","relatedTransactionId","scoringPeriodId","status","teamId","type","_wk"]
+  - TRADE_DECLINE/EXECUTED id=4addd5 rel=68ae10 sp=3 prop=2025-09-16 proc=- items=0 team=1 
+  - TRADE_ACCEPT/EXECUTED id=958ffa rel=298b5f sp=4 prop=2025-09-23 proc=- items=0 team=6 
+  - TRADE_PROPOSAL/PENDING id=a14048 rel=- sp=4 prop=2025-09-23 proc=- items=2 team=10 3>10:15818 10>3:4429275
+  - TRADE_PROPOSAL/PENDING id=485b4e rel=- sp=4 prop=2025-09-23 proc=- items=3 team=3 2>3:4429795 3>2:15818
+  - TRADE_ACCEPT/EXECUTED id=996027 rel=485b4e sp=4 prop=2025-09-23 proc=2025-09-23 items=4 team=3 2>3:4429795 3>2:15818
+  - TRADE_ACCEPT/EXECUTED id=b3c7e4 rel=485b4e sp=4 prop=2025-09-23 proc=- items=1 team=2 2>0:4362249
+  - TRADE_ACCEPT/EXECUTED id=694559 rel=2aa930 sp=4 prop=2025-09-23 proc=- items=0 team=1 
+  - TRADE_ACCEPT/EXECUTED id=1d2db7 rel=5f71e4 sp=4 prop=2025-09-23 proc=- items=0 team=10 
+  - TRADE_DECLINE/EXECUTED id=2b8c83 rel=db9b27 sp=4 prop=2025-09-23 proc=- items=0 team=4 
+  - TRADE_DECLINE/EXECUTED id=7c4f3e rel=5e86b7 sp=4 prop=2025-09-23 proc=- items=0 team=11 
+  - TRADE_DECLINE/EXECUTED id=ce4a3c rel=a9f720 sp=4 prop=2025-09-23 proc=- items=0 team=11 
+  - TRADE_DECLINE/EXECUTED id=22d7fc rel=0b676f sp=4 prop=2025-09-24 proc=- items=0 team=11 
+  - TRADE_PROPOSAL/PENDING id=13b36a rel=- sp=4 prop=2025-09-25 proc=- items=2 team=3 9>3:4040715 3>9:3054850
+  - TRADE_PROPOSAL/PENDING id=6dcba2 rel=- sp=4 prop=2025-09-25 proc=- items=4 team=3 9>3:4040715 9>3:4432710
+  - TRADE_DECLINE/EXECUTED id=5e7e4b rel=539a19 sp=4 prop=2025-09-25 proc=- items=0 team=7 
+  - TRADE_ACCEPT/EXECUTED id=79fc5c rel=c23b1c sp=5 prop=2025-10-02 proc=- items=0 team=9 
+  - TRADE_PROPOSAL/PENDING id=12a10f rel=- sp=5 prop=2025-10-02 proc=- items=3 team=3 3>6:4428718 6>3:4596448
+  - TRADE_PROPOSAL/PENDING id=e0c5cc rel=- sp=6 prop=2025-10-07 proc=- items=4 team=1 1>3:3895856 1>3:3916148
+  - TRADE_ACCEPT/EXECUTED id=aeb4a6 rel=a7c671 sp=6 prop=2025-10-07 proc=- items=0 team=7 
+  - TRADE_DECLINE/EXECUTED id=90d9b9 rel=2af971 sp=6 prop=2025-10-07 proc=- items=0 team=11 
+  - TRADE_ACCEPT/EXECUTED id=87c8a9 rel=ef30eb sp=6 prop=2025-10-08 proc=- items=0 team=6 
+  - TRADE_PROPOSAL/PENDING id=54a928 rel=- sp=6 prop=2025-10-08 proc=- items=4 team=3 5>3:3052587 5>3:3929630
+  - TRADE_PROPOSAL/PENDING id=02cabb rel=- sp=6 prop=2025-10-08 proc=- items=4 team=3 11>3:4426515 3>11:4429795
+  - TRADE_DECLINE/EXECUTED id=db3894 rel=e0c5cc sp=6 prop=2025-10-08 proc=- items=0 team=3 
+  - TRADE_DECLINE/EXECUTED id=dd712c rel=02cabb sp=6 prop=2025-10-08 proc=- items=0 team=11 
+  - TRADE_DECLINE/EXECUTED id=72fad4 rel=5e35a7 sp=6 prop=2025-10-08 proc=- items=0 team=1 
+  - TRADE_DECLINE/EXECUTED id=9027ca rel=639052 sp=6 prop=2025-10-09 proc=- items=0 team=4 
+  - TRADE_DECLINE/EXECUTED id=e66915 rel=c11db4 sp=6 prop=2025-10-09 proc=- items=0 team=4 
+  - TRADE_ACCEPT/EXECUTED id=1f2859 rel=f2a5e0 sp=6 prop=2025-10-09 proc=- items=0 team=7 
+  - TRADE_ACCEPT/EXECUTED id=8c72fc rel=cf5eea sp=6 prop=2025-10-09 proc=- items=0 team=8 
+  - TRADE_DECLINE/EXECUTED id=a7f4a5 rel=90442d sp=6 prop=2025-10-09 proc=- items=0 team=8 
+  - TRADE_ACCEPT/EXECUTED id=1b7699 rel=f5d879 sp=7 prop=2025-10-14 proc=- items=0 team=2 
+  - TRADE_DECLINE/EXECUTED id=cb185a rel=60b75b sp=7 prop=2025-10-15 proc=- items=0 team=11 
+  - TRADE_DECLINE/EXECUTED id=855241 rel=6bef22 sp=7 prop=2025-10-15 proc=- items=0 team=11 
+  - TRADE_PROPOSAL/PENDING id=aa8ba6 rel=- sp=7 prop=2025-10-16 proc=- items=2 team=3 1>3:4248528 3>1:3915416
+  - TRADE_ACCEPT/EXECUTED id=36e877 rel=aa8ba6 sp=7 prop=2025-10-16 proc=- items=0 team=1 
+  - TRADE_ACCEPT/EXECUTED id=2f0556 rel=aa8ba6 sp=7 prop=2025-10-16 proc=2025-10-16 items=2 team=3 1>3:4248528 3>1:3915416
+  - TRADE_ACCEPT/EXECUTED id=80dff7 rel=88958c sp=7 prop=2025-10-16 proc=- items=0 team=11 
+  - TRADE_ACCEPT/EXECUTED id=3eac36 rel=58f586 sp=8 prop=2025-10-21 proc=- items=0 team=1 
+  - TRADE_ACCEPT/EXECUTED id=267817 rel=813f45 sp=8 prop=2025-10-21 proc=- items=0 team=10 
+  - TRADE_DECLINE/EXECUTED id=779229 rel=b93a5f sp=8 prop=2025-10-21 proc=- items=0 team=1 
+  - TRADE_PROPOSAL/PENDING id=d820f8 rel=- sp=8 prop=2025-10-21 proc=- items=6 team=3 1>3:4428331 1>3:4596448
+  - TRADE_DECLINE/EXECUTED id=ca65c8 rel=d820f8 sp=8 prop=2025-10-21 proc=- items=0 team=1 
+  - TRADE_ACCEPT/EXECUTED id=e36dc2 rel=878399 sp=8 prop=2025-10-23 proc=- items=0 team=9 
+  - TRADE_DECLINE/EXECUTED id=7d49ca rel=52f80b sp=8 prop=2025-10-23 proc=- items=0 team=10 
+  - TRADE_ACCEPT/EXECUTED id=64791c rel=5b751f sp=8 prop=2025-10-23 proc=- items=0 team=12 
+  - TRADE_PROPOSAL/PENDING id=9bfca2 rel=- sp=8 prop=2025-10-24 proc=- items=6 team=3 1>3:4431459 1>3:4430737
+  - TRADE_ACCEPT/EXECUTED id=630188 rel=9bfca2 sp=8 prop=2025-10-25 proc=- items=0 team=1 
+  - TRADE_ACCEPT/EXECUTED id=de3da3 rel=9bfca2 sp=8 prop=2025-10-25 proc=2025-10-25 items=6 team=3 1>3:4431459 1>3:4430737
+  - TRADE_PROPOSAL/PENDING id=4d9247 rel=- sp=9 prop=2025-10-28 proc=- items=2 team=3 3>9:4569173 9>3:4047650
+  - TRADE_PROPOSAL/PENDING id=7aea20 rel=- sp=9 prop=2025-10-28 proc=- items=3 team=3 9>3:4374302 3>9:4430737
+  - TRADE_ACCEPT/EXECUTED id=9fd5a8 rel=14dda4 sp=9 prop=2025-10-29 proc=- items=1 team=12 12>0:10621
+  - TRADE_PROPOSAL/PENDING id=bffa1c rel=- sp=9 prop=2025-10-30 proc=- items=2 team=1 1>3:3121422 3>1:3054850
+  - TRADE_PROPOSAL/PENDING id=4441d3 rel=- sp=9 prop=2025-11-03 proc=- items=3 team=3 9>3:4374302 3>9:4047365
+  - TRADE_PROPOSAL/PENDING id=eceb4d rel=- sp=10 prop=2025-11-04 proc=- items=2 team=3 3>12:3123076 12>3:3886598
+  - TRADE_ACCEPT/EXECUTED id=3f2454 rel=f2967e sp=10 prop=2025-11-04 proc=- items=0 team=12 
+  - TRADE_ACCEPT/EXECUTED id=3d1c18 rel=920df9 sp=10 prop=2025-11-04 proc=- items=0 team=12 
+  - TRADE_PROPOSAL/PENDING id=9f1462 rel=- sp=10 prop=2025-11-04 proc=- items=3 team=3 11>3:3128429 3>11:4569173
+  - TRADE_PROPOSAL/PENDING id=476137 rel=- sp=10 prop=2025-11-04 proc=- items=2 team=3 12>3:4241478 3>12:4596448
+  - TRADE_ACCEPT/EXECUTED id=701939 rel=476137 sp=10 prop=2025-11-04 proc=2025-11-04 items=2 team=3 12>3:4241478 3>12:4596448
+  - TRADE_ACCEPT/EXECUTED id=e0cff9 rel=476137 sp=10 prop=2025-11-04 proc=- items=0 team=12 
+  - TRADE_DECLINE/EXECUTED id=4e8145 rel=9f1462 sp=10 prop=2025-11-04 proc=- items=0 team=11 
+  - TRADE_PROPOSAL/PENDING id=2319ba rel=- sp=10 prop=2025-11-07 proc=- items=2 team=1 1>3:3121422 3>1:3054850
+  - TRADE_PROPOSAL/PENDING id=d6f84f rel=- sp=10 prop=2025-11-11 proc=- items=2 team=12 12>3:4596448 3>12:4241478
+  - TRADE_ACCEPT/EXECUTED id=0700f9 rel=d6f84f sp=11 prop=2025-11-11 proc=- items=0 team=3 
+  - TRADE_ACCEPT/EXECUTED id=ca5810 rel=d6f84f sp=11 prop=2025-11-11 proc=2025-11-11 items=2 team=12 12>3:4596448 3>12:4241478
+  - TRADE_PROPOSAL/PENDING id=3c5cc7 rel=- sp=11 prop=2025-11-12 proc=- items=3 team=1 1>3:3915416 1>3:4608810
+  - TRADE_PROPOSAL/PENDING id=368c5c rel=- sp=11 prop=2025-11-12 proc=- items=2 team=1 1>3:4608810 3>1:3054850
+  - TRADE_ACCEPT/EXECUTED id=854071 rel=cc9f42 sp=11 prop=2025-11-12 proc=- items=1 team=2 2>0:4360939
+  - TRADE_PROPOSAL/PENDING id=6ca1e3 rel=- sp=11 prop=2025-11-12 proc=- items=2 team=3 9>3:2976212 3>9:3054850
+
+## 2026
+Account: primary
+- A whole season, no filter: 58 txns; FUTURE_ROSTER/EXECUTED=3, WAIVER/CANCELED=2, FREEAGENT/EXECUTED=5, ROSTER/EXECUTED=26, WAIVER/EXECUTED=12, TRADE_PROPOSAL/CANCELED=4, TRADE_UPHOLD/EXECUTED=1, TRADE_ACCEPT/undefined=1, WAIVER/FAILED_INVALIDPLAYERSOURCE=1, WAIVER/PENDING=3
+- B whole season, all types filter: non-JSON
+- C per week 0-18, no filter: 1891 txns; FUTURE_ROSTER/EXECUTED=211, WAIVER/CANCELED=45, FREEAGENT/EXECUTED=171, ROSTER/EXECUTED=780, WAIVER/EXECUTED=143, TRADE_PROPOSAL/CANCELED=116, TRADE_UPHOLD/EXECUTED=23, TRADE_ACCEPT/undefined=33, WAIVER/FAILED_INVALIDPLAYERSOURCE=51, WAIVER/PENDING=34, DRAFT/EXECUTED=192, TRADE_DECLINE/EXECUTED=36, WAIVER/FAILED_PLAYERALREADYDROPPED=12, TRADE_PROPOSAL/PENDING=25, TRADE_ACCEPT/EXECUTED=12, TRADE_VETO/EXECUTED=3, WAIVER/FAILED_ROSTERLIMIT=2, WAIVER/FAILED_TRADE_RESERVED=1, TRADE_ACCEPT/CANCELED=1
+- D activity feed: non-JSON
+- Trade-type records in C: 249
+  - sample: {"type":"TRADE_PROPOSAL","status":"CANCELED","wk":0,"scoringPeriodId":14,"items":[{"type":"TRADE","from":10,"to":4},{"type":"TRADE","from":10,"to":4},{"type":"TRADE","from":4,"to":10}]}
+  - sample: {"type":"TRADE_UPHOLD","status":"EXECUTED","wk":0,"scoringPeriodId":14,"items":[]}
+  - sample: {"type":"TRADE_PROPOSAL","status":"CANCELED","wk":0,"scoringPeriodId":14,"items":[{"type":"TRADE","from":10,"to":4},{"type":"TRADE","from":10,"to":4},{"type":"TRADE","from":4,"to":10},{"type":"TRADE","from":4,"to":10}]}
+- E non-cancelled trade records (132); keys on a TRADE_ACCEPT: ["bidAmount","executionType","id","isActingAsTeamOwner","isLeagueManager","isPending","items","memberId","proposedDate","rating","relatedTransactionId","scoringPeriodId","teamId","type","_wk"]
+  - TRADE_DECLINE/EXECUTED id=570025 rel=da6953 sp=1 prop=2026-09-08 proc=- items=0 team=6 
+  - TRADE_DECLINE/EXECUTED id=ef3fae rel=f9a873 sp=1 prop=2026-09-08 proc=- items=0 team=1 
+  - TRADE_DECLINE/EXECUTED id=4707f6 rel=b769b2 sp=1 prop=2026-09-08 proc=- items=0 team=7 
+  - TRADE_DECLINE/EXECUTED id=4d7bba rel=2d98ea sp=1 prop=2026-09-08 proc=- items=0 team=9 
+  - TRADE_DECLINE/EXECUTED id=e47147 rel=0dcc03 sp=2 prop=2026-09-16 proc=- items=0 team=9 
+  - TRADE_ACCEPT/undefined id=49b930 rel=5a7e84 sp=2 prop=2026-09-18 proc=- items=0 team=2 
+  - TRADE_DECLINE/EXECUTED id=0b1876 rel=0daf59 sp=3 prop=2026-09-22 proc=- items=0 team=11 
+  - TRADE_ACCEPT/undefined id=85c3ba rel=de4803 sp=3 prop=2026-09-23 proc=- items=0 team=8 
+  - TRADE_VETO/EXECUTED id=9c6b78 rel=de4803 sp=3 prop=2026-09-24 proc=- items=0 team=1 
+  - TRADE_ACCEPT/EXECUTED id=3a5871 rel=- sp=3 prop=2026-09-24 proc=2026-09-24 items=2 team=1 8>1:4360689 1>8:4595342
+  - TRADE_ACCEPT/EXECUTED id=d72125 rel=- sp=3 prop=2026-09-24 proc=2026-09-24 items=2 team=1 5>1:4569587 1>5:4360689
+  - TRADE_ACCEPT/undefined id=7d0e25 rel=cba1a7 sp=3 prop=2026-09-25 proc=- items=0 team=10 
+  - TRADE_PROPOSAL/PENDING id=4d213e rel=- sp=3 prop=2026-09-25 proc=- items=3 team=3 9>3:4242335 3>9:16800
+  - TRADE_ACCEPT/undefined id=49da79 rel=2683d4 sp=3 prop=2026-09-28 proc=- items=0 team=1 
+  - TRADE_VETO/EXECUTED id=55ee08 rel=2683d4 sp=4 prop=2026-09-29 proc=- items=0 team=2 
+  - TRADE_ACCEPT/EXECUTED id=85cdca rel=- sp=4 prop=2026-09-29 proc=2026-09-29 items=2 team=1 2>1:4612826 1>2:4567750
+  - TRADE_PROPOSAL/PENDING id=003ba2 rel=- sp=4 prop=2026-09-29 proc=- items=3 team=3 10>3:3117251 3>10:16800
+  - TRADE_ACCEPT/undefined id=c74d97 rel=8aa8a9 sp=4 prop=2026-09-30 proc=- items=0 team=8 
+  - TRADE_UPHOLD/EXECUTED id=319df9 rel=8aa8a9 sp=4 prop=2026-09-30 proc=- items=0 team=1 
+  - TRADE_DECLINE/EXECUTED id=3cd3a6 rel=003ba2 sp=4 prop=2026-09-30 proc=- items=0 team=10 
+  - TRADE_PROPOSAL/PENDING id=cbcbd5 rel=- sp=4 prop=2026-10-01 proc=- items=2 team=3 11>3:4568490 3>11:3116165
+  - TRADE_ACCEPT/undefined id=a2d9f9 rel=68d9a9 sp=4 prop=2026-10-03 proc=- items=0 team=10 
+  - TRADE_DECLINE/EXECUTED id=714143 rel=b8deb9 sp=4 prop=2026-10-04 proc=- items=0 team=9 
+  - TRADE_ACCEPT/undefined id=9a46a8 rel=fc9589 sp=5 prop=2026-10-06 proc=- items=0 team=7 
+  - TRADE_ACCEPT/undefined id=5ca725 rel=883eda sp=5 prop=2026-10-06 proc=- items=0 team=11 
+  - TRADE_UPHOLD/EXECUTED id=62e37e rel=fc9589 sp=5 prop=2026-10-06 proc=- items=0 team=1 
+  - TRADE_DECLINE/EXECUTED id=626dc0 rel=4f6d57 sp=5 prop=2026-10-06 proc=- items=0 team=9 
+  - TRADE_PROPOSAL/PENDING id=e6585b rel=- sp=5 prop=2026-10-07 proc=- items=2 team=3 5>3:4569618 3>5:16800
+  - TRADE_PROPOSAL/PENDING id=ad8f77 rel=- sp=5 prop=2026-10-07 proc=- items=4 team=3 2>3:4430878 3>2:3040151
+  - TRADE_PROPOSAL/PENDING id=73c86a rel=- sp=5 prop=2026-10-07 proc=- items=2 team=3 2>3:4567750 3>2:4428850
+  - TRADE_PROPOSAL/PENDING id=af7f1f rel=- sp=5 prop=2026-10-12 proc=- items=2 team=3 1>3:4685382 3>1:4239996
+  - TRADE_ACCEPT/undefined id=483268 rel=af7f1f sp=5 prop=2026-10-12 proc=- items=0 team=1 
+  - TRADE_ACCEPT/EXECUTED id=adf630 rel=af7f1f sp=6 prop=2026-10-13 proc=2026-10-13 items=2 team=3 1>3:4685382 3>1:4239996
+  - TRADE_PROPOSAL/PENDING id=84b68f rel=- sp=6 prop=2026-10-14 proc=- items=3 team=3 2>3:4567750 3>2:3116165
+  - TRADE_ACCEPT/undefined id=d20f9b rel=e87078 sp=6 prop=2026-10-15 proc=- items=0 team=2 
+  - TRADE_UPHOLD/EXECUTED id=b97e60 rel=e87078 sp=6 prop=2026-10-15 proc=- items=0 team=1 
+  - TRADE_ACCEPT/undefined id=5deaf1 rel=6777e3 sp=6 prop=2026-10-19 proc=- items=0 team=12 
+  - TRADE_UPHOLD/EXECUTED id=5ce63a rel=6777e3 sp=7 prop=2026-10-20 proc=- items=0 team=8 
+  - TRADE_PROPOSAL/PENDING id=5b6ed1 rel=- sp=7 prop=2026-10-20 proc=- items=3 team=10 10>3:4361050 10>3:4047650
+  - TRADE_PROPOSAL/PENDING id=40391a rel=- sp=7 prop=2026-10-20 proc=- items=4 team=10 10>3:4361050 10>3:4047650
+  - TRADE_DECLINE/EXECUTED id=e1d2b9 rel=40391a sp=7 prop=2026-10-20 proc=- items=1 team=3 0>0:4047650
+  - TRADE_PROPOSAL/PENDING id=8ebbda rel=- sp=7 prop=2026-10-20 proc=- items=2 team=3 10>3:4047650 3>10:4361741
+  - TRADE_DECLINE/EXECUTED id=5a7aa3 rel=8ebbda sp=7 prop=2026-10-20 proc=- items=0 team=10 
+  - TRADE_PROPOSAL/PENDING id=fa001a rel=- sp=7 prop=2026-10-21 proc=- items=2 team=3 3>12:4361741 12>3:2976212
+  - TRADE_PROPOSAL/PENDING id=10ddf1 rel=- sp=7 prop=2026-10-22 proc=- items=2 team=3 3>12:4361741 12>3:2976212
+  - TRADE_ACCEPT/undefined id=2b9f2e rel=fa001a sp=7 prop=2026-10-22 proc=- items=0 team=12 
+  - TRADE_UPHOLD/EXECUTED id=5c257d rel=fa001a sp=7 prop=2026-10-23 proc=- items=0 team=3 
+  - TRADE_ACCEPT/EXECUTED id=348beb rel=fa001a sp=7 prop=2026-10-23 proc=2026-10-23 items=2 team=3 3>12:4361741 12>3:2976212
+  - TRADE_DECLINE/EXECUTED id=4fd4c0 rel=91defb sp=8 prop=2026-10-27 proc=- items=0 team=7 
+  - TRADE_DECLINE/EXECUTED id=2e0f8c rel=b588dd sp=8 prop=2026-10-28 proc=- items=0 team=1 
+  - TRADE_DECLINE/EXECUTED id=be8517 rel=cca709 sp=8 prop=2026-10-28 proc=- items=0 team=1 
+  - TRADE_ACCEPT/EXECUTED id=36810f rel=- sp=8 prop=2026-10-28 proc=2026-10-28 items=4 team=1 9>1:4242335 1>9:4685278
+  - TRADE_ACCEPT/EXECUTED id=3df290 rel=- sp=8 prop=2026-10-28 proc=2026-10-28 items=4 team=10 9>10:4239996 9>10:4047646
+  - TRADE_DECLINE/EXECUTED id=ed40b6 rel=86578f sp=8 prop=2026-10-29 proc=- items=0 team=1 
+  - TRADE_ACCEPT/undefined id=e80529 rel=402756 sp=8 prop=2026-10-29 proc=- items=0 team=8 
+  - TRADE_UPHOLD/EXECUTED id=aa1200 rel=402756 sp=8 prop=2026-10-29 proc=- items=0 team=1 
+  - TRADE_ACCEPT/undefined id=9f43f2 rel=fa46a4 sp=8 prop=2026-10-29 proc=- items=0 team=6 
+  - TRADE_UPHOLD/EXECUTED id=4f8105 rel=fa46a4 sp=8 prop=2026-10-30 proc=- items=0 team=10 
+  - TRADE_DECLINE/EXECUTED id=2ed2f7 rel=71bf9e sp=8 prop=2026-10-30 proc=- items=0 team=11 
+  - TRADE_DECLINE/EXECUTED id=ae3c24 rel=98a8d5 sp=8 prop=2026-10-30 proc=- items=0 team=7 
+  - TRADE_ACCEPT/undefined id=bd5531 rel=39cd28 sp=8 prop=2026-10-30 proc=- items=1 team=7 7>0:4373626
+  - TRADE_DECLINE/EXECUTED id=c1c0aa rel=16cc1b sp=8 prop=2026-10-31 proc=- items=0 team=10 
+  - TRADE_UPHOLD/EXECUTED id=83a121 rel=39cd28 sp=8 prop=2026-10-31 proc=- items=0 team=1 
+  - TRADE_DECLINE/EXECUTED id=de29e1 rel=8f3656 sp=8 prop=2026-11-02 proc=- items=0 team=10 
+  - TRADE_DECLINE/EXECUTED id=b96280 rel=aa4cce sp=9 prop=2026-11-03 proc=- items=0 team=11 
+  - TRADE_ACCEPT/undefined id=65b8c4 rel=e13d64 sp=9 prop=2026-11-03 proc=- items=0 team=10 
+  - TRADE_UPHOLD/EXECUTED id=e7b4fc rel=e13d64 sp=9 prop=2026-11-03 proc=- items=0 team=11 
+  - TRADE_DECLINE/EXECUTED id=61836f rel=86cd80 sp=9 prop=2026-11-04 proc=- items=0 team=7 
+  - TRADE_ACCEPT/undefined id=1d390d rel=b6cd14 sp=9 prop=2026-11-04 proc=- items=0 team=4 
+  - TRADE_UPHOLD/EXECUTED id=778d51 rel=b6cd14 sp=9 prop=2026-11-04 proc=- items=0 team=8 
 
