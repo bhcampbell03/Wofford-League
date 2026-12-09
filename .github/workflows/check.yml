@@ -25,6 +25,8 @@ jobs:
         with:
           node-version: '20'
       - run: node tools/validate_data.mjs
+      - name: index.html matches src/
+        run: node tools/build.mjs --check
 
   pages:
     runs-on: ubuntu-latest

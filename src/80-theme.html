@@ -1,0 +1,556 @@
+</script>
+<style id="site-theme">
+/* One theme layer: the Gridiron palette plus the Home-cover skin, with duplicate rules folded together. */
+
+/* ===== gridiron: light, muted ===== */
+:root[data-theme="gridiron"] .search-wrap input::placeholder{color:var(--muted);}
+:root[data-theme="gridiron"] .admin-bubble:hover{background:var(--tint);}
+:root[data-theme="gridiron"] .admin-bubble.authed{background:var(--gold);color:#fff;}
+:root[data-theme="gridiron"] nav.tabs{border-top:1px solid var(--line);}
+:root[data-theme="gridiron"] nav.tabs button{background:transparent;color:var(--muted);border-right:none;border-bottom:2px solid transparent;font-family:var(--font-body);font-weight:600;letter-spacing:.03em;}
+:root[data-theme="gridiron"] nav.tabs button:hover{background:var(--panel2);color:var(--text);}
+:root[data-theme="gridiron"] nav.tabs button.active{background:transparent;color:var(--gold-deep);border-bottom-color:var(--gold);}
+:root[data-theme="gridiron"] h1,:root[data-theme="gridiron"] h2,:root[data-theme="gridiron"] .section-title{font-weight:600;letter-spacing:0;}
+:root[data-theme="gridiron"] .card{box-shadow:var(--card-shadow);}
+:root[data-theme="gridiron"] .hero h1,:root[data-theme="gridiron"] .hr-team,:root[data-theme="gridiron"] .hr-record{color:var(--text);}
+:root[data-theme="gridiron"] .hr-owner,:root[data-theme="gridiron"] .hr-pct{color:var(--muted);}
+:root[data-theme="gridiron"] .hr-dot{background:var(--line);}
+:root[data-theme="gridiron"] .dc-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--card-radius-lg);box-shadow:var(--card-shadow);}
+:root[data-theme="gridiron"] .dc-head{border-bottom:1px solid var(--line);}
+:root[data-theme="gridiron"] .dc-trophy .award-icon{color:var(--sec);}
+:root[data-theme="gridiron"] .dc-latest{background:var(--tint);} :root[data-theme="gridiron"] .dc-latest .dc-year{color:#fff;}
+:root[data-theme="gridiron"] .dc-crown{color:var(--sec);}
+:root[data-theme="gridiron"] .dc-foot{border-top:1px solid var(--line);}
+:root[data-theme="gridiron"] .odds-disclaimer{color:var(--text);}
+:root[data-theme="gridiron"] .chart-pill.active{background:var(--gold-deep);color:#fff;border-color:var(--gold-deep);}
+:root[data-theme="gridiron"] .mms-panel{background:var(--panel);}
+/* ticker */
+:root[data-theme="gridiron"] .ticker-wrap{border:1px solid var(--line);}
+/* shared grouped-nav parts */
+:root[data-theme="gridiron"] .gn-lab,:root[data-theme="gridiron"] .gn-pages button{font-family:var(--font-body);cursor:pointer;}
+:root[data-theme="gridiron"] .stack-part{margin-top:44px;padding-top:26px;border-top:2px solid var(--gold);position:relative;}
+:root[data-theme="gridiron"] .stack-tag{position:absolute;top:-13px;left:0;background:var(--bg);padding:0 12px 0 0;font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:var(--gold-deep);}
+
+/* Gridiron Light: brand + grouped nav share one slim row, page links sit in a thin sub-row.
+   Green = navigation and controls, gold = headings, trophies and banners, black = text, header cap and ticker. */
+:root[data-theme="gridiron"] .hero{background:#EFE7CB;border-bottom:1px solid var(--line);}
+:root[data-theme="gridiron"] .hero-frame{border-color:#E3CF8C;}
+:root[data-theme="gridiron"] .hero-frame::before,:root[data-theme="gridiron"] .hero-frame::after,:root[data-theme="gridiron"] .hero-frame .corner-bl,:root[data-theme="gridiron"] .hero-frame .corner-br{border-color:#DBA514;}
+:root[data-theme="gridiron"] .hero-edition,:root[data-theme="gridiron"] .hr-label{color:#9A700A;}
+:root[data-theme="gridiron"] .hero-rotate{border-left-color:#E3CF8C;}
+/* Banners: cream cloth hung from a black rod, gold header band and gold swallowtail */
+:root[data-theme="gridiron"] .banner-row{gap:34px;padding-top:14px;}
+:root[data-theme="gridiron"] .banner{background:transparent;clip-path:none;overflow:visible;aspect-ratio:1/1.6;filter:drop-shadow(0 0 .6px #BFAE7A) drop-shadow(0 3px 4px rgba(60,50,10,.22));}
+:root[data-theme="gridiron"] .banner::before{content:"";position:absolute;z-index:3;top:-10px;left:-9px;right:-9px;height:9px;background:#1F1D16;border-radius:5px;}
+:root[data-theme="gridiron"] .banner::after{content:"";position:absolute;z-index:0;inset:0;clip-path:polygon(0 0,100% 0,100% 100%,50% 89%,0 100%);background:linear-gradient(#DBA514,#DBA514) top/100% 9% no-repeat,linear-gradient(#DBA514,#DBA514) bottom/100% 11% no-repeat,#FBF8EE;}
+:root[data-theme="gridiron"] .banner>*{z-index:1;}
+:root[data-theme="gridiron"] .banner-pin,:root[data-theme="gridiron"] .banner-edge{display:none;}
+:root[data-theme="gridiron"] .banner .byear{top:16%;color:#1F1D16;font-size:26px;}
+:root[data-theme="gridiron"] .banner-laurels{top:34%;}
+:root[data-theme="gridiron"] .banner-laurels svg,:root[data-theme="gridiron"] .banner-laurels svg *{color:#8F6B0D;fill:#F2D77A;stroke:#8F6B0D;stroke-width:1.1;}
+:root[data-theme="gridiron"] .banner .bteam{top:60%;left:12px;right:12px;color:#1F1D16;font-weight:800;font-size:11.5px;}
+:root[data-theme="gridiron"] .ticker-track,:root[data-theme="gridiron"] .ticker-track *{color:#F3EEDC;border-color:#4A4636;}
+:root[data-theme="gridiron"] .topbar{padding:7px 20px;gap:18px;}
+:root[data-theme="gridiron"] .brand{letter-spacing:.01em;}
+:root[data-theme="gridiron"] .brand .crest{width:26px;height:26px;}
+:root[data-theme="gridiron"] .gn-primary{display:flex;gap:2px;align-items:center;margin-left:8px;}
+:root[data-theme="gridiron"] .gn-primary button{background:transparent;border:none;border-bottom:2px solid transparent;text-transform:uppercase;padding:10px 14px;cursor:pointer;}
+:root[data-theme="gridiron"] .gn-primary button.active{border-bottom-color:var(--gold);}
+:root[data-theme="gridiron"] .search-wrap{flex:0 1 190px;}
+@media (min-width:641px){
+  :root[data-theme="gridiron"] nav.tabs{display:block;max-width:none;padding:0;background:var(--tint);border-top:none;border-bottom:1px solid var(--line);}
+  :root[data-theme="gridiron"] nav.tabs.empty{display:none;}
+}
+@media (max-width:640px){ :root[data-theme="gridiron"] .gn-primary{display:none;} }
+:root[data-theme="gridiron"] .gn-sub-in{display:flex;justify-content:center;gap:4px;max-width:1120px;margin:0 auto;padding:4px 20px;}
+:root[data-theme="gridiron"] .gn-sub-in button{padding:4px 15px;font-size:11px;background:transparent;border:1px solid transparent;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;}
+:root[data-theme="gridiron"] .section-title{font-family:var(--font-display);font-weight:800;}
+:root[data-theme="gridiron"] .gn-primary button.active{color:#8F6B0D;}
+:root[data-theme="gridiron"] .dc-latest .dc-year{background:#8F6B0D;}
+
+/* ===== Cover skin: the Home page look (gold #886E4C, white, serif headlines, condensed caps headers) applied site-wide ===== */
+:root[data-theme="gridiron"]{
+  --bg:#FFFFFF; --panel:#FFFFFF; --panel2:#FAF6EC; --line:#DCDCDC; --text:#111111; --muted:#6B6B6B; --tint:rgba(136,110,76,.09);
+  --gold:#886E4C; --gold-deep:#5A4630; --black:#886E4C; --red:#B3302B; --red-muted:#C9857F; --green:#3D7A4E;
+  --font-display:"Avenir Light","Avenir Next","Avenir","Nunito Sans","Helvetica Neue",Arial,sans-serif; --font-body:"Avenir Light","Avenir Next","Avenir","Nunito Sans","Helvetica Neue",Arial,sans-serif; --f-title:"Adobe Caslon Pro","Adobe Caslon","Big Caslon","Caslon","Libre Caslon Text","Palatino Linotype",Georgia,serif; --f-body:"Avenir Light","Avenir Next","Avenir","Nunito Sans","Helvetica Neue",Arial,sans-serif;
+  --card-radius:0px; --card-radius-lg:0px; --card-shadow:none; --card-shadow-hover:0 4px 14px rgba(0,0,0,.10);
+  --card-border-top:4px solid var(--gold); --tipbg:#111;
+}
+:root[data-theme="gridiron"] body{background:#fff;color:#111;font-family:var(--f-body);font-weight:300;}
+:root[data-theme="gridiron"] h1,:root[data-theme="gridiron"] h2,:root[data-theme="gridiron"] h3,:root[data-theme="gridiron"] h4,:root[data-theme="gridiron"] .brand,:root[data-theme="gridiron"] .section-title,:root[data-theme="gridiron"] .section-title.minor{font-family:var(--f-title) !important;font-style:italic;font-weight:700;letter-spacing:0;text-transform:none;}
+/* header: gold banner like the cover masthead */
+:root[data-theme="gridiron"] header.top{background:#886E4C;border-top:none;border-bottom:3px solid #5A4630;}
+:root[data-theme="gridiron"] .brand{color:#fff;font-size:20px;}
+:root[data-theme="gridiron"] .gn-primary button{color:#F1E7D5;font-family:var(--f-body);font-weight:700;font-size:12px;letter-spacing:.1em;}
+:root[data-theme="gridiron"] .gn-primary button:hover{color:#fff;background:rgba(255,255,255,.12);}
+:root[data-theme="gridiron"] .gn-primary button.active,:root[data-theme="gridiron"] .gn-primary button.active:hover{color:#fff;border-bottom-color:#fff;}
+:root[data-theme="gridiron"] .search-wrap input{background:#fff;border:1px solid #D8C9AE;color:#111;}
+:root[data-theme="gridiron"] .admin-bubble{background:rgba(255,255,255,.18);border-color:rgba(255,255,255,.4);color:#fff;}
+:root[data-theme="gridiron"] nav.tabs{background:#FAF6EC !important;border-bottom:1px solid #DCDCDC;}
+:root[data-theme="gridiron"] .gn-sub-in button{font-family:var(--f-body);font-weight:700;border-radius:0;color:#6B6B6B;}
+:root[data-theme="gridiron"] .gn-sub-in button:hover{background:#fff;color:#111;}
+:root[data-theme="gridiron"] .gn-sub-in button.active{background:#fff;color:#5A4630;border-color:#886E4C;}
+/* headings: condensed caps with a gold rule */
+:root[data-theme="gridiron"] h1,:root[data-theme="gridiron"] h2{color:#111;}
+:root[data-theme="gridiron"] .section-title{font-size:30px;color:#111;border-bottom:3px solid #886E4C;box-shadow:none;padding-bottom:10px;letter-spacing:.005em;}
+:root[data-theme="gridiron"] .section-title.minor{font-size:21px;border-bottom-width:2px;}
+:root[data-theme="gridiron"] .section-title svg{color:#886E4C;}
+:root[data-theme="gridiron"] .section-title .info-i{font:400 15px/1 var(--f-body);font-style:normal;color:#886E4C;}
+:root[data-theme="gridiron"] .section-title .sub{font-family:var(--f-title);font-size:15px;color:#6B6B6B;}
+/* cards, tables, controls */
+:root[data-theme="gridiron"] .card,:root[data-theme="gridiron"] .dc-card,:root[data-theme="gridiron"] .mgr-card,:root[data-theme="gridiron"] .season-card,:root[data-theme="gridiron"] .nemesis-card,:root[data-theme="gridiron"] .report-card{background:#fff;border:1px solid #DCDCDC;border-top:4px solid #886E4C;border-radius:0;box-shadow:none;}
+:root[data-theme="gridiron"] .dc-head{background:#FAF6EC;color:#5A4630;}
+:root[data-theme="gridiron"] .dc-foot{background:#FAF6EC;color:#5A4630;}
+:root[data-theme="gridiron"] .dc-card{border-top:4px solid #886E4C;}
+:root[data-theme="gridiron"] .shame-card{color:#111;border-top:4px solid #B3302B;border-radius:0;}
+:root[data-theme="gridiron"] .shame-year{color:#B3302B;} :root[data-theme="gridiron"] .shame-rec{color:#6B6B6B;}
+:root[data-theme="gridiron"] .table-wrap{background:#fff;border:1px solid #DCDCDC;border-radius:0;}
+:root[data-theme="gridiron"] table th{background:#FAF6EC;color:#5A4630;font-family:var(--f-body);font-weight:700;border-bottom:2px solid #886E4C;box-shadow:none;}
+:root[data-theme="gridiron"] td{border-bottom:1px solid #E6E6E6;}
+:root[data-theme="gridiron"] tbody tr:nth-child(even){background:#FCFAF4;}
+:root[data-theme="gridiron"] tbody tr:hover{background:rgba(136,110,76,.10) !important;}
+:root[data-theme="gridiron"] .toggle-btn{background:#FAF6EC;color:#5A4630;border-radius:0;}
+:root[data-theme="gridiron"] .chart-pill.active,:root[data-theme="gridiron"] .toggle-btn.active{background:#886E4C;color:#fff;border-color:#886E4C;}
+:root[data-theme="gridiron"] .chart-pill{border-radius:0;}
+:root[data-theme="gridiron"] .mms-panel button.active{background:#886E4C;color:#fff;}
+:root[data-theme="gridiron"] .mobile-tabbar{background:#fff;border-top:1px solid #DCDCDC;}
+:root[data-theme="gridiron"] .mobile-tabbar button.active{color:#886E4C;}
+:root[data-theme="gridiron"] .podium-bar.p1{background:#886E4C;}
+:root[data-theme="gridiron"] .hr-dot.active{background:#886E4C;}
+:root[data-theme="gridiron"] .jump-nav a.active{color:#5A4630;border-bottom-color:#886E4C;}
+:root[data-theme="gridiron"] .ticker-wrap{background:#886E4C;border-color:#886E4C;}
+:root[data-theme="gridiron"] .ticker-label{color:#F1E7D5 !important;}
+:root[data-theme="gridiron"] footer{background:#FAF6EC;border-top:1px solid #DCDCDC;color:#6B6B6B;font-family:var(--f-body);}
+:root[data-theme="gridiron"] a{color:#5A4630;}
+:root[data-theme="gridiron"] .note,:root[data-theme="gridiron"] .footnotes{color:#6B6B6B;}
+:root[data-theme="gridiron"] .odds-disclaimer{background:#FAF6EC;border-color:#886E4C;}
+
+/* ---- fonts: bold italic for main titles, regular italic for subtitles, bold roman for small headings ---- */
+:root[data-theme="gridiron"] h3,:root[data-theme="gridiron"] h4,:root[data-theme="gridiron"] .section-title.minor{font-style:normal;}
+:root[data-theme="gridiron"] .section-title .sub,:root[data-theme="gridiron"] .hc-sd1{font-family:var(--f-title);}
+:root[data-theme="gridiron"] .section-title .sub{font-weight:400;font-style:italic;}
+/* ---- depth: soft layered shadows, ringed icons, gentle lift on hover ---- */
+:root[data-theme="gridiron"] .hc-ico{box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(90,70,48,.22),0 4px 10px rgba(40,25,5,.30),0 1px 2px rgba(0,0,0,.25);}
+:root[data-theme="gridiron"] .hc-slide .hc-ico{box-shadow:0 0 0 5px #fff,0 0 0 8px #886E4C,0 18px 34px rgba(40,25,5,.38),0 4px 8px rgba(0,0,0,.25);}
+:root[data-theme="gridiron"] .hc-slide.bad .hc-ico{box-shadow:0 0 0 5px #fff,0 0 0 8px #B3302B,0 18px 34px rgba(40,25,5,.38),0 4px 8px rgba(0,0,0,.25);}
+:root[data-theme="gridiron"] .hc-strip{box-shadow:0 3px 10px rgba(60,40,10,.10);position:relative;z-index:2;}
+:root[data-theme="gridiron"] .hc-gm{background:linear-gradient(#FFFFFF,#FAF7EE);box-shadow:inset 0 -3px 0 rgba(136,110,76,.20);transition:transform .15s ease,box-shadow .15s ease,background .15s ease;}
+:root[data-theme="gridiron"] .hc-gm:hover{background:#fff;box-shadow:inset 0 -3px 0 #886E4C,0 6px 14px rgba(60,40,10,.14);transform:translateY(-2px);position:relative;z-index:1;}
+:root[data-theme="gridiron"] .hc-sc{background:linear-gradient(#FDF5F3,#F8E9E6);box-shadow:0 6px 14px rgba(120,40,30,.12),0 1px 2px rgba(120,40,30,.12);transition:transform .15s ease,box-shadow .15s ease;}
+:root[data-theme="gridiron"] .hc-sc:hover{transform:translateY(-3px);box-shadow:0 12px 22px rgba(120,40,30,.18),0 2px 4px rgba(120,40,30,.14);}
+:root[data-theme="gridiron"] .hc-it{transition:transform .15s ease;}
+:root[data-theme="gridiron"] .hc-it:hover{transform:translateX(3px);}
+:root[data-theme="gridiron"] .hc-ex{transition:transform .15s ease,background .15s ease;}
+:root[data-theme="gridiron"] .hc-ex:hover{transform:translateX(3px);}
+/* inner pages */
+:root[data-theme="gridiron"] .card,:root[data-theme="gridiron"] .dc-card,:root[data-theme="gridiron"] .mgr-card,:root[data-theme="gridiron"] .season-card,:root[data-theme="gridiron"] .nemesis-card,:root[data-theme="gridiron"] .report-card,:root[data-theme="gridiron"] .trading-card{background:linear-gradient(180deg,#FFFFFF,#FCFAF4);box-shadow:0 6px 16px rgba(60,40,10,.09),0 1px 3px rgba(60,40,10,.10);transition:transform .15s ease,box-shadow .15s ease;}
+:root[data-theme="gridiron"] .card:hover,:root[data-theme="gridiron"] .dc-card:hover,:root[data-theme="gridiron"] .mgr-card:hover,:root[data-theme="gridiron"] .season-card:hover,:root[data-theme="gridiron"] .nemesis-card:hover,:root[data-theme="gridiron"] .report-card:hover,:root[data-theme="gridiron"] .trading-card:hover{transform:translateY(-2px);box-shadow:0 12px 24px rgba(60,40,10,.15),0 2px 4px rgba(60,40,10,.12);}
+:root[data-theme="gridiron"] .shame-card{background:linear-gradient(#FDF5F3,#F8E9E6);box-shadow:0 6px 14px rgba(120,40,30,.12);}
+:root[data-theme="gridiron"] .table-wrap{box-shadow:0 4px 12px rgba(60,40,10,.07);}
+:root[data-theme="gridiron"] .toggle-btn.active,:root[data-theme="gridiron"] .chart-pill.active{box-shadow:0 2px 5px rgba(60,40,10,.28);}
+:root[data-theme="gridiron"] header.top{box-shadow:0 3px 10px rgba(40,25,5,.25);}
+:root[data-theme="gridiron"] .brand .crest{filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));}
+:root[data-theme="gridiron"] .top-link{font:700 12px/1 var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:#fff;text-decoration:none;padding:9px 14px;border:1px solid rgba(255,255,255,.55);white-space:nowrap;transition:background .15s ease;}
+:root[data-theme="gridiron"] .top-link:hover{background:rgba(255,255,255,.18);color:#fff;}
+:root[data-theme="gridiron"] .top-link.on{background:#fff;color:#5A4630;}
+
+/* ---- Rivalries ---- */
+.rv-hero{display:grid;grid-template-columns:1fr minmax(220px,300px) 1fr;align-items:center;gap:20px;padding:30px 24px 26px;background:linear-gradient(145deg,#FFFFFF 0%,#FAF6EC 60%,#F1E9D6 100%);border:1px solid #DCDCDC;border-top:4px solid #886E4C;box-shadow:0 10px 26px rgba(60,40,10,.12),0 2px 4px rgba(60,40,10,.08);}
+.rv-team{text-align:center;position:relative;padding-bottom:12px;opacity:.88}
+.rv-team.lead{opacity:1}
+.rv-team::after{content:"";position:absolute;left:22%;right:22%;bottom:0;height:4px;background:var(--tc);}
+.rv-team .hc-ico{margin:0 auto 12px;}
+.rv-team.lead .hc-ico{box-shadow:0 0 0 4px #fff,0 0 0 7px var(--tc),0 14px 28px rgba(40,25,5,.32);}
+.rv-name{font:italic 700 24px/1.15 var(--f-title);color:#111;}
+.rv-sub{font:300 13px var(--f-body);color:#6B6B6B;margin-top:6px;}
+.rv-score{text-align:center}
+.rv-vs{font:800 11px var(--f-body);letter-spacing:.2em;text-transform:uppercase;color:#886E4C;}
+.rv-nums{font:italic 700 64px/1.05 var(--f-title);color:#9a9a9a;margin:4px 0 10px;display:flex;justify-content:center;gap:12px;align-items:baseline}
+.rv-nums i{font-style:normal;color:#C9BFA9;font-weight:400}
+.rv-nums span.on{color:#111}
+.rv-bar{display:flex;height:8px;background:#E6E0D2;overflow:hidden;}
+.rv-bar b{display:block;min-width:0}
+.rv-meet{font:700 11px var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:#6B6B6B;margin-top:9px}
+.rv-verdict{margin:6px 0 4px;padding:6px 0 6px 20px;border-left:4px solid #886E4C;font:italic 400 21px/1.45 var(--f-title);color:#222;}
+.rv-tile{padding:16px 18px !important;}
+.rv-tl{font:800 10px var(--f-body);letter-spacing:.14em;text-transform:uppercase;color:#886E4C;margin-bottom:6px}
+.rv-tv{font:italic 700 32px/1.1 var(--f-title);color:#111}
+.rv-ts{font:300 12px var(--f-body);color:#6B6B6B;margin-top:6px}
+.rv-nh{font:italic 700 17px var(--f-title);color:#5A4630;margin-bottom:8px}
+:root[data-theme="gridiron"] .rr-h{font:italic 700 18px var(--f-title);text-transform:none;letter-spacing:0;color:#111;margin-bottom:10px;}
+:root[data-theme="gridiron"] .seg{border-radius:0;border:1px solid #DCDCDC;background:#FAF6EC;box-shadow:none;}
+:root[data-theme="gridiron"] .seg button{border-radius:0;font-family:var(--f-body);font-weight:700;}
+:root[data-theme="gridiron"] .seg button.active{background:#886E4C;color:#fff;box-shadow:0 2px 5px rgba(60,40,10,.25);}
+:root[data-theme="gridiron"] select{font-family:var(--f-body);font-weight:700;color:#111;border:1px solid #CDBF9F;border-radius:0;background:#fff;box-shadow:0 2px 6px rgba(60,40,10,.08);}
+:root[data-theme="gridiron"] .draft-board-head{background:#FAF6EC !important;border:1px solid #DCDCDC;border-radius:0 !important;color:#5A4630;}
+:root[data-theme="gridiron"] .matchup-row .score.win{color:#111;font-weight:800;}
+@media(max-width:760px){.rv-hero{grid-template-columns:1fr;gap:14px}.rv-nums{font-size:48px}.rv-verdict{font-size:18px}}
+
+/* ---- Home: editorial layout ---- */
+:root[data-theme="gridiron"] .hc-car{background:#fff;border:1px solid #DCDCDC;border-top:none;box-shadow:0 8px 22px rgba(60,40,10,.12),0 1px 3px rgba(60,40,10,.10);}
+:root[data-theme="gridiron"] .hc-slide{display:grid;grid-template-columns:minmax(210px,34%) 1fr;gap:0;padding:0;align-items:stretch;color:#111;}
+:root[data-theme="gridiron"] .hc-pane{display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#9A7F5A 0%,#886E4C 45%,#5A4630 100%);position:relative;}
+:root[data-theme="gridiron"] .hc-slide.bad .hc-pane{background:linear-gradient(160deg,#C9453F 0%,#B3302B 45%,#7E2320 100%);}
+:root[data-theme="gridiron"] .hc-pane::after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 30% 20%,rgba(255,255,255,.22),transparent 55%);pointer-events:none;}
+:root[data-theme="gridiron"] .hc-slide .hc-ico,:root[data-theme="gridiron"] .hc-slide.bad .hc-ico{width:clamp(120px,22vh,200px);height:clamp(120px,22vh,200px);box-shadow:0 0 0 5px rgba(255,255,255,.95),0 16px 30px rgba(20,10,0,.45);position:relative;z-index:1;}
+:root[data-theme="gridiron"] .hc-body{display:flex;flex-direction:column;justify-content:center;padding:26px 56px 56px 38px;min-width:0;}
+:root[data-theme="gridiron"] .hc-kick{font:800 12px var(--f-body);letter-spacing:.18em;text-transform:uppercase;color:#886E4C;padding-bottom:10px;margin-bottom:14px;border-bottom:1px solid #E3DAC6;align-self:flex-start;padding-right:28px;}
+:root[data-theme="gridiron"] .hc-slide.bad .hc-kick{color:#B3302B;}
+:root[data-theme="gridiron"] .hc-sh1{color:#111;}
+:root[data-theme="gridiron"] .hc-sd1{color:#555;}
+:root[data-theme="gridiron"] .hc-read{margin-top:16px;font:800 12px var(--f-body);letter-spacing:.12em;text-transform:uppercase;color:#5A4630;border-bottom:2px solid #886E4C;align-self:flex-start;padding-bottom:2px;}
+:root[data-theme="gridiron"] .hc-slide:hover .hc-read{color:#886E4C;}
+:root[data-theme="gridiron"] .hc-ctl{position:absolute;right:16px;bottom:12px;display:flex;align-items:center;gap:8px;z-index:3;}
+:root[data-theme="gridiron"] .hc-count{font:700 12px var(--f-body);letter-spacing:.1em;color:#6B6B6B;margin-right:4px;}
+:root[data-theme="gridiron"] .hc-arr{position:static;transform:none;width:30px;height:30px;border-radius:0;font-size:20px;border:1px solid #CDBF9F;background:#fff;color:#5A4630;box-shadow:none;}
+:root[data-theme="gridiron"] .hc-arr:hover{background:#886E4C;color:#fff;border-color:#886E4C;}
+:root[data-theme="gridiron"] .hc-arr:active{transform:scale(.94);}
+:root[data-theme="gridiron"] .hc-dots{left:calc(34% + 38px);right:auto;bottom:18px;justify-content:flex-start;gap:6px;}
+:root[data-theme="gridiron"] .hc-dots span{width:26px;height:3px;border-radius:0;background:#E3DAC6;transform:none;}
+:root[data-theme="gridiron"] .hc-dots span.on{background:#886E4C;transform:none;}
+:root[data-theme="gridiron"] .hc-wall{border-top:none;}
+:root[data-theme="gridiron"] .hc-rail .hc-it{border-bottom:1px solid #E3E3E3;}
+@media(min-width:861px){
+  :root[data-theme="gridiron"] .hc-rail{height:100%}
+  :root[data-theme="gridiron"] .hc-rail .hc-it{max-height:92px}
+  :root[data-theme="gridiron"] .hc-rail .hc-gap{flex:0 0 18px}
+  :root[data-theme="gridiron"] .hc-rail .hc-ex:first-of-type{margin-top:0}
+}
+@media(max-width:860px){
+  :root[data-theme="gridiron"] .hc-slide{grid-template-columns:1fr;grid-template-rows:auto 1fr}
+  :root[data-theme="gridiron"] .hc-pane{padding:18px 0}
+  :root[data-theme="gridiron"] .hc-slide .hc-ico,:root[data-theme="gridiron"] .hc-slide.bad .hc-ico{width:96px;height:96px}
+  :root[data-theme="gridiron"] .hc-body{padding:18px 18px 54px}
+  :root[data-theme="gridiron"] .hc-dots{left:18px}
+  :root[data-theme="gridiron"] .hc-car{height:auto;min-height:430px}
+}
+@media(min-width:861px){ :root[data-theme="gridiron"] .hc-pg{margin-bottom:26px;} }
+@media(min-width:861px) and (max-height:800px){
+  :root[data-theme="gridiron"] .hc-body{padding:12px 40px 40px 30px}
+  :root[data-theme="gridiron"] .hc-kick{padding-bottom:6px;margin-bottom:8px;font-size:11px}
+  :root[data-theme="gridiron"] .hc-read{margin-top:8px}
+  :root[data-theme="gridiron"] .hc-sd1{margin-top:6px}
+  :root[data-theme="gridiron"] .hc-ctl{bottom:8px}:root[data-theme="gridiron"] .hc-dots{bottom:14px}
+  :root[data-theme="gridiron"] .hc-wall .hc-sc{padding:6px 6px}
+  :root[data-theme="gridiron"] .hc-wall .hc-sc .hc-ico{width:38px;height:38px}
+}
+@media(min-width:861px) and (max-width:1400px){ :root[data-theme="gridiron"] .hc-mid span{font-size:17px} :root[data-theme="gridiron"] .hc-nm{font-size:10.5px;max-width:none} :root[data-theme="gridiron"] .hc-gm{padding:8px 4px;gap:4px} }
+@media(min-width:861px) and (max-height:800px){
+  :root[data-theme="gridiron"] .hc-rail .hc-it{max-height:48px;padding:3px 0}
+  :root[data-theme="gridiron"] .hc-rail .hc-it small{font-size:9px}
+  :root[data-theme="gridiron"] .hc-rail .hc-ex{padding:6px 0;font-size:14px}
+  :root[data-theme="gridiron"] .hc-rail .hc-gap{flex:0 0 8px}
+  :root[data-theme="gridiron"] .hc-rail h3{font-size:19px;padding-bottom:5px}
+  :root[data-theme="gridiron"] .hc-rail .hc-ico{width:30px;height:30px}
+}
+@media(max-width:640px){ :root[data-theme="gridiron"] .top-link{display:none} }
+
+:root[data-theme="gridiron"] .cov-pill{display:inline-block;margin-left:10px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;background:var(--panel2);color:var(--muted);font:600 10px/1.4 var(--f-body);letter-spacing:.04em;text-transform:none;vertical-align:middle;cursor:help;white-space:nowrap}
+:root[data-theme="gridiron"] .gloss-filter{width:100%;max-width:420px;padding:9px 12px;border:1px solid var(--line);background:var(--panel);color:inherit;font:400 14px var(--f-body);margin-bottom:10px}
+:root[data-theme="gridiron"] .gloss-letters{display:flex;flex-wrap:wrap;gap:4px 10px;margin:4px 0 14px}
+:root[data-theme="gridiron"] .gloss-letters a{font:700 12px var(--f-body);color:var(--gold);text-decoration:none}
+:root[data-theme="gridiron"] .gloss-card{max-width:760px}
+:root[data-theme="gridiron"] .gloss-item{margin-bottom:14px;scroll-margin-top:80px}
+:root[data-theme="gridiron"] .gloss-term{font:800 14px var(--f-title)}
+:root[data-theme="gridiron"] .gloss-def{margin-top:4px;font-size:13px;line-height:1.6}
+:root[data-theme="gridiron"] .dash-asof{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;max-width:1500px;margin:0 auto 10px;padding:8px 2px;border-bottom:1px solid var(--line)}
+:root[data-theme="gridiron"] .dash-asof-stamp{font:800 15px var(--f-title);letter-spacing:.02em}
+:root[data-theme="gridiron"] .dash-asof-old{font:600 11px var(--f-body);color:var(--red);letter-spacing:.04em;text-transform:uppercase}
+:root[data-theme="gridiron"] .dash-asof-clock{font:600 12px var(--f-body);color:var(--muted)}
+:root[data-theme="gridiron"] .dash-asof-pick{margin-left:auto;font:700 11px var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+:root[data-theme="gridiron"] .dash-asof-pick select{margin-left:6px;padding:4px 8px;border:1px solid var(--line);background:var(--panel);color:inherit;font:600 13px var(--f-body)}
+:root[data-theme="gridiron"] .wa-list{display:flex;flex-direction:column;gap:12px}
+:root[data-theme="gridiron"] .wa-label{font:700 10px var(--f-body);letter-spacing:.07em;text-transform:uppercase;color:var(--gold)}
+:root[data-theme="gridiron"] .wa-main{font:800 15px var(--f-title);margin-top:1px}
+:root[data-theme="gridiron"] .wa-line{font-size:12px;color:var(--muted);margin-top:1px}
+@media(max-width:700px){
+  .kpi-swipe .kpi-grid{display:flex;gap:18px;overflow-x:auto;scroll-snap-type:x mandatory;-webkit-overflow-scrolling:touch;padding-bottom:6px}
+  .kpi-swipe .kpi-grid > div{flex:0 0 62%;scroll-snap-align:start}
+  .dash-asof-pick{margin-left:0}
+  .pr-row{grid-template-columns:110px 36px 1fr 62px 38px !important}
+}
+:root[data-theme="gridiron"] .tb-steps{margin:0 0 4px 18px;padding:0;font-size:13px;line-height:1.6}
+:root[data-theme="gridiron"] .tb-steps li{margin-bottom:6px}
+:root[data-theme="gridiron"] .tb-live{font-size:13px;line-height:1.6;margin-bottom:8px;padding:8px 10px;background:var(--panel2);border-left:3px solid var(--gold)}
+:root[data-theme="gridiron"] .aw-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+:root[data-theme="gridiron"] .aw-card{background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--gold);padding:10px 14px}
+:root[data-theme="gridiron"] .aw-title{font:700 10px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--gold)}
+:root[data-theme="gridiron"] .aw-who{font:800 17px/1.2 var(--f-title);margin-top:3px}
+:root[data-theme="gridiron"] .aw-line{font-size:12px;color:var(--muted);margin-top:3px}
+:root[data-theme="gridiron"] .aw-pos{font:700 10px var(--f-body);color:var(--muted);letter-spacing:.05em}
+:root[data-theme="gridiron"] .ach-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-bottom:6px}
+:root[data-theme="gridiron"] .ach{padding:8px 10px;border:1px dashed var(--line);color:var(--muted);opacity:.65}
+:root[data-theme="gridiron"] .ach.got{border:1px solid var(--gold);background:var(--panel2);color:inherit;opacity:1}
+:root[data-theme="gridiron"] .ach-name{font:800 13px var(--f-title)}
+:root[data-theme="gridiron"] .ach-note{font-size:11px;color:var(--muted);margin-top:2px}
+:root[data-theme="gridiron"] .tpm{border-collapse:collapse;font-size:12px}
+:root[data-theme="gridiron"] .tpm th,:root[data-theme="gridiron"] .tpm td{padding:4px 6px;border:1px solid var(--line);text-align:center}
+:root[data-theme="gridiron"] .tpm-h{height:84px;vertical-align:bottom;font-weight:600}
+:root[data-theme="gridiron"] .tpm-h span{display:inline-block;writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap}
+:root[data-theme="gridiron"] .tpm-r{text-align:left !important;white-space:nowrap;font-weight:700}
+:root[data-theme="gridiron"] .tpm-self{background:repeating-linear-gradient(45deg,transparent 0 4px,var(--line) 4px 5px)}
+:root[data-theme="gridiron"] .tpm-c{min-width:30px;font-weight:700}
+:root[data-theme="gridiron"] .dir-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;margin-bottom:12px}
+:root[data-theme="gridiron"] .dir-card{position:relative;display:flex;flex-direction:column;gap:2px;text-align:left;padding:10px 12px 10px 18px;background:var(--panel);border:1px solid var(--line);cursor:pointer;font:inherit;color:inherit}
+:root[data-theme="gridiron"] .dir-card:hover{border-color:var(--gold)}
+:root[data-theme="gridiron"] .dir-card.on{border-color:var(--gold);background:var(--panel2)}
+:root[data-theme="gridiron"] .dir-dot{position:absolute;left:0;top:0;bottom:0;width:6px}
+:root[data-theme="gridiron"] .dir-name{font:800 15px var(--f-title)}
+:root[data-theme="gridiron"] .dir-owner{font-size:12px;color:var(--muted)}
+:root[data-theme="gridiron"] .dir-stats{font-size:12px;margin-top:3px}
+:root[data-theme="gridiron"] .dir-past{font-size:11px;color:var(--muted)}
+:root[data-theme="gridiron"] .rival-flame{display:inline-flex;vertical-align:middle;cursor:help}
+:root[data-theme="gridiron"] .sch-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:10px}
+:root[data-theme="gridiron"] .sch-wk{border:1px solid var(--line);background:var(--panel);padding:8px 10px}
+:root[data-theme="gridiron"] .sch-wk.now{border-color:var(--gold);background:var(--panel2)}
+:root[data-theme="gridiron"] .sch-h{font:800 12px var(--f-title);letter-spacing:.05em;text-transform:uppercase;color:var(--gold);margin-bottom:4px}
+:root[data-theme="gridiron"] .sch-next{font:700 9px var(--f-body);background:var(--gold);color:#fff;padding:1px 5px;margin-left:4px}
+:root[data-theme="gridiron"] .sch-g{display:grid;grid-template-columns:1fr 22px 1fr auto;gap:4px;align-items:center;font-size:12px;padding:2px 0;border-top:1px solid var(--line)}
+:root[data-theme="gridiron"] .sch-g:first-of-type{border-top:none}
+:root[data-theme="gridiron"] .sch-t{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+:root[data-theme="gridiron"] .sch-t.w{font-weight:800}
+:root[data-theme="gridiron"] .sch-r{text-align:left}
+:root[data-theme="gridiron"] .sch-vs{text-align:center;color:var(--muted);font-size:10px}
+:root[data-theme="gridiron"] .sch-score{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
+:root[data-theme="gridiron"] .race-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:12px}
+:root[data-theme="gridiron"] .race-controls input[type=range]{flex:1;min-width:140px;max-width:320px;accent-color:var(--gold)}
+:root[data-theme="gridiron"] .race{position:relative;max-width:820px}
+:root[data-theme="gridiron"] .race-row{position:absolute;left:0;right:0;height:26px;display:grid;grid-template-columns:150px 1fr 56px;gap:8px;align-items:center;transition:transform .7s ease}
+:root[data-theme="gridiron"] .race-name{font:700 12px var(--f-body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:right}
+:root[data-theme="gridiron"] .race-bar{height:18px;background:var(--panel2);display:block}
+:root[data-theme="gridiron"] .race-fill{display:block;height:100%;transition:width .7s ease}
+:root[data-theme="gridiron"] .race-val{font:700 12px var(--f-body);font-variant-numeric:tabular-nums}
+@media(max-width:640px){:root[data-theme="gridiron"] .race-row{grid-template-columns:96px 1fr 48px}}
+:root[data-theme="gridiron"] .holiday-ribbon{text-align:center;font:700 11px/1 var(--f-body);letter-spacing:.2em;text-transform:uppercase;padding:5px 0;color:#fff;background:var(--gold-deep)}
+:root[data-theme="gridiron"][data-holiday="halloween"]{--gold:#C8631A;--gold-deep:#3B2414;--panel2:#FBF1E4;--tint:rgba(200,99,26,.09)}
+:root[data-theme="gridiron"][data-holiday="halloween"] header.top{background:#2B1B12;border-bottom-color:#C8631A}
+:root[data-theme="gridiron"][data-holiday="thanksgiving"]{--gold:#B5651D;--gold-deep:#6B2F14;--panel2:#FAF0E2;--tint:rgba(181,101,29,.09)}
+:root[data-theme="gridiron"][data-holiday="thanksgiving"] header.top{background:#7A3E1D;border-bottom-color:#4C2410}
+:root[data-theme="gridiron"][data-holiday="christmas"]{--gold:#2F6B48;--gold-deep:#1B4129;--panel2:#F1F6F0;--tint:rgba(47,107,72,.09)}
+:root[data-theme="gridiron"][data-holiday="christmas"] header.top{background:#1F5A3A;border-bottom-color:#B3302B}
+:root[data-theme="gridiron"][data-holiday="christmas"] .holiday-ribbon{background:#B3302B}
+:root[data-theme="gridiron"][data-holiday="newyear"]{--gold:#B8913A;--gold-deep:#1E2A44;--panel2:#F6F3EA;--tint:rgba(184,145,58,.1)}
+:root[data-theme="gridiron"][data-holiday="newyear"] header.top{background:#1E2A44;border-bottom-color:#B8913A}
+:root[data-theme="gridiron"] .hof-table th.sortable{cursor:pointer;user-select:none}
+:root[data-theme="gridiron"] .hof-table th.sortable:hover,:root[data-theme="gridiron"] .hof-table th.sorted{color:var(--gold)}
+:root[data-theme="gridiron"] .aw-i{font-weight:400;color:var(--muted);letter-spacing:0;cursor:help}
+:root[data-theme="gridiron"] .aw-card{cursor:help}
+:root[data-theme="gridiron"] .tpm-r{text-transform:none !important}
+:root[data-theme="gridiron"] .trophy-nameplate{text-transform:none !important}
+
+:root[data-theme="gridiron"] .tt-head{display:flex;align-items:baseline;gap:14px;margin:4px 0 10px}
+:root[data-theme="gridiron"] .tt-h1{font:700 26px var(--f-head,Georgia,serif)}
+:root[data-theme="gridiron"] .tt-sub{font-size:13px;color:var(--muted,#6b5f4e)}
+:root[data-theme="gridiron"] .tt-wrap{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(380px,1fr);gap:22px;min-height:0}
+:root[data-theme="gridiron"] .tt-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(4,1fr);gap:10px;min-height:0}
+:root[data-theme="gridiron"] .tt-tile{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:1px;text-align:left;padding:8px 12px;min-height:0;overflow:hidden;background:var(--panel);border:1px solid var(--line);border-left:7px solid var(--oc);cursor:pointer;font:inherit;color:inherit;transition:transform .15s,box-shadow .15s,opacity .15s}
+:root[data-theme="gridiron"] .tt-tile:hover,:root[data-theme="gridiron"] .tt-tile:focus-visible{transform:translateY(-2px);box-shadow:0 6px 14px rgba(40,25,5,.18);outline:none}
+:root[data-theme="gridiron"] .tt-tile.dim{opacity:.28}
+:root[data-theme="gridiron"] .tt-top{display:flex;align-items:center;justify-content:space-between;width:100%}
+:root[data-theme="gridiron"] .tt-av{width:clamp(26px,4vh,38px);height:clamp(26px,4vh,38px);border-radius:50%;background:var(--oc);color:#fff;font:700 clamp(11px,1.7vh,14px) var(--f-body);display:flex;align-items:center;justify-content:center}
+:root[data-theme="gridiron"] .tt-titles{font:700 10px var(--f-body);letter-spacing:.08em;text-transform:uppercase;color:var(--gold-deep)}
+:root[data-theme="gridiron"] .tt-name{font:700 clamp(14px,2.1vh,18px)/1.15 var(--f-head,Georgia,serif);text-transform:none}
+:root[data-theme="gridiron"] .tt-owner{font-size:clamp(10.5px,1.5vh,12px);color:var(--muted,#6b5f4e)}
+:root[data-theme="gridiron"] .tt-loc{font-size:clamp(10px,1.4vh,11.5px);font-style:italic;color:var(--muted,#6b5f4e)}
+:root[data-theme="gridiron"] .tt-stats{display:flex;gap:14px;margin-top:3px;font-size:10.5px;color:var(--muted,#6b5f4e)}
+:root[data-theme="gridiron"] .tt-stats b{display:block;font:700 clamp(12px,1.9vh,15px) var(--f-body);color:#1C1C1D}
+:root[data-theme="gridiron"] .th-back{margin-right:8px}
+:root[data-theme="gridiron"] .om{display:flex;flex-direction:column;min-height:0;padding:12px 14px;background:var(--panel2,#f6f1e6);border:1px solid var(--line)}
+:root[data-theme="gridiron"] .om-title{font:700 15px var(--f-head,Georgia,serif);margin-bottom:8px}
+:root[data-theme="gridiron"] .om-svg{width:100%;height:auto;flex:0 0 auto;display:block}
+:root[data-theme="gridiron"] .om-st{cursor:pointer}
+:root[data-theme="gridiron"] .om-facts{list-style:none;margin:10px 0 0;padding:0;font-size:12px;line-height:1.45;overflow:auto}
+:root[data-theme="gridiron"] .om-facts li{padding:3px 0;border-top:1px solid var(--line)}
+:root[data-theme="gridiron"] .stad{display:grid;grid-template-columns:minmax(260px,1.2fr) 1fr;gap:22px;align-items:center;margin-bottom:8px}
+:root[data-theme="gridiron"] .stad-svg{width:100%;height:auto;display:block;border:2px solid #1C1C1D}
+:root[data-theme="gridiron"] .stad-name{font:700 24px var(--f-head,Georgia,serif)}
+:root[data-theme="gridiron"] .stad-loc{font-size:13px;color:var(--muted,#6b5f4e);margin-bottom:10px}
+:root[data-theme="gridiron"] .stad-facts{margin:0 0 8px}
+:root[data-theme="gridiron"] .stad-facts div{display:flex;gap:12px;padding:5px 0;border-top:1px solid var(--line);font-size:13px}
+:root[data-theme="gridiron"] .stad-facts dt{flex:0 0 100px;font-weight:700}
+:root[data-theme="gridiron"] .stad-facts dd{margin:0}
+@media(min-width:901px) and (max-height:820px){:root[data-theme="gridiron"] .tt-av{display:none}:root[data-theme="gridiron"] .tt-tile{padding:5px 10px}:root[data-theme="gridiron"] .tt-top{justify-content:flex-end;height:0;overflow:visible;position:absolute;top:6px;right:8px;width:auto}}
+@media(max-width:900px){:root[data-theme="gridiron"] .tt-wrap{grid-template-columns:1fr;height:auto !important}:root[data-theme="gridiron"] .tt-grid{grid-template-columns:repeat(2,1fr);grid-template-rows:none}:root[data-theme="gridiron"] .tt-tile{padding:10px 12px}:root[data-theme="gridiron"] .stad{grid-template-columns:1fr}:root[data-theme="gridiron"] .tt-sub{display:none}}
+@media(max-width:420px){:root[data-theme="gridiron"] .tt-grid{grid-template-columns:1fr}}
+/* analytics: what's-in-this-view box */
+:root[data-theme="gridiron"] .ah-about{margin:0 0 18px;padding:12px 16px;background:var(--panel2);border-left:4px solid var(--gold);font-size:13px;line-height:1.55}
+:root[data-theme="gridiron"] .ah-about p{margin:0 0 6px}
+:root[data-theme="gridiron"] .ah-about .ah-subnote{margin:8px 0 0;padding-top:8px;border-top:1px solid var(--line)}
+:root[data-theme="gridiron"] .ah-about[hidden]{display:none}
+
+.hc-ask{display:flex;flex-direction:column;flex:1 1 0;min-height:240px;margin-top:10px;background:#fff;border:2px solid #1C1C1D}
+@media(min-width:861px){.hc-rail .hc-it{max-height:50px;padding:5px 0;font-size:16px}.hc-rail .hc-it .hc-ico{width:34px;height:34px}.hc-rail .hc-gap{display:none}.hc-rail h3{font-size:20px;padding-bottom:6px}}
+@media(min-width:861px) and (max-height:820px){.hc-ask{min-height:200px}.hc-rail .hc-it{max-height:40px;font-size:14px}.hc-rail .hc-it .hc-ico{width:28px;height:28px}}
+.hc-ask .ask-head{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#1C1C1D;color:var(--gold);font:700 14px var(--f-body);letter-spacing:.04em;text-transform:uppercase}
+.ask-caps{margin:6px 0 0 18px;padding:0;font-size:13px}.ask-caps li{margin:2px 0}
+.hc-ask .ask-empty{margin:auto;text-align:center;font:italic 700 17px var(--f-head,Georgia,serif);color:#9a8f7c;padding:0 16px}
+.hc-explore{display:flex;gap:14px;padding:9px 0 0;font:700 13px var(--f-body)}.hc-explore a{color:#111;text-decoration:none;border-bottom:2px solid var(--hc-gold)}
+@media(max-width:860px){.hc-ask{min-height:340px;margin-top:18px}}
+.hc-ask .ask-log{flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:10px;background:var(--panel2,#f6f1e6)}
+.hc-ask .ask-msg{max-width:92%;padding:9px 12px;font-size:13.5px;line-height:1.5;border-radius:12px}
+.hc-ask .ask-msg.me{align-self:flex-end;background:#1C1C1D;color:#fff;border-bottom-right-radius:3px}
+.hc-ask .ask-msg.bot{align-self:flex-start;background:var(--panel,#fff);border:1px solid var(--line);border-bottom-left-radius:3px;max-width:100%}
+.hc-ask .ask-lead{font-size:13.5px;line-height:1.5;margin:0 0 6px}
+.hc-ask .ask-msg .note{font-size:11px;margin:6px 0 0}
+.hc-ask .ask-msg table{font-size:11.5px}
+.hc-ask .ask-msg .table-wrap{margin-top:6px;overflow-x:auto}
+.hc-ask .typing{display:flex;gap:4px;padding:12px 14px}
+.hc-ask .typing span{width:7px;height:7px;border-radius:50%;background:#9a8f7c;animation:askDot 1s infinite ease-in-out}
+.hc-ask .typing span:nth-child(2){animation-delay:.15s}.hc-ask .typing span:nth-child(3){animation-delay:.3s}
+@keyframes askDot{0%,80%,100%{opacity:.3;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
+.hc-ask .ask-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 0;background:var(--panel2,#f6f1e6)}
+.hc-ask .ask-chip{font-size:11.5px;padding:5px 10px;border:1px solid var(--line);border-radius:14px;background:var(--panel,#fff);cursor:pointer}
+.hc-ask .ask-chip:hover{border-color:var(--gold-deep);background:#fff8e6}
+.hc-ask .ask-row{display:flex;gap:6px;padding:10px 12px;border-top:1px solid var(--line);background:var(--panel,#fff)}
+.hc-ask .ask-row input{flex:1;font:inherit;font-size:14px;padding:9px 11px;border:1px solid var(--line);min-width:0}
+.hc-ask .ask-row input:focus{outline:2px solid var(--gold);outline-offset:-1px}
+.hc-ask .ask-row button{padding:0 16px;background:var(--gold);border:1px solid #1C1C1D;font-weight:700;cursor:pointer}
+.tbx-group{padding:10px 12px;margin:0 0 10px;border:1px solid var(--line);border-left:5px solid #9a8f7c;background:var(--panel2,#f6f1e6)}
+.tbx-group.decisive{border-left-color:#B3302B}
+.tbx-head{font-size:13px;margin-bottom:6px}.tbx-cut{color:#B3302B;font-weight:700}
+.tbx-teams{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+.tbx-chip{display:inline-flex;flex-direction:column;padding:4px 10px;border-left:5px solid var(--oc);background:#fff;font-weight:700;font-size:13px}.tbx-chip small{font-weight:400;font-size:11px;color:#6b5f4e}
+.tbx-lines{margin:0;padding-left:18px;font-size:13px;line-height:1.5}.tbx-flag{color:#8a4b12;font-weight:700}
+@font-face{font-family:"SBDigits";src:url(data:font/woff2;base64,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) format("woff2");font-weight:700;font-style:normal;font-display:swap}
+.sb-digits{font-family:"SBDigits","Courier New",monospace !important;font-weight:700;letter-spacing:.08em}
+.th-stat-v.sb-digits,.tt-stats b.sb-digits{display:inline-block;background:#1c1c1d;color:#ff9a3d !important;padding:3px 7px 2px;border-radius:2px;border:1px solid #3a3a3b;line-height:1.25}
+.th-stat-v.sb-digits{font-size:17px}
+:root[data-theme="gridiron"] .tt-stats b.sb-digits{font-size:clamp(11px,1.7vh,14px);align-self:flex-start;margin-bottom:2px}
+:root[data-theme="gridiron"] .hc-mid span{font-family:"SBDigits","Courier New",monospace;letter-spacing:.06em}
+.sb-th{cursor:pointer;user-select:none}.sb-th:hover{color:var(--gold-deep)}.sb-th.sb-asc::after{content:" \25B2";font-size:.7em}.sb-th.sb-desc::after{content:" \25BC";font-size:.7em}
+@media(min-width:901px){.ah-hub{display:flex;flex-direction:column;min-height:0}
+.ah-hub .ah-grid{flex:1 1 0;min-height:0;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:repeat(var(--ahr,3),minmax(0,1fr));gap:10px;margin-top:8px}
+.ah-hub .ah-tile{padding:10px 14px;gap:3px;overflow:hidden;justify-content:flex-start}
+.ah-hub .ah-t{font-size:clamp(14px,2vh,16px)}
+.ah-hub .ah-b{font-size:clamp(11px,1.55vh,12.5px);line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ah-hub .ah-n{margin-top:auto}}
+@media(min-width:901px) and (max-height:800px){.ah-hub .ah-tile{padding:8px 12px}.ah-hub .ah-b{-webkit-line-clamp:2}}
+
+.am-badge{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:9px;background:#8a5a00;color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;vertical-align:1px}
+.bylaw-am{border-left:3px solid #c9a24a;padding-left:8px;margin-left:-11px}
+.am-was{font-size:12px;color:#7a6a55;margin-top:2px}
+.bylaw-repealed s{color:#8b2f26}
+.recap-body .recap-p{margin:0 0 10px}.recap-body .recap-p:last-child{margin-bottom:0}
+.hfe-a{color:#8a5a00;font-weight:700;font-size:12px}.hfe-b{color:#8b2f26;font-weight:700;font-size:12px}
+
+.hc-slide .hc-sketch{position:absolute;inset:0;z-index:0;background:#fbf6ea}
+.hc-slide .hc-sketch .sk-art{display:block;width:100%;height:100%}
+.hc-slide .hc-sketch::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(251,246,234,0) 0,rgba(251,246,234,.1) 32%,rgba(251,246,234,.82) 52%,rgba(251,246,234,.88) 100%)}
+.hc-slide.hs .hc-pane,.hc-slide.hs .hc-body{position:relative;z-index:1}
+:root[data-theme="gridiron"] .hc-slide.hs .hc-pane{background:none}
+@media(max-width:860px){.hc-slide .hc-sketch::after{background:linear-gradient(180deg,rgba(251,246,234,.2) 0,rgba(251,246,234,.9) 55%)}}
+
+:root[data-theme="gridiron"] .tt-stats{display:flex !important;flex-wrap:nowrap !important;align-items:flex-end;gap:7px !important}
+:root[data-theme="gridiron"] .tt-stats>span{display:flex;flex-direction:column;align-items:flex-start;gap:2px;white-space:nowrap;min-width:0}
+:root[data-theme="gridiron"] .tt-stats i{font-style:normal;font-size:9.5px;letter-spacing:.02em;white-space:nowrap}
+.tt-stats b.sb-digits{white-space:nowrap;font-size:11px !important;padding:3px 5px 2px !important;margin:0 !important}
+@media(max-width:900px){:root[data-theme="gridiron"] .tt-stats{flex-wrap:wrap !important}}
+
+.gm2-key{font-size:12px;color:var(--muted);margin:2px 0 8px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.gm2-key-arr{font-weight:800;font-size:15px}.gm2-key-arr.w{color:var(--green)}.gm2-key-arr.l{color:var(--red);margin-left:8px}
+.gm2-key-tick{display:inline-block;width:3px;height:13px;background:#1c1c1d;margin-left:8px}
+.gm2-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gm2-card{border:1px solid var(--line);background:var(--panel,#fff);border-left:5px solid var(--line);padding:6px 10px 6px}
+.gm2-card.gm2-high{border-left-color:var(--red)}.gm2-card.gm2-mid{border-left-color:var(--gold-deep)}.gm2-card.gm2-low{opacity:.85}
+.gm2-head{display:flex;align-items:baseline;gap:8px;margin-bottom:2px}
+.gm2-rank{font:700 17px var(--f-head,Georgia,serif);color:var(--muted)}.gm2-top .gm2-rank{color:var(--red)}
+.gm2-title{font:700 14px var(--f-head,Georgia,serif);flex:1;min-width:0}.gm2-title em{font-style:italic;font-weight:400;color:var(--muted);font-size:.85em;margin:0 2px}
+.gm2-swing{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;font-weight:700;color:var(--muted);white-space:nowrap}
+.gm2-high .gm2-swing{color:var(--red)}.gm2-mid .gm2-swing{color:var(--gold-deep)}
+.gm2-team{display:grid;grid-template-columns:minmax(96px,150px) minmax(0,1fr) 108px;align-items:center;gap:8px;padding:2px 0}
+.gm2-n{font-size:12px;font-weight:700;line-height:1.15}.gm2-n i{font-style:normal;font-weight:400;color:var(--muted);margin-left:3px}
+.gm2-track{position:relative;height:20px;background:linear-gradient(#0000 9px,#d9d1bd 9px,#d9d1bd 11px,#0000 11px)}
+.gm2-arr{position:absolute;height:3px;top:50%;margin-top:-1.5px}
+.gm2-arr.win{background:var(--green)}.gm2-arr.loss{background:var(--red)}
+.gm2-arr.r::after,.gm2-arr.l::after{content:"";position:absolute;top:50%;margin-top:-6px;border-top:6px solid transparent;border-bottom:6px solid transparent}
+.gm2-arr.win.r::after{right:-3px;border-left:9px solid var(--green)}.gm2-arr.win.l::after{left:-3px;border-right:9px solid var(--green)}
+.gm2-arr.loss.l::after{left:-3px;border-right:9px solid var(--red)}.gm2-arr.loss.r::after{right:-3px;border-left:9px solid var(--red)}
+.gm2-now{position:absolute;top:2px;bottom:2px;width:3px;margin-left:-1px;background:#1c1c1d;z-index:2}
+.gm2-v{font-size:11px;line-height:1.3;color:var(--muted);white-space:nowrap}.gm2-v b.gw{color:var(--green)}.gm2-v b.gl{color:var(--red)}
+.gm2-lock{grid-column:2 / 4;font-size:12px;font-weight:700}.gm2-lock.in{color:var(--green)}.gm2-lock.out{color:var(--red)}
+@media(max-width:900px){.gm2-list{grid-template-columns:1fr}.gm2-team{grid-template-columns:minmax(80px,120px) minmax(0,1fr) 96px}}
+
+:root[data-theme="gridiron"] .tt-stats b{background:none !important;border:0 !important;color:#1C1C1D !important;padding:0 !important;font:700 clamp(13px,1.9vh,16px) var(--f-body) !important;display:block}
+:root[data-theme="gridiron"] .tt-stats i{display:block}
+:root[data-theme="gridiron"] .tt-stats{gap:10px !important}
+:root[data-theme="gridiron"] .tt-stats>span+span{border-left:1px solid var(--line,#ddd);padding-left:10px}
+/* ---- event modes ---- */
+.mode-ribbon{display:block;text-align:center;font:700 12px var(--f-body,sans-serif);letter-spacing:.2em;text-transform:uppercase;padding:8px 12px;text-decoration:none;color:#fff}
+.mode-ribbon i{font-style:normal;opacity:.6;margin:0 6px}
+.mode-ribbon u{text-decoration:none;margin-left:14px;padding:2px 9px;border:1px solid currentColor;letter-spacing:.12em;font-size:10.5px}
+:root[data-mode="playoffs"] .mode-ribbon{background:repeating-linear-gradient(90deg,#1C1C1D 0 18px,#262627 18px 36px);color:#E8B84B;border-bottom:3px solid #E8B84B}
+:root[data-mode="playoffs"]:not([data-holiday]) header.top{background:#1C1C1D;border-bottom:3px solid #E8B84B}
+:root[data-mode="champ"] .mode-ribbon{background:#E8B84B;color:#1C1C1D;border-bottom:3px solid #1C1C1D}
+:root[data-mode="champ"]:not([data-holiday]) header.top{border-bottom:4px solid #E8B84B}
+:root[data-mode="offseason"] .mode-ribbon{background:#34495E;color:#F2E9D0;border-bottom:3px solid #8aa0b6}
+.mode-fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:46}
+.mode-fx .cf{position:absolute;top:-14px;width:8px;height:14px;opacity:.95;animation:cfFall linear forwards}
+@keyframes cfFall{to{top:105%;margin-left:40px;rotate:540deg}}
+.mode-beams{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.mode-beams i{position:absolute;top:-10vh;width:22vw;height:130vh;background:linear-gradient(180deg,rgba(255,236,170,.34),rgba(255,236,170,0));transform-origin:50% 0;mix-blend-mode:multiply;opacity:.55}
+.mode-beams i:nth-child(1){left:6%;animation:beamA 7s ease-in-out infinite alternate}
+.mode-beams i:nth-child(2){left:44%;animation:beamB 9s ease-in-out infinite alternate}
+.mode-beams i:nth-child(3){right:4%;animation:beamC 8s ease-in-out infinite alternate}
+@keyframes beamA{from{transform:rotate(-16deg)}to{transform:rotate(8deg)}}
+@keyframes beamB{from{transform:rotate(10deg)}to{transform:rotate(-12deg)}}
+@keyframes beamC{from{transform:rotate(14deg)}to{transform:rotate(-6deg)}}
+@media(prefers-reduced-motion:reduce){.mode-beams i{animation:none}.mode-fx{display:none}}
+.crown{display:inline-block;width:1em;height:.82em;margin-right:.28em;vertical-align:-.04em}
+.hc-gm.hc-off{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center}
+.hc-gm.hc-off b{font:800 28px/1 var(--f-body)}
+.hc-gm.hc-off b.hc-off-champ,.hc-gm.hc-off b.hc-off-sep{font:700 17px/1.15 var(--f-head,Georgia,serif)}
+.hc-gm.hc-off span{font:700 11px var(--f-body);letter-spacing:.1em;text-transform:uppercase}
+.hc-gm.hc-off small{font-size:11px;color:var(--hc-mut,#6b5f4e)}
+@media print{.mode-ribbon,.mode-fx,.mode-beams{display:none}}
+:root[data-theme="gridiron"] .tt-dry{color:#8a4b12}
+:root[data-theme="gridiron"] .tt-stats{gap:10px}
+/* ---- holiday decorations ---- */
+:root[data-theme="gridiron"] .holiday-ribbon{position:relative}
+:root[data-theme="gridiron"][data-holiday="christmas"] .holiday-ribbon{background:repeating-linear-gradient(135deg,#B3302B 0 14px,#9E2722 14px 28px);border-bottom:3px solid #FFFFFF;box-shadow:0 1px 0 #B3302B}
+:root[data-theme="gridiron"][data-holiday="halloween"] .holiday-ribbon{background:repeating-linear-gradient(90deg,#C8631A 0 22px,#2B1B12 22px 44px);color:#fff;text-shadow:0 1px 2px #000}
+:root[data-theme="gridiron"][data-holiday="thanksgiving"] .holiday-ribbon{background:repeating-linear-gradient(90deg,#8B3A1A 0 30px,#B5651D 30px 60px);text-shadow:0 1px 3px #000,0 0 6px #3a1a08}
+:root[data-theme="gridiron"][data-holiday="newyear"] .holiday-ribbon{background:linear-gradient(90deg,#1E2A44,#3B4A70 50%,#1E2A44);color:#F2D675;letter-spacing:.3em}
+:root[data-theme="gridiron"] .holiday-strip{position:relative;height:44px;margin-bottom:-4px;background-repeat:repeat-x;background-position:0 0;pointer-events:none;z-index:5;overflow:hidden}
+:root[data-theme="gridiron"] .hbulb{position:absolute;width:8px;height:12px;border-radius:50% 50% 45% 45%;background:var(--c);box-shadow:0 0 9px 2px var(--c);animation:hbulb 1.7s ease-in-out infinite;transform-origin:top center}
+:root[data-theme="gridiron"] .hbulb::before{content:"";position:absolute;left:2px;top:-3px;width:4px;height:4px;background:#3A3A3A;border-radius:1px}
+:root[data-theme="gridiron"] .hbulb.star{width:var(--sz);height:var(--sz);border-radius:0;background:#E9C65A;box-shadow:none;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation:hspark 2.4s ease-in-out infinite}
+:root[data-theme="gridiron"] .hbulb.star::before{display:none}
+@keyframes hbulb{0%,100%{opacity:1;filter:brightness(1.15)}50%{opacity:.35;filter:brightness(.8)}}
+@keyframes hspark{0%,100%{opacity:.25;transform:scale(.5) rotate(0)}50%{opacity:1;transform:scale(1.15) rotate(25deg)}}
+:root[data-theme="gridiron"] .holiday-fx{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:45}
+:root[data-theme="gridiron"] .holiday-fx .hp{position:absolute;top:0;will-change:transform}
+:root[data-theme="gridiron"] .hp.flake{background:var(--flake) center/contain no-repeat;opacity:.95;animation:hfall linear infinite}
+:root[data-theme="gridiron"] .hp.dot{border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px rgba(127,176,220,.8),0 0 4px rgba(127,176,220,.6);animation:hfall linear infinite}
+:root[data-theme="gridiron"] .hp.leaf{animation:hfall linear infinite;background-size:contain;background-repeat:no-repeat}
+:root[data-theme="gridiron"] .hp.leaf.l0{background-image:var(--leaf0)}
+:root[data-theme="gridiron"] .hp.leaf.l1{background-image:var(--leaf1)}
+:root[data-theme="gridiron"] .hp.leaf.l2{background-image:var(--leaf2)}
+:root[data-theme="gridiron"] .hp.leaf.l3{background-image:var(--leaf3)}
+:root[data-theme="gridiron"] .hp.conf{border-radius:1px;opacity:.9;animation:hfall linear infinite}
+:root[data-theme="gridiron"] .hp.bat{left:0;background:var(--b1) center/contain no-repeat;animation:hfly linear infinite,hflap steps(1) infinite}
+@keyframes hfall{0%{transform:translate3d(0,-10vh,0) rotate(0)}50%{transform:translate3d(calc(var(--sw)*-.5),55vh,0) rotate(calc(var(--rot)*.5))}100%{transform:translate3d(var(--sw),110vh,0) rotate(var(--rot))}}
+@keyframes hfly{0%{transform:translate3d(-12vw,0,0)}25%{transform:translate3d(22vw,calc(var(--dy)*-1),0)}50%{transform:translate3d(52vw,var(--dy),0)}75%{transform:translate3d(80vw,calc(var(--dy)*-.6),0)}100%{transform:translate3d(112vw,0,0)}}
+@keyframes hflap{0%{background-image:var(--b1)}50%{background-image:var(--b2)}}
+:root[data-theme="gridiron"] .holiday-ground{position:fixed;left:0;right:0;bottom:0;height:44px;background-repeat:repeat-x;background-position:0 100%;pointer-events:none;z-index:44}
+@media(max-width:760px){:root[data-theme="gridiron"] .holiday-ground{display:none}}
+@media(prefers-reduced-motion:reduce){:root[data-theme="gridiron"] .holiday-fx{display:none}:root[data-theme="gridiron"] .hbulb{animation:none}}
+@media print{:root[data-theme="gridiron"] .holiday-fx,:root[data-theme="gridiron"] .holiday-ground,:root[data-theme="gridiron"] .holiday-strip{display:none}}
+
+/* ---- type and spacing pass (desktop only; phone layout is untouched) ---- */
+@media(min-width:641px){
+  :root{--t-body:15px;--t-small:12.5px;--t-micro:11px;--t-h3:17px;--t-h2:24px;--t-h2m:18px;--sp-card:14px 16px}
+  :root[data-theme="gridiron"] body,:root body{font-size:var(--t-body);line-height:1.5}
+  :root[data-theme="gridiron"] .section-title,:root .section-title{font-size:var(--t-h2);padding-bottom:8px;margin-bottom:14px}
+  :root[data-theme="gridiron"] .section-title.minor,:root .section-title.minor{font-size:var(--t-h2m);margin-bottom:10px}
+  :root[data-theme="gridiron"] .section-title .sub,:root .section-title .sub{font-size:13.5px}
+  :root[data-theme="gridiron"] h3,:root h3{font-size:var(--t-h3);line-height:1.25}
+  :root[data-theme="gridiron"] .card,:root .card{padding:var(--sp-card)}
+  :root[data-theme="gridiron"] table th,:root table th{font-size:var(--t-micro);letter-spacing:.06em;text-transform:uppercase;padding:7px 10px;line-height:1.2}
+  :root[data-theme="gridiron"] table td,:root table td{padding:6px 10px;line-height:1.35}
+  :root[data-theme="gridiron"] table.table-compact th,:root table.table-compact th{padding:6px 9px}
+  :root[data-theme="gridiron"] table.table-compact td,:root table.table-compact td{padding:4px 9px;font-size:13.5px}
+  :root[data-theme="gridiron"] td,:root[data-theme="gridiron"] th,:root td,:root th{font-variant-numeric:tabular-nums}
+  :root[data-theme="gridiron"] .note,:root .note{font-size:var(--t-small);line-height:1.45}
+  :root[data-theme="gridiron"] .table-wrap,:root .table-wrap{margin-bottom:6px}
+}
+</style>

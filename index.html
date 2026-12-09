@@ -1,3 +1,4 @@
+<!--@@ src/01-head.html -->
 <!DOCTYPE html>
 <html lang="en" data-theme="gridiron">
 <head>
@@ -74,6 +75,7 @@ if(typeof MATCHUPS==="undefined"){
 }
 </script>
 
+<!--@@ src/02-styles.html -->
 <style>
   :root{
     --bg:#F7F3E8;
@@ -1166,6 +1168,7 @@ if(typeof MATCHUPS==="undefined"){
   .hc-ask{min-height:300px}
 }
 </style>
+<!--@@ src/03-body.html -->
 </head>
 <body>
 
@@ -1198,6 +1201,7 @@ if(typeof MATCHUPS==="undefined"){
 <footer>Wofford League &middot; est. 2022 <span id="footerUpdated" class="footer-updated"></span></footer>
 
 <script>
+//@@ src/10-data.js
 if(typeof MATCHUPS==="undefined"){
   document.body.insertAdjacentHTML("afterbegin",
     '<div style="max-width:560px;margin:60px auto;padding:20px 24px;font-family:system-ui,sans-serif;line-height:1.5;border:1px solid #c9b77a;border-radius:10px;background:#fffaf0">' +
@@ -2251,6 +2255,7 @@ function computePrimetimeSplits(year){
   });
 }
 
+//@@ src/11-finders.js
 /* ============ DERIVED DATA HELPERS ============ */
 
 // Register the datalabels plugin globally but keep it off by default; individual charts
@@ -3634,6 +3639,7 @@ const LAUREL_SVG = `<svg width="150" height="58" viewBox="0 0 150 58" fill="none
   </g>
 </svg>`;
 
+//@@ src/20-nav-home.js
 /* ============ RENDER: NAV ============ */
 
 // Set SHOW_ODDS to true to bring the Odds tab (and its menu, directory and search entries) back.
@@ -4330,6 +4336,7 @@ function initHomeCarousel(){
   _heroRotateTimer = setInterval(()=>{ if(!paused) show(i+1); }, 7000);
 }
 
+//@@ src/21-history-records-analytics.js
 /* ============ PAGE: HISTORY ============ */
 
 // Extra per-team career stats for the "Extended" standings view.
@@ -7425,6 +7432,7 @@ function renderPrimetimeChart(years){
   }
 }
 
+//@@ src/22-awards-draft-trades.js
 /* ============ PAGE: AWARDS ============ */
 
 function computeAwards(){
@@ -8998,6 +9006,7 @@ const EXTRAS = (typeof ESPN_EXTRAS!=="undefined" && ESPN_EXTRAS) ? {fa:ESPN_EXTR
 const _exNorm = n=>String(n||'').toLowerCase().replace(/\s*\(.*?\)\s*/g,'').replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g,'').replace(/[^a-z]/g,'');
 function exDate(d){ const [y,m,dd] = String(d||'').split('-').map(Number); return y ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]+' '+dd : ''; }
 
+//@@ src/23-espn-odds-storylines.js
 /* ===== ESPN league data (tools/espn_league.mjs -> espn_league.js) and saved weekly odds (odds_history.js) ===== */
 const LGX = (typeof ESPN_LEAGUE!=="undefined" && ESPN_LEAGUE) ? ESPN_LEAGUE : {};
 const ODX = (typeof ODDS_HISTORY!=="undefined" && ODDS_HISTORY) ? ODDS_HISTORY : {};
@@ -9461,6 +9470,7 @@ function pageWaivers(){
     <div class="section-title minor" style="margin-top:18px">Every move</div>
     <div class="table-wrap"><table class="table-compact"><thead><tr><th>Date</th><th>Team</th><th>Type</th><th>Added</th><th>Dropped</th>${hasBids?'<th class="num-cell">Bid</th>':''}</tr></thead><tbody>${log}</tbody></table></div>`;
 }
+//@@ src/30-games-arcade-daily.js
 /* ============ PAGE: GAMES ============ */
 /* Mini-games built from the league's own data plus three arcade games.
    Everything runs in the browser; scores and streaks are saved per device
@@ -10906,6 +10916,7 @@ function renderDraftBigBoard(picks, order){
   `;
 }
 
+//@@ src/31-bylaws-awards-hof.js
 /* ============ PAGE: BYLAWS ============ */
 function pageGlossary(){
   const terms = GLOSSARY.slice().sort((a,b)=>a.term.replace(/<[^>]*>/g,"").localeCompare(b.term.replace(/<[^>]*>/g,"")));
@@ -11179,6 +11190,7 @@ function renderAchievementsHtml(id){
     <div class="ach-grid">${items.map(({d,got})=>`<div class="ach${got?" got":""}" title="${d.tip}"><div class="ach-name">${d.name}</div><div class="ach-note">${got ? (d.detail?d.detail(c):"Earned") : "Not yet"}</div></div>`).join("")}</div>`;
 }
 
+//@@ src/32-ask-data-phase7.js
 /* ============ PHASE 7: PARTNER MAP, SLOT HISTORY, DIRECTORY, RIVALRY FLAGS, SEASON RACE, HOLIDAY SKINS ============ */
 // ---- Trade partner map ----
 function renderTradePartnerMapHtml(){
@@ -12495,6 +12507,7 @@ function buildHolidayDecor(id, bar){
   document.body.appendChild(ground);
 }
 
+//@@ src/33-playoffs-almanac-bot-map.js
 /* ============ PAGE: PLAYOFFS (appears only once a playoff spot can be clinched) ============ */
 // The page is hidden until it matters: a team has already clinched, a team is within reach of
 // clinching before the regular season ends (a week can move a magic number by up to 2: the team
@@ -13315,6 +13328,7 @@ function pagePlayoffs(){
   ${homeFieldEdgeHtml()}`;
 }
 
+//@@ src/40-weekly-report.js
 /* ============ PAGE: WEEKLY REPORT (+ playoff bracket) ============ */
 
 // Splits playoff-week games into the true championship-elimination path vs.
@@ -15003,6 +15017,7 @@ function simulateChampionshipOdds(year, playoffSpots, sims){
   })).sort((a,b)=>b.champPct-a.champPct || b.playoffPct-a.playoffPct);
 }
 
+//@@ src/41-odds-dashboard.js
 /* ============ PAGE: ODDS ============ */
 
 // Read-only odds board built from the same projection model as Championship
@@ -16024,6 +16039,7 @@ function renderLeagueKPIsHtml(kpis){
   </div>`;
 }
 
+//@@ src/42-fun-facts.js
 /* ============ MORE LEAGUE "FUN FACT" STATS ============
    Reusable, data-only functions (no DOM/rendering) -- pure computation so
    both the site and the weekly newsletter's Playwright-driven session can
@@ -20537,6 +20553,7 @@ function franchiseDraftGradeFor(id){
   return { score, letter: letterGrade(score), prodScore, capScore, capLetter: capRow ? capRow.letter : 'N/A' };
 }
 
+//@@ src/43-team-reports.js
 /* ============ PAGE: TEAM REPORTS ============ */
 
 /* ============ PAGE: MANAGER REPORT CARD ============ */
@@ -21019,6 +21036,7 @@ function recordVsPlayoffTeams(id){
   return {rows, totalW, totalL};
 }
 
+//@@ src/44-interactions-boot.js
 /* ============ INTERACTIONS ============ */
 
 // Generic click-to-sort for any <table class="sortable">. Click a header to sort
@@ -22561,6 +22579,7 @@ function condenseNotes(root){
   let t = null;
   new MutationObserver(()=>{ clearTimeout(t); t = setTimeout(()=>{ try{ applyGlossaryTips(app); }catch(e){} }, 150); }).observe(app, {childList:true, subtree:true});
 })();
+<!--@@ src/80-theme.html -->
 </script>
 <style id="site-theme">
 /* One theme layer: the Gridiron palette plus the Home-cover skin, with duplicate rules folded together. */
@@ -23117,6 +23136,7 @@ function condenseNotes(root){
   :root[data-theme="gridiron"] .table-wrap,:root .table-wrap{margin-bottom:6px}
 }
 </style>
+<!--@@ src/90-tail.html -->
 <script>
 (function(){
   var theme=document.documentElement.getAttribute('data-theme');

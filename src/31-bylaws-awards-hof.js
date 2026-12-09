@@ -1,0 +1,273 @@
+/* ============ PAGE: BYLAWS ============ */
+function pageGlossary(){
+  const terms = GLOSSARY.slice().sort((a,b)=>a.term.replace(/<[^>]*>/g,"").localeCompare(b.term.replace(/<[^>]*>/g,"")));
+  const letters = [...new Set(terms.map(g=>g.term.replace(/[^A-Za-z]/g,"").charAt(0).toUpperCase()))];
+  return `<div class="section-title" style="margin-top:6px">Glossary <span class="sub">${terms.length} terms</span></div>
+  <input type="text" id="glossFilter" class="gloss-filter" placeholder="Filter terms..." autocomplete="off" oninput="filterGlossary(this.value)">
+  <div class="gloss-letters">${letters.map(l=>`<a href="#" onclick="document.getElementById('gl-${l}').scrollIntoView({behavior:'smooth',block:'start'});return false;">${l}</a>`).join("")}</div>
+  <div class="card gloss-card">${terms.map(g=>{const L=g.term.replace(/[^A-Za-z]/g,"").charAt(0).toUpperCase();return `<div class="gloss-item" ${terms.find(x=>x.term.replace(/[^A-Za-z]/g,"").charAt(0).toUpperCase()===L)===g?`id="gl-${L}"`:""} data-t="${(g.term+" "+g.def).replace(/<[^>]*>/g,"").replace(/"/g,"").toLowerCase()}"><div class="gloss-term">${g.term}</div><div class="note gloss-def">${g.def}</div></div>`}).join("")}</div>`;
+}
+function filterGlossary(q){
+  q = (q||"").trim().toLowerCase();
+  document.querySelectorAll(".gloss-item").forEach(el=>{ el.style.display = !q || el.dataset.t.includes(q) ? "" : "none"; });
+}
+function pageBylaws(){
+  return `<div class="section-title" style="margin-top:6px">League Bylaws</div>${renderRefSection('bylaws')}`;
+}
+
+/* ============ SEASON AWARDS, HALL OF FAME, ACHIEVEMENTS ============ */
+let _awardsYear = null, _hofView = "classes";
+const HOF_CFG = {classSize:3, waitYears:3, minScore:40, minSeasons:2, starterSeasonMinStarts:6, weights:{points:.35, war:.25, titles:.2, longevity:.2}};
+function awardsYears(){ return [...new Set([...Object.keys(SEASONS), ...Object.keys(MATCHUPS)].map(Number))].sort((a,b)=>b-a); }
+const nmOwner = id=>{ try{ return currentTeamName(id); }catch(e){ return id; } };
+
+function computeSeasonAwards(year){
+  const games = (MATCHUPS[year]||[]);
+  if(!games.length) return null;
+  const reg = games.filter(w=>!w.playoff);
+  const owners = allOwnerIdsSorted().filter(id=>id!=="rm2" && seasonTotalsFromGames(id,year));
+  const rec = {}; owners.forEach(id=>{ rec[id] = seasonTotalsFromGames(id,year); });
+  const finalRank = {}; (SEASONS[year]||[]).forEach(s=>{ finalRank[s.rank] = s.owner; });
+  const champ = (CHAMPIONS.find(c=>c.year===year)||{}).owner || null;
+  const complete = !!champ;
+  const byRecord = (a,b)=>(rec[b].w-rec[a].w)||(rec[b].pf-rec[a].pf);
+  const sorted = owners.slice().sort(byRecord);
+  const A = {year, complete, champ};
+  // runner-up from the title game flag
+  let runnerUp = null;
+  games.filter(w=>w.playoff).forEach(w=>w.g.forEach(g=>{ if(g[4]){ const a=ownerForTeam(year,g[0]), b=ownerForTeam(year,g[2]); runnerUp = (g[1]>g[3] ? b : a); } }));
+  A.runnerUp = runnerUp;
+  A.topSeed = sorted[0];
+  A.loser = complete && finalRank[12] && owners.includes(finalRank[12]) ? finalRank[12] : (complete ? sorted[sorted.length-1] : null);
+  A.scoringChamp = owners.slice().sort((a,b)=>rec[b].pf-rec[a].pf)[0];
+  A.bestDefense = owners.slice().sort((a,b)=>rec[a].pa-rec[b].pa)[0];
+  // best single weeks, blowout, closest game
+  let top=null, blow=null, close=null;
+  reg.forEach(w=>w.g.forEach(([tA,sA,tB,sB])=>{
+    [[tA,sA,tB,sB],[tB,sB,tA,sA]].forEach(([t1,s1,t2,s2])=>{ if(ownerForTeam(year,t1)!=="rm2" && (!top || s1>top.s)) top = {team:t1,s:s1,opp:t2,os:s2,wk:w.w}; });
+    const m = Math.abs(sA-sB);
+    if(!blow || m>blow.m) blow = {m, w:sA>sB?tA:tB, ws:Math.max(sA,sB), l:sA>sB?tB:tA, ls:Math.min(sA,sB), wk:w.w};
+    if(sA!==sB && (!close || m<close.m)) close = {m, w:sA>sB?tA:tB, ws:Math.max(sA,sB), l:sA>sB?tB:tA, ls:Math.min(sA,sB), wk:w.w};
+  }));
+  A.topWeek = top; A.blowout = blow; A.closest = close;
+  // luck
+  const lucks = owners.map(id=>({id, luck:(luckRating(id,year)||{}).luck})).filter(x=>x.luck!=null).sort((a,b)=>b.luck-a.luck);
+  A.luckiest = lucks[0]; A.unluckiest = lucks[lucks.length-1];
+  // most improved: win% jump over the same owner's previous season
+  const prev = (SEASONS[year-1]||[]);
+  const imp = owners.map(id=>{ const p = prev.find(s=>s.owner===id); const g = rec[id].w+rec[id].l; if(!p || !g) return null; return {id, d: rec[id].w/g - p.w/(p.w+p.l), from:p.w+"-"+p.l, to:rec[id].w+"-"+rec[id].l}; }).filter(Boolean).sort((a,b)=>b.d-a.d);
+  A.mostImproved = imp[0] || null;
+  // players (from the WAR engine, which credits the starting owner)
+  let W = null; try{ W = computeWar(); }catch(e){}
+  if(W){
+    const ps = W.players.filter(p=>p.year===year && p.reg.starts>0);
+    ps.forEach(p=>{ p.regPts = p.weeks.filter(w=>w.br==='reg').reduce((s,w)=>s+w.pts,0); });
+    const mxW = Math.max(1e-6,...ps.map(p=>p.reg.war)), mxP = Math.max(1e-6,...ps.map(p=>p.regPts));
+    ps.forEach(p=>{ p.poy = p.reg.war/mxW + p.regPts/mxP; });
+    A.mvp = ps.slice().sort((a,b)=>b.poy-a.poy)[0] || null;
+    const slots = {QB:1, RB:2, WR:2, TE:1, K:1};
+    A.allLeague = Object.keys(slots).map(pos=>({pos, list:ps.filter(p=>p.pos===pos).sort((a,b)=>b.reg.war-a.reg.war).slice(0,slots[pos])}));
+    let bestGame = null;
+    W.weekRows.forEach(r=>{ if(r.year===year && r.br==='reg' && (!bestGame || r.pts>bestGame.pts)) bestGame = r; });
+    A.bestGame = bestGame;
+  }
+  return A;
+}
+function pageSeasonAwards(){
+  const years = awardsYears();
+  if(!_awardsYear || !years.includes(_awardsYear)) _awardsYear = years.find(y=>MATCHUPS[y] && MATCHUPS[y].length) || years[0];
+  const A = computeSeasonAwards(_awardsYear);
+  const sel = `<label class="note">Season <select onchange="_awardsYear=+this.value;renderPage()">${years.map(y=>`<option value="${y}" ${y===_awardsYear?"selected":""}>${y}</option>`).join("")}</select></label>`;
+  if(!A) return `<div class="section-title">Season Awards</div>${sel}<p class="note">No games on record for ${_awardsYear}.</p>`;
+  const ow = (id, y)=>`<span class="team-name">${nmOwner(id)}</span>`;
+  const tm = (team, y)=>`<span class="team-name">${nmOwner(ownerForTeam(y||A.year, team)||team)}</span>`;
+  const TIPS = {"League Champion":"Won the playoff bracket and the league title.","Regular-Season Champion":"Best regular-season record, with total points scored breaking ties.","Scoring Champion":"Most total points scored in the regular season.","Stingiest Defense":"Fewest points allowed in the regular season.","League Loser":"Worst regular-season finish, decided under Bylaws Article VI.","Luckiest Team":"Actual wins minus expected wins. A week counts as an expected win when the score is at or above that week's league average.","Unluckiest Team":"Fewest actual wins relative to expected wins, with the same expected-win measure.","Most Improved":"Biggest jump in win percentage over the same owner's previous season.","Best Week":"Highest single-team score of the regular season.","Biggest Blowout":"Largest margin of victory in a regular-season game.","Closest Finish":"Smallest margin of victory in a regular-season game.","Player of the Year":"Decided by regular-season WAR and points scored as a starter, weighted equally.","Best Player Game":"Highest single-game score by a player in a starting lineup."};
+  const card = (title, who, line, tip)=>`<div class="aw-card" data-tip="${(tip||TIPS[title]||"").replace(/"/g,"&quot;")}"><div class="aw-title">${title} <span class="aw-i">&#9432;</span></div><div class="aw-who">${who}</div><div class="aw-line">${line||""}</div></div>`;
+  const R = id=>{ const r = seasonTotalsFromGames(id, A.year); return r ? `${r.w}-${r.l}, ${r.pf.toFixed(1)} PF` : ""; };
+  const cards = [];
+  cards.push(card("League Champion", A.champ?ow(A.champ):"Not decided", A.champ?`Won the ${A.year} bracket${A.runnerUp?` over ${nmOwner(A.runnerUp)}`:""}`:"Playoffs have not finished"));
+  cards.push(card("Regular-Season Champion", ow(A.topSeed), R(A.topSeed)+(A.complete?"":" (leader so far)")));
+  cards.push(card("Scoring Champion", ow(A.scoringChamp), `${seasonTotalsFromGames(A.scoringChamp,A.year).pf.toFixed(1)} points, most in the league`));
+  cards.push(card("Stingiest Defense", ow(A.bestDefense), `${seasonTotalsFromGames(A.bestDefense,A.year).pa.toFixed(1)} points allowed, fewest`, "Fewest points against in the regular season."));
+  if(A.loser) cards.push(card("League Loser", ow(A.loser), R(A.loser)));
+  if(A.luckiest) cards.push(card("Luckiest Team", ow(A.luckiest.id), `${A.luckiest.luck>=0?"+":""}${A.luckiest.luck.toFixed(1)} wins above expected`, "Actual wins minus expected wins (a week counts as a win when the score is at or above that week's average)."));
+  if(A.unluckiest) cards.push(card("Unluckiest Team", ow(A.unluckiest.id), `${A.unluckiest.luck.toFixed(1)} wins below expected`));
+  if(A.mostImproved) cards.push(card("Most Improved", ow(A.mostImproved.id), `${A.mostImproved.from} to ${A.mostImproved.to} (${A.mostImproved.d>=0?"+":""}${(A.mostImproved.d*100).toFixed(0)} pts of win%)`));
+  if(A.topWeek) cards.push(card("Best Week", tm(A.topWeek.team), `${A.topWeek.s.toFixed(1)} in Week ${A.topWeek.wk}`));
+  if(A.blowout) cards.push(card("Biggest Blowout", tm(A.blowout.w), `${A.blowout.m.toFixed(1)}-pt win over ${nmOwner(ownerForTeam(A.year,A.blowout.l)||A.blowout.l)}, Week ${A.blowout.wk}`));
+  if(A.closest) cards.push(card("Closest Finish", tm(A.closest.w), `Won by ${A.closest.m.toFixed(2)} over ${nmOwner(ownerForTeam(A.year,A.closest.l)||A.closest.l)}, Week ${A.closest.wk}`));
+  if(A.mvp) cards.push(card("Player of the Year", `<span class="team-name">${A.mvp.name}</span> <span class="aw-pos">${A.mvp.pos}</span>`, `${A.mvp.reg.war.toFixed(1)} WAR and ${A.mvp.regPts.toFixed(1)} PF over ${A.mvp.reg.starts} starts`, "Decided by two things equally: regular-season WAR (value over a replacement player at his position) and points scored as a starter (PF). Each is measured against the season's best, and the two are added."));
+  if(A.bestGame) cards.push(card("Best Player Game", `<span class="team-name">${A.bestGame.name}</span> <span class="aw-pos">${A.bestGame.pos}</span>`, `${A.bestGame.pts.toFixed(1)} pts, Week ${A.bestGame.wk} for ${nmOwner(A.bestGame.owner)}`));
+  const allLg = A.allLeague ? `<div class="section-title minor" style="margin-top:22px">All-League Team <span class="sub">top starters by regular-season WAR</span></div>
+    <div class="card" style="padding:10px 14px"><table class="table-compact"><thead><tr><th>Pos</th><th>Player</th><th class="num-cell">WAR</th><th class="num-cell">Starts</th><th>Started for</th></tr></thead><tbody>
+    ${A.allLeague.flatMap(g=>g.list.map(p=>`<tr><td>${p.pos}</td><td>${p.name}</td><td class="num-cell">${p.reg.war.toFixed(2)}</td><td class="num-cell">${p.reg.starts}</td><td>${Object.keys(p.owners).sort((a,b)=>p.owners[b]-p.owners[a]).map(nmOwner).join(", ")}</td></tr>`)).join("")}
+    </tbody></table></div>` : "";
+  return `<div class="section-title">${iconSvg('grade')}Season Awards <span class="sub">${A.year}${A.complete?"":" &middot; season in progress, awards show current leaders"}</span></div>
+    <div style="margin-bottom:12px">${sel}</div>
+    <div class="aw-grid">${cards.join("")}</div>${allLg}`;
+}
+
+// ---- Player Hall of Fame ----------------------------------------------------------------
+let _hofCache = {}, _hofSort = {key:null, dir:-1}, _hofFrom = null, _hofTo = null;
+function hofSetRange(){ const f = +document.getElementById('hofFrom').value, t = +document.getElementById('hofTo').value; _hofFrom = Math.min(f,t); _hofTo = Math.max(f,t); window._hofTouched = true; renderPage(); }
+function hofSort(k){ _hofSort = {key:k, dir:(_hofSort.key===k ? -_hofSort.dir : (k==='name'?1:-1))}; window._hofTouched = true; renderPage(); }
+function hofYears(){ return Object.keys(PLAYER_SCORES).map(Number).filter(y=>Object.keys(PLAYER_SCORES[y]||{}).length).sort((a,b)=>a-b); }
+// from/to limit the seasons that count: points, WAR, titles and starts only come from those seasons, and the
+// Hall is judged as of the last season in the range.
+function computeHallOfFame(from, to){
+  const yrsAll = hofYears(); from = from || yrsAll[0]; to = to || yrsAll[yrsAll.length-1];
+  const ckey = from+'-'+to; if(_hofCache[ckey]) return _hofCache[ckey];
+  const W = computeWar(), cfg = HOF_CFG;
+  const champOf = {}; CHAMPIONS.forEach(c=>{ champOf[c.year]=c.owner; });
+  const lastYear = to;
+  const P = {};
+  W.weekRows.forEach(r=>{
+    if(r.year<from || r.year>to) return;
+    const k = r.name+'|'+r.pos;
+    const p = P[k] = P[k] || {name:r.name, pos:r.pos, pts:0, starts:0, war:0, seasons:{}, titleYears:new Set(), bestWeek:0, owners:new Set()};
+    p.pts += r.pts; p.starts++; if(r.br==='reg') p.war += r.war*WAR_SCALE; p.owners.add(r.owner);
+    if(r.pts>p.bestWeek) p.bestWeek = r.pts;
+    const s = p.seasons[r.year] = p.seasons[r.year] || {starts:0, war:0, pts:0};
+    s.starts++; if(r.br==='reg') s.war += r.war*WAR_SCALE; s.pts += r.pts;
+    if(r.br==='po' && champOf[r.year]===r.owner) p.titleYears.add(r.year);
+  });
+  const list = Object.values(P);
+  // season position rank by WAR (so peak can be judged against the position, not across it)
+  const byYP = {}; list.forEach(p=>Object.keys(p.seasons).forEach(y=>{ (byYP[y+'|'+p.pos] = byYP[y+'|'+p.pos] || []).push({p, war:p.seasons[y].war}); }));
+  Object.values(byYP).forEach(a=>a.sort((x,y)=>y.war-x.war).forEach((x,i)=>{ const s = x.p.seasons[Object.keys(x.p.seasons).find(y=>x.p.seasons[y].war===x.war)]; if(s && s.rank==null) s.rank = i+1; }));
+  list.forEach(p=>{
+    const ys = Object.keys(p.seasons).map(Number).sort((a,b)=>a-b);
+    p.firstYear = ys[0]; p.lastYear = ys[ys.length-1];
+    p.peakWar = Math.max(...ys.map(y=>p.seasons[y].war));
+    p.peakYear = ys.find(y=>p.seasons[y].war===p.peakWar);
+    p.bestRank = Math.min(...ys.map(y=>p.seasons[y].rank||99));
+    p.starterSeasons = ys.filter(y=>p.seasons[y].starts>=cfg.starterSeasonMinStarts).length;
+    p.titles = p.titleYears.size;
+    p.ownerCount = p.owners.size;
+    p.eligibleYear = p.lastYear + cfg.waitYears;
+    p.active = p.lastYear >= lastYear;
+  });
+  // position-relative baselines: the 3rd-best value at each position stands for 1.0
+  const base = {};
+  const pos = [...new Set(list.map(p=>p.pos))];
+  pos.forEach(ps=>{
+    const g = list.filter(p=>p.pos===ps);
+    const third = f=>{ const v = g.map(f).sort((a,b)=>b-a); return Math.max(v[Math.min(2,v.length-1)]||0, 1e-6); };
+    base[ps] = {pts:third(p=>p.pts), war:third(p=>p.war), titles:Math.max(1, third(p=>p.titles)), longevity:Math.max(1, third(p=>p.starterSeasons))};
+  });
+  const cap = x=>Math.min(1.5, Math.max(0, x));
+  list.forEach(p=>{
+    const b = base[p.pos], w = cfg.weights;
+    p.parts = {points:cap(p.pts/b.pts), war:cap(p.war/b.war), titles:cap(p.titles/b.titles), longevity:cap(p.starterSeasons/b.longevity)};
+    p.score = 100*(w.points*p.parts.points + w.war*p.parts.war + w.titles*p.parts.titles + w.longevity*p.parts.longevity);
+  });
+  list.forEach(p=>{ p.qualifies = p.starterSeasons>=cfg.minSeasons && p.score>=cfg.minScore; });
+  // classes: each year, the top N eligible, not-yet-inducted players by score
+  const classes = [], inducted = new Set();
+  for(let y=Math.min(...list.map(p=>p.eligibleYear)); y<=lastYear; y++){
+    const pool = list.filter(p=>p.eligibleYear<=y && !inducted.has(p) && p.qualifies).sort((a,b)=>b.score-a.score);
+    const cls = pool.slice(0, cfg.classSize); cls.forEach(p=>{ inducted.add(p); p.classYear = y; });
+    if(cls.length) classes.push({year:y, players:cls});
+  }
+  const ballot = list.filter(p=>p.eligibleYear<=lastYear && !inducted.has(p) && p.qualifies).sort((a,b)=>b.score-a.score);
+  const future = list.filter(p=>p.eligibleYear>lastYear).sort((a,b)=>b.score-a.score);
+  return (_hofCache[ckey] = {list, classes, ballot, future, base, lastYear, from, to});
+}
+function pageHallOfFame(){
+  const H = computeHallOfFame(_hofFrom, _hofTo), cfg = HOF_CFG;
+  const _hy = hofYears(), _full = H.from===_hy[0] && H.to===_hy[_hy.length-1];
+  if(_hofView==='classes' && !H.classes.length && !window._hofTouched) _hofView = 'future';
+  const nm = p=>`<span class="team-name">${p.name}</span> <span class="aw-pos">${p.pos}</span>`;
+  const row = (p,i)=>`<tr><td class="num-cell">${i!=null?i+1:""}</td><td>${nm(p)}${p.eligibleYear>H.lastYear?` <span class="note">eligible ${p.eligibleYear}${p.active?", active":""}</span>`:""}</td><td class="num-cell">${p.firstYear===p.lastYear?p.firstYear:p.firstYear+"&ndash;"+String(p.lastYear).slice(-2)}</td>
+    <td class="num-cell">${p.pts.toFixed(0)}</td><td class="num-cell">${p.titles}</td><td class="num-cell">${p.war.toFixed(2)}</td>
+    <td class="num-cell">${p.starterSeasons}</td><td class="num-cell">${p.starts}</td><td class="num-cell">${p.bestWeek.toFixed(1)}</td><td class="num-cell"><b>${p.score.toFixed(0)}</b></td></tr>`;
+  const sh = (k,label,cls,tip)=>`<th class="${cls||""} sortable${_hofSort.key===k?" sorted":""}"${tip?` data-tip="${tip}"`:""} onclick="hofSort('${k}')">${label}${_hofSort.key===k?(_hofSort.dir<0?" &#9660;":" &#9650;"):""}</th>`;
+  const head = `<thead><tr><th class="num-cell">#</th>${sh("name","Player","")}${sh("lastYear","Seasons","num-cell","Sorts by last season played.")}
+    ${sh("pts","Points","num-cell","Total points scored while in a winners-bracket or regular-season starting lineup for a league owner.")}
+    ${sh("titles","Titles","num-cell","Seasons in which an owner who started him in the winners bracket won the championship.")}
+    ${sh("war","Total WAR","num-cell","Career WAR across every regular-season start for a league owner, on the baseball-style scale (10 is an MVP season, about 2 a typical starter).")}
+    ${sh("starterSeasons","Yrs","num-cell","Seasons with at least ${cfg.starterSeasonMinStarts} starts.")}
+    ${sh("starts","Starts","num-cell")}${sh("bestWeek","Best Wk","num-cell","Highest single-week score as a starter.")}
+    ${sh("score","Score","num-cell","Hall score: points ${cfg.weights.points*100}%, total WAR ${cfg.weights.war*100}%, titles ${cfg.weights.titles*100}%, longevity ${cfg.weights.longevity*100}%, each measured against the 3rd-best player at the same position.")}</tr></thead>`;
+  const sortArr = arr=>{ const k = _hofSort.key; if(!k) return arr; const d = _hofSort.dir; return arr.slice().sort((a,b)=> typeof a[k]==="string" ? d*a[k].localeCompare(b[k]) : d*((a[k]||0)-(b[k]||0))); };
+  const table = (arr,numbered)=>`<div class="table-wrap"><table class="table-compact hof-table">${head}<tbody>${sortArr(arr).map((p,i)=>row(p,numbered?i:null)).join("")}</tbody></table></div>`;
+  const tabs = [["classes","Inducted"],["ballot","On the Ballot"],["future","Not Yet Eligible"]];
+  const body = _hofView==="classes"
+    ? (H.classes.length ? H.classes.slice().reverse().map(c=>`<div class="section-title minor" style="margin-top:18px">Class of ${c.year}</div>${table(c.players,true)}`).join("") : `<p class="note">No class yet. A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, and then ${cfg.waitYears} seasons out of the lineup, and the box-score history starts in 2022.</p>`)
+    : _hofView==="ballot"
+    ? `<p class="note" style="margin-bottom:8px">Eligible, not inducted. The next class takes the top ${cfg.classSize} of this list.</p>${H.ballot.length?table(H.ballot.slice(0,25),true):'<p class="note">Nobody is waiting on the ballot.</p>'}`
+    : `<p class="note" style="margin-bottom:8px">Players still active or inside the ${cfg.waitYears}-year wait, ranked by current score. Eligible in the year shown by their last season plus ${cfg.waitYears}.</p>${table(H.future.slice(0,40),true)}`;
+  const yopt = (sel)=>_hy.map(y=>`<option value="${y}"${y===sel?' selected':''}>${y}</option>`).join('');
+  const rangeBar = `<div class="chart-toolbar" style="margin-bottom:12px;align-items:center;gap:8px"><span class="note" style="margin:0">Seasons</span>
+      <select id="hofFrom" onchange="hofSetRange()">${yopt(H.from)}</select><span class="note" style="margin:0">to</span><select id="hofTo" onchange="hofSetRange()">${yopt(H.to)}</select>
+      ${_full?'':`<button type="button" class="toggle-btn" onclick="_hofFrom=null;_hofTo=null;window._hofTouched=true;renderPage()">All seasons</button>`}</div>
+    ${_full?'':`<p class="note" style="max-width:820px;margin-bottom:12px">Counting only ${H.from===H.to?H.from:H.from+'&ndash;'+H.to}. Points, WAR, titles and starts come from those seasons, and the Hall is judged as of ${H.to}.</p>`}`;
+  return `<div class="section-title">${iconSvg('grade')}Player Hall of Fame <span class="sub">${H.list.length} players judged${_full?'':' &middot; '+(H.from===H.to?H.from:H.from+'&ndash;'+H.to)}</span></div>
+    <p class="note" style="max-width:820px;margin-bottom:12px">Players are judged against their own position on four things: points scored for league owners, championships won by owners who started them, their best single season (WAR), and seasons as a league starter. A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, and becomes eligible ${cfg.waitYears} seasons after his last start. Each year the top ${cfg.classSize} eligible players go in. Defenses are not scored in the box-score data, so D/ST is not on the ballot.</p>
+    ${rangeBar}
+    <div class="chart-toolbar" style="margin-bottom:12px">${tabs.map(([k,l])=>`<button type="button" class="toggle-btn${_hofView===k?" active":""}" onclick="_hofView='${k}';window._hofTouched=true;renderPage()">${l}</button>`).join("")}</div>
+    ${body}`;
+}
+
+// ---- Owner achievements -----------------------------------------------------------------
+const ACHIEVEMENT_DEFS = [
+  {id:"champ", name:"Champion", tip:"Won the league title.", test:c=>c.titles>=1, detail:c=>c.titles+" title"+(c.titles===1?"":"s")},
+  {id:"repeat", name:"Repeat Champion", tip:"Won the title in consecutive seasons.", test:c=>c.repeat},
+  {id:"topseed", name:"Top Seed", tip:"Finished a regular season with the best record.", test:c=>c.topSeeds>=1, detail:c=>c.topSeeds+"x"},
+  {id:"scorer", name:"Scoring King", tip:"Led the league in points scored for a season.", test:c=>c.scoringTitles>=1, detail:c=>c.scoringTitles+"x"},
+  {id:"c160", name:"160 Club", tip:"Scored 160 or more in a single game.", test:c=>c.best>=160, detail:c=>c.best.toFixed(1)},
+  {id:"streak8", name:"Eight Straight", tip:"Won eight games in a row.", test:c=>c.winStreak>=8, detail:c=>c.winStreak+" straight"},
+  {id:"every", name:"Always in the Hunt", tip:"Made the playoffs in every season on record.", test:c=>c.seasons>=3 && c.playoffs===c.seasons, detail:c=>c.playoffs+" of "+c.seasons},
+  {id:"blow", name:"Wrecking Ball", tip:"Won a game by 50 or more points.", test:c=>c.bigWin>=50, detail:c=>"+"+c.bigWin.toFixed(1)},
+  {id:"heart", name:"Heartbreaker", tip:"Lost a game by less than one point.", test:c=>c.tightLoss!=null && c.tightLoss<1, detail:c=>"by "+c.tightLoss.toFixed(2)},
+  {id:"trader", name:"Trade Baron", tip:"Part of 8 or more trades.", test:c=>c.trades>=8, detail:c=>c.trades+" trades"},
+  {id:"vet", name:"Charter Owner", tip:"Has owned a team in every season on record.", test:c=>c.seasons>=4 && c.seasons===c.leagueSeasons, detail:c=>c.seasons+" seasons"},
+  {id:"hof", name:"Hall of Fame Starter", tip:"Started a player who has been inducted into the Player Hall of Fame.", test:c=>c.hofStarts>=1, detail:c=>c.hofStarts+" inductee"+(c.hofStarts===1?"":"s")}
+];
+function computeAchievementContext(id){
+  const yrs = Object.keys(SEASONS).map(Number).sort((a,b)=>a-b);
+  const c = {titles:0, repeat:false, topSeeds:0, scoringTitles:0, best:0, winStreak:0, seasons:0, playoffs:0, bigWin:0, tightLoss:null, trades:0, leagueSeasons:yrs.length, hofStarts:0};
+  const champYears = CHAMPIONS.filter(x=>x.owner===id).map(x=>x.year);
+  c.titles = champYears.length; c.repeat = champYears.some(y=>champYears.includes(y+1));
+  let run = 0;
+  Object.keys(MATCHUPS).map(Number).sort((a,b)=>a-b).forEach(y=>{
+    const has = seasonTotalsFromGames(id,y); if(!has) return;
+    const A = (MATCHUPS[y]||[]).length ? null : null;
+    const reg = MATCHUPS[y].filter(w=>!w.playoff);
+    const all = allOwnerIdsSorted().filter(o=>o!=="rm2" && seasonTotalsFromGames(o,y));
+    const done = CHAMPIONS.some(x=>x.year===y);
+    if(done){
+      const s = all.slice().sort((a,b)=>{ const A1=seasonTotalsFromGames(a,y), B1=seasonTotalsFromGames(b,y); return (B1.w-A1.w)||(B1.pf-A1.pf); });
+      if(s[0]===id) c.topSeeds++;
+      if(all.slice().sort((a,b)=>seasonTotalsFromGames(b,y).pf-seasonTotalsFromGames(a,y).pf)[0]===id) c.scoringTitles++;
+      if((PLAYOFF_QUALIFIERS[y]||[]).includes(id)) c.playoffs++;
+    }
+    if(done || (SEASONS[y]||[]).some(s=>s.owner===id)) c.seasons += done ? 1 : 0;
+    MATCHUPS[y].forEach(w=>w.g.forEach(([tA,sA,tB,sB])=>{
+      const oA = ownerForTeam(y,tA), oB = ownerForTeam(y,tB);
+      const mine = oA===id ? [sA,sB] : (oB===id ? [sB,sA] : null); if(!mine) return;
+      if(mine[0]>c.best) c.best = mine[0];
+      if(!w.playoff){
+        if(mine[0]>mine[1]){ run++; if(run>c.winStreak) c.winStreak = run; } else if(mine[0]<mine[1]) run = 0;
+      }
+      if(mine[0]-mine[1] > c.bigWin) c.bigWin = mine[0]-mine[1];
+      if(mine[0]<mine[1]){ const m = mine[1]-mine[0]; if(c.tightLoss==null || m<c.tightLoss) c.tightLoss = m; }
+    }));
+  });
+  c.trades = TRADES.filter(t=>t.teamA===id || t.teamB===id || ownerForTeam(t.year,t.teamA)===id || ownerForTeam(t.year,t.teamB)===id).length;
+  try{
+    const H = computeHallOfFame(), inducted = new Set(); H.classes.forEach(k=>k.players.forEach(p=>inducted.add(p.name+'|'+p.pos)));
+    const W = computeWar(); const seen = new Set();
+    W.weekRows.forEach(r=>{ if(r.owner===id && inducted.has(r.name+'|'+r.pos)) seen.add(r.name+'|'+r.pos); });
+    c.hofStarts = seen.size;
+  }catch(e){}
+  return c;
+}
+function renderAchievementsHtml(id){
+  const c = computeAchievementContext(id);
+  const items = ACHIEVEMENT_DEFS.map(d=>({d, got:!!d.test(c)}));
+  const n = items.filter(x=>x.got).length;
+  return `<div id="jump-th-achievements" class="section-title">${iconSvg('grade')}Achievements <span class="sub">${n} of ${items.length} earned</span></div>
+    <div class="ach-grid">${items.map(({d,got})=>`<div class="ach${got?" got":""}" title="${d.tip}"><div class="ach-name">${d.name}</div><div class="ach-note">${got ? (d.detail?d.detail(c):"Earned") : "Not yet"}</div></div>`).join("")}</div>`;
+}
+
