@@ -9046,7 +9046,7 @@ function oddsHistoryHtml(year){
 }
 // Jump-nav entries for the sections above that actually have data.
 function lgxJump(year){
-  return [['jump-cs-bracket','Bracket',playoffBracketHtml],['jump-cs-oddshist','Odds by Week',oddsHistoryHtml],['jump-cs-injuries','Injuries',injuryByeHtml],['jump-cs-proj','Projections',projAccuracyHtml],['jump-cs-beaters','Beaters',projBeatersHtml],['jump-cs-source','Points by Source',pointsBySourceHtml],['jump-cs-build','Roster Build',rosterConstructionHtml],['jump-cs-draftval','Draft Value',draftValueHtml],['jump-cs-teams','Teams',teamDirectoryHtml]]
+  return [['jump-cs-bracket','Bracket',playoffBracketHtml],['jump-cs-oddshist','Odds by Week',oddsHistoryHtml],['jump-cs-source','Points by Source',pointsBySourceHtml],['jump-cs-build','Roster Build',rosterConstructionHtml],]
     .filter(([id,label,fn])=>{ try{ return !!fn(year); }catch(e){ return false; } }).map(([id,label])=>({id,label}));
 }
 
@@ -17290,13 +17290,8 @@ function pageLiveSeason(){
 
     ${playoffBracketHtml(year)}
     ${oddsHistoryHtml(year)}
-    ${injuryByeHtml(year)}
-    ${projAccuracyHtml(year)}
-    ${projBeatersHtml(year)}
     ${pointsBySourceHtml(year)}
     ${rosterConstructionHtml(year)}
-    ${draftValueHtml(year)}
-    ${teamDirectoryHtml(year)}
 
     <div id="jump-cs-tiers" class="section-title" style="margin-top:24px;">${iconSvg('target')}Contender Tiers <span class="sub">who is in the title race, who is on the bubble, who needs help</span></div>
     <div id="contenderTiers"><p class="note">Working out the tiers&hellip;</p></div>
