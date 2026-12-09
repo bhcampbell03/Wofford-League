@@ -37,13 +37,17 @@ for (const y of SEASONS) {
   const seen = new Map(); const bad = [];
   for (let wk = 0; wk <= 18; wk++) { const q = await call(a, `${base}?view=mTransactions2&scoringPeriodId=${wk}`); if (q.json) (q.json.transactions || []).forEach(t => { if (!seen.has(t.id)) seen.set(t.id, { ...t, _wk: wk }); }); else bad.push(wk + ':' + q.note); await sleep(250); }
   out.push(`- C per week 0-18, no filter: ${seen.size} txns; ${tally([...seen.values()])}${bad.length ? '; failed ' + bad.join(' ') : ''}`);
-  // D: activity feed (Recent Activity) lives under /communication/
-  const filt = { topics: { filterType: { value: ['ACTIVITY_TRANSACTIONS'] }, limit: 2000, limitPerMessageSet: { value: 2000 }, offset: 0, sortMessageDate: { sortPriority: 1, sortAsc: false }, sortFor: { sortPriority: 2, sortAsc: false } } };
-  r = await call(a, `${base}/communication/?view=kona_league_communication`, { 'x-fantasy-filter': JSON.stringify(filt) });
-  const topics = r.json && r.json.topics || [];
-  const mt = {}, sample = {}; topics.forEach(t => (t.messages || []).forEach(m => { mt[m.messageTypeId] = (mt[m.messageTypeId] || 0) + 1; if (!sample[m.messageTypeId]) sample[m.messageTypeId] = { ...m, _topicDate: t.date }; }));
-  out.push(`- D activity feed: ${r.json ? topics.length + ' topics; message types ' + JSON.stringify(mt) : r.note}`);
-  Object.entries(sample).forEach(([k, m]) => out.push(`  - D sample type ${k}: ${JSON.stringify(m).slice(0, 330)}`));
+  // D: activity feed variants; record the raw answer (status, content type, first bytes) for each
+  const filt = { topics: { filterType: { value: ['ACTIVITY_TRANSACTIONS'] }, limit: 50, limitPerMessageSet: { value: 50 }, offset: 0, sortMessageDate: { sortPriority: 1, sortAsc: false }, sortFor: { sortPriority: 2, sortAsc: false } } };
+  const variants = [['v1 /communication/ + filter', `${base}/communication/?view=kona_league_communication`, true], ['v2 /communication/ no filter', `${base}/communication/?view=kona_league_communication`, false], ['v3 league path + filter', `${base}?view=kona_league_communication`, true], ['v4 mTransactions2 + trade-only status filter', `${base}?view=mTransactions2&scoringPeriodId=8`, 'trade']];
+  for (const [label, path, f] of variants) for (const host of HOSTS.slice(0, 1)) {
+    try {
+      const hdr = f === true ? { 'x-fantasy-filter': JSON.stringify(filt) } : f === 'trade' ? { 'x-fantasy-filter': JSON.stringify({ transactions: { filterType: { value: ['TRADE_ACCEPT', 'TRADE_UPHOLD', 'TRADE_PROPOSAL'] }, filterStatus: { value: ['EXECUTED', 'PENDING'] } } }) } : {};
+      const res = await fetch(host + path, { signal: AbortSignal.timeout(25000), headers: { Cookie: `espn_s2=${a[1]}; SWID=${a[2]}`, Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (wofford-league-probe)', ...hdr } });
+      const txt = await res.text();
+      out.push(`- D ${label}: HTTP ${res.status} ${res.headers.get('content-type')} len=${txt.length} start=${JSON.stringify(txt.slice(0, 140))}`);
+    } catch (e) { out.push(`- D ${label}: error ${String(e.message).slice(0, 80)}`); }
+  }
   // trade-looking samples from A/C
   const trade = [...seen.values()].filter(t => /TRADE/.test(t.type || '')).slice(0, 3);
   out.push(`- Trade-type records in C: ${[...seen.values()].filter(t => /TRADE/.test(t.type || '')).length}`);
