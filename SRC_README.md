@@ -13,3 +13,8 @@ Edit a piece in `src/`, then run `node tools/build.mjs`. If something edits `ind
 run `node tools/build.mjs --extract` to copy the change back into `src/`. `node tools/build.mjs --check`
 (run by CI) fails if the two disagree. Pieces are joined in file-name order, so load order and
 function hoisting are the same as before the split.
+
+
+## 2022-23 lineups (tools/espn_history.mjs)
+
+Manual workflow `ESPN history lineups (2022-23)`. Tests every ESPN account (primary, `ESPN_S2_ALT`/`ESPN_SWID_ALT`, `ESPN_S2_ALT2`/`ESPN_SWID_ALT2`) against each season, writes the answer to `history_report.md`, and when a season is readable pulls real weekly lineups into `history_lineups.js`. `src/10-data.js` swaps them into PLAYER_SCORES before the 70% reconcile check. Optional `league_ids` input (`2022=123,2023=456`) if the league id changed.

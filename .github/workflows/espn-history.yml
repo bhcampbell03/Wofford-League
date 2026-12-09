@@ -1,0 +1,68 @@
+name: ESPN history lineups (2022-23)
+
+# Manual only. Tests which ESPN account / league id can still read the 2022 and 2023 seasons, and if one can,
+# pulls the real weekly lineups into history_lineups.js. The result of the access test is always saved to
+# history_report.md, even when ESPN refuses everything, so you can see exactly what ESPN said.
+#
+# Secrets used: ESPN_LEAGUE_ID, ESPN_S2, ESPN_SWID (already set). Optional: ESPN_S2_ALT + ESPN_SWID_ALT (a second ESPN
+# account, e.g. the one that was in the league in 2022-23) and ESPN_S2_ALT2 + ESPN_SWID_ALT2.
+# Run it: Actions tab > ESPN history lineups > Run workflow.
+on:
+  workflow_dispatch:
+    inputs:
+      seasons:
+        description: 'Seasons to pull, e.g. 2022,2023'
+        required: false
+        default: '2022,2023'
+      league_ids:
+        description: 'Optional league id per season if it changed, e.g. 2022=123456,2023=234567'
+        required: false
+        default: ''
+      probe_only:
+        description: 'Only test access and write the report (no lineups pulled)'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  history:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Probe ESPN and pull lineups
+        env:
+          ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
+          ESPN_S2: ${{ secrets.ESPN_S2 }}
+          ESPN_SWID: ${{ secrets.ESPN_SWID }}
+          ESPN_S2_ALT: ${{ secrets.ESPN_S2_ALT }}
+          ESPN_SWID_ALT: ${{ secrets.ESPN_SWID_ALT }}
+          ESPN_S2_ALT2: ${{ secrets.ESPN_S2_ALT2 }}
+          ESPN_SWID_ALT2: ${{ secrets.ESPN_SWID_ALT2 }}
+          SEASONS: ${{ github.event.inputs.seasons }}
+          LEAGUE_IDS: ${{ github.event.inputs.league_ids }}
+          PROBE_ONLY: ${{ github.event.inputs.probe_only == 'true' && '1' || '0' }}
+        run: node tools/espn_history.mjs
+      - name: Show the access report
+        if: always()
+        run: cat history_report.md || true
+      - name: Check the data before it is published
+        run: node tools/validate_data.mjs
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for f in history_lineups.js history_report.md; do [ -f "$f" ] && git add "$f"; done
+          git diff --cached --quiet && echo "No changes" && exit 0
+          git commit -m "Update 2022-23 history lineups from ESPN"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push

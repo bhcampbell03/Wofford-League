@@ -23,7 +23,12 @@ if(typeof MATCHUPS==="undefined"){
 // weeks: starters add up to the real score in about 16% of team-weeks, against 100% for 2024 and 2026. Wrong lineups would give wrong
 // bench points, lineup grades and player histories, so a season below LINEUP_MIN_MATCH is left out of every box-score view.
 // To bring a season back, fix its box scores (an ESPN re-scrape) or lower the number.
-const LINEUP_MIN_MATCH = 0.7, LINEUP_DROPPED = [];
+// history_lineups.js (tools/espn_history.mjs) carries real lineups pulled from ESPN for seasons whose old box scores were rebuilt.
+// They replace those seasons' box scores here, and then face the same check as everything else.
+const LINEUP_MIN_MATCH = 0.7, LINEUP_DROPPED = [], LINEUP_RESTORED = [];
+(function(){ try{ if(typeof HISTORY_LINEUPS==="undefined") return;
+  Object.keys(HISTORY_LINEUPS).forEach(y=>{ if(HISTORY_LINEUPS[y] && Object.keys(HISTORY_LINEUPS[y]).length){ PLAYER_SCORES[y] = HISTORY_LINEUPS[y]; LINEUP_RESTORED.push(+y); } });
+}catch(e){ console.warn("history lineups skipped", e); } })();
 (function(){ try{
   Object.keys(PLAYER_SCORES).forEach(y=>{ let ok = 0, n = 0;
     Object.keys(PLAYER_SCORES[y]).forEach(w=>{ const mu = (MATCHUPS[y]||[]).find(m=>String(m.w)===String(w)); if(!mu) return;

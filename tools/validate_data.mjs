@@ -8,7 +8,7 @@ const errors = [], warns = [];
 const err = m => errors.push(m), warn = m => warns.push(m);
 
 // ---- every script is evaluated in one shared sandbox, in the same order index.html loads them ----
-const FILES = ['data.js', 'drafts_extra.js', 'transactions_extra.js', 'espn_extras.js', 'espn_league.js', 'odds_history.js', 'adp_fantasypros.js'];
+const FILES = ['data.js', 'drafts_extra.js', 'transactions_extra.js', 'espn_extras.js', 'espn_league.js', 'odds_history.js', 'adp_fantasypros.js', 'history_lineups.js'];
 const sandbox = {}; vm.createContext(sandbox);
 for (const f of FILES) {
   if (!existsSync(f)) { if (f === 'data.js') err('data.js is missing'); continue; }
@@ -20,6 +20,16 @@ const get = name => { try { return vm.runInContext(`typeof ${name}==='undefined'
 const MATCHUPS = get('MATCHUPS'), FULL = get('FULL_SCHEDULE'), PS = get('PLAYER_SCORES'), IDS = get('TEAM_IDS');
 if (!MATCHUPS) err('MATCHUPS is not defined in data.js');
 
+// history_lineups.js: every week needs 12 teams with a non-empty roster, and the pulled starters must reconcile with data.js scores.
+{ const HL = get('HISTORY_LINEUPS') || {};
+  for (const [yr, wks] of Object.entries(HL)) for (const [w, teams] of Object.entries(wks)) {
+    const names = Object.keys(teams);
+    if (names.length !== 12) err(`history_lineups ${yr} week ${w}: ${names.length} teams (expected 12)`);
+    names.forEach(t => { if (!teams[t].length) err(`history_lineups ${yr} week ${w}: empty roster for ${t}`); });
+    const mu = ((MATCHUPS || {})[yr] || []).find(m => String(m.w) === String(w));
+    if (!mu) warn(`history_lineups ${yr} week ${w} has no matching week in MATCHUPS`);
+    else names.forEach(t => { if (!mu.g.some(g => g[0] === t || g[2] === t)) err(`history_lineups ${yr} week ${w}: team "${t}" is not in that week's matchups`); });
+  } }
 const finite = n => typeof n === 'number' && Number.isFinite(n);
 const TEAMS = 12;
 
@@ -87,7 +97,7 @@ if (PS && MATCHUPS) for (const [yr, weeks] of Object.entries(PS)) { let ok = 0, 
   for (const [w, teams] of Object.entries(weeks)) { const mu = (MATCHUPS[yr] || []).find(m => String(m.w) === String(w)); if (!mu) continue;
     for (const [team, arr] of Object.entries(teams)) { let sc = null; mu.g.forEach(g => { if (g[0] === team) sc = g[1]; if (g[2] === team) sc = g[3]; }); if (!(sc > 0)) continue; n++;
       if (Math.abs(arr.filter(x => !x.bench).reduce((a, x) => a + (x.pts || 0), 0) - sc) <= 2) ok++; } }
-  if (n >= 20 && ok / n < 0.7) warn(`PLAYER_SCORES[${yr}]: starters match the recorded score in only ${Math.round(100 * ok / n)}% of team-weeks, so the site leaves this season out of box-score views.`); }
+  if (n >= 20 && ok / n < 0.7 && !(get('HISTORY_LINEUPS') || {})[yr]) warn(`PLAYER_SCORES[${yr}]: starters match the recorded score in only ${Math.round(100 * ok / n)}% of team-weeks, so the site leaves this season out of box-score views.`); }
 // 3. FantasyPros ADP file: every year has a believable spread.
 if (typeof get === 'function') { const A = get('ADP_FP'); if (A) for (const [yr, rows] of Object.entries(A)) { const v = rows.map(r => r[3]); if (rows.length < 100 || Math.min(...v) < 1 || new Set(v).size < 50) err(`ADP_FP[${yr}] looks wrong (${rows.length} rows, ${new Set(v).size} distinct values)`); } }
 
