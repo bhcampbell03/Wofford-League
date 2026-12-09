@@ -8,7 +8,7 @@ const errors = [], warns = [];
 const err = m => errors.push(m), warn = m => warns.push(m);
 
 // ---- every script is evaluated in one shared sandbox, in the same order index.html loads them ----
-const FILES = ['data.js', 'drafts_extra.js', 'transactions_extra.js', 'espn_extras.js', 'espn_league.js', 'odds_history.js'];
+const FILES = ['data.js', 'drafts_extra.js', 'transactions_extra.js', 'espn_extras.js', 'espn_league.js', 'odds_history.js', 'adp_fantasypros.js'];
 const sandbox = {}; vm.createContext(sandbox);
 for (const f of FILES) {
   if (!existsSync(f)) { if (f === 'data.js') err('data.js is missing'); continue; }

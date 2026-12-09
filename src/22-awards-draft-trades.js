@@ -1574,5 +1574,16 @@ const EXTRAS = (typeof ESPN_EXTRAS!=="undefined" && ESPN_EXTRAS) ? {fa:ESPN_EXTR
   Object.values(EXTRAS.pre).forEach(y=>y&&y.players&&bad(y.players));
   Object.values(EXTRAS.fa).forEach(y=>Object.values(y).forEach(w=>w&&w.players&&bad(w.players))); })();
 const _exNorm = n=>String(n||'').toLowerCase().replace(/\s*\(.*?\)\s*/g,'').replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g,'').replace(/[^a-z]/g,'');
+// FantasyPros preseason ADP (adp_fantasypros.js, from tools/adp_import.mjs) is the draft-day ADP. It fills the preseason table for every
+// year it covers, whether or not ESPN's own snapshot exists, and replaces ESPN's post-draft numbers.
+(function(){ if(typeof ADP_FP==="undefined" || !ADP_FP) return;
+  Object.keys(ADP_FP).forEach(y=>{ const rows = ADP_FP[y]; if(!rows||!rows.length) return;
+    const pre = EXTRAS.pre[y] = EXTRAS.pre[y] || {asOf:"", late:false, locked:true, players:[]};
+    const idx = {}; pre.players.forEach(p=>{ idx[_exNorm(p.n)+"|"+p.pos] = p; idx[_exNorm(p.n)] = idx[_exNorm(p.n)]||p; });
+    rows.forEach(r=>{ const k = _exNorm(r[0]); const pl = idx[k+"|"+r[1]] || idx[k];
+      if(pl){ pl.adp = r[3]; pl.fpRank = r[4]; }
+      else { const np = {n:r[0], pos:r[1], pro:r[2], pts:null, adp:r[3], fpRank:r[4], rkP:null, rkS:null}; pre.players.push(np); idx[k+"|"+r[1]] = np; } });
+    pre.adpSource = "FantasyPros"; pre.late = false; });
+})();
 function exDate(d){ const [y,m,dd] = String(d||'').split('-').map(Number); return y ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]+' '+dd : ''; }
 

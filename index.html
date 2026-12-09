@@ -58,6 +58,7 @@ document.write('<script src="transactions_extra.js?v='+Date.now()+'"><\/script>'
 document.write('<script src="espn_extras.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="espn_league.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="odds_history.js?v='+Date.now()+'"><\/script>');
+document.write('<script src="adp_fantasypros.js?v='+Date.now()+'"><\/script>');
 </script>
 <script>
 /* If data.js didn't load (index.html opened on its own, or uploaded without it),
@@ -9011,6 +9012,17 @@ const EXTRAS = (typeof ESPN_EXTRAS!=="undefined" && ESPN_EXTRAS) ? {fa:ESPN_EXTR
   Object.values(EXTRAS.pre).forEach(y=>y&&y.players&&bad(y.players));
   Object.values(EXTRAS.fa).forEach(y=>Object.values(y).forEach(w=>w&&w.players&&bad(w.players))); })();
 const _exNorm = n=>String(n||'').toLowerCase().replace(/\s*\(.*?\)\s*/g,'').replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g,'').replace(/[^a-z]/g,'');
+// FantasyPros preseason ADP (adp_fantasypros.js, from tools/adp_import.mjs) is the draft-day ADP. It fills the preseason table for every
+// year it covers, whether or not ESPN's own snapshot exists, and replaces ESPN's post-draft numbers.
+(function(){ if(typeof ADP_FP==="undefined" || !ADP_FP) return;
+  Object.keys(ADP_FP).forEach(y=>{ const rows = ADP_FP[y]; if(!rows||!rows.length) return;
+    const pre = EXTRAS.pre[y] = EXTRAS.pre[y] || {asOf:"", late:false, locked:true, players:[]};
+    const idx = {}; pre.players.forEach(p=>{ idx[_exNorm(p.n)+"|"+p.pos] = p; idx[_exNorm(p.n)] = idx[_exNorm(p.n)]||p; });
+    rows.forEach(r=>{ const k = _exNorm(r[0]); const pl = idx[k+"|"+r[1]] || idx[k];
+      if(pl){ pl.adp = r[3]; pl.fpRank = r[4]; }
+      else { const np = {n:r[0], pos:r[1], pro:r[2], pts:null, adp:r[3], fpRank:r[4], rkP:null, rkS:null}; pre.players.push(np); idx[k+"|"+r[1]] = np; } });
+    pre.adpSource = "FantasyPros"; pre.late = false; });
+})();
 function exDate(d){ const [y,m,dd] = String(d||'').split('-').map(Number); return y ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]+' '+dd : ''; }
 
 //@@ src/23-espn-odds-storylines.js
@@ -9189,7 +9201,7 @@ function draftValueHtml(year){
   return lgxSec('jump-cs-draftval','Draft Value',`${year} class, two ways`,'draft') +
     `<div class="card" style="padding:12px 16px"><div class="table-wrap"><table class="sortable table-compact"><thead><tr><th>Team</th><th class="num-cell" data-tip="Sum of (pick number minus ESPN's average draft position) over the owner's picks. Positive means players went later than ESPN expected.">Draft-day value vs ADP</th><th class="num-cell" data-tip="Season points minus the points of a replacement-level player at the same position (12th QB, TE, K, D/ST; 30th RB, WR), summed over every pick.">Season pts over replacement</th><th>Best pick</th><th>Worst pick</th></tr></thead><tbody>
     ${rows.map(o=>`<tr><td>${currentTeamName(o)}</td><td class="num-cell ${d[o].adpGain>=0?'luck-pos':'luck-neg'}">${d[o].adpN?sg(d[o].adpGain):'&mdash;'}</td><td class="num-cell ${d[o].par>=0?'luck-pos':'luck-neg'}">${sg(d[o].par)}</td><td>${d[o].best?`${lgxEsc(d[o].best.name)} <span class="note">(${sg(d[o].best.par)})</span>`:'&mdash;'}</td><td>${d[o].worst?`${lgxEsc(d[o].worst.name)} <span class="note">(${sg(d[o].worst.par)})</span>`:'&mdash;'}</td></tr>`).join('')}
-    </tbody></table></div><p class="note" style="margin:8px 0 0">ADP and season totals come from ESPN's player pool. Both views cover the ${year} draft only, because ESPN keeps average draft position for the current season.</p></div>`;
+    </tbody></table></div><p class="note" style="margin:8px 0 0">ADP is FantasyPros' preseason average draft position where loaded; season totals come from ESPN's player pool. Both views cover the ${year} draft only, because ESPN keeps average draft position for the current season.</p></div>`;
 }
 
 // Biggest beats and misses against ESPN's projection, single team-games.
@@ -9440,20 +9452,21 @@ function draftAdpHtml(year){
   const rows = [];
   d.picks.forEach(pk=>{
     const p = idx[_exNorm(pk.player)]; if(!p) return;
-    const ref = p.adp!=null ? p.adp : (p.rkP!=null ? p.rkP : p.rkS); if(ref==null) return;
+    const ref = p.adp!=null ? p.adp : (pre.adpSource ? null : (p.rkP!=null ? p.rkP : p.rkS)); if(ref==null) return;
     const overall = (pk.round-1)*n + pk.pick;
     rows.push({overall, name:pk.player, pos:pk.position||p.pos, owner:pk.teamOwner, ref, usedAdp:p.adp!=null, rk:p.rkP!=null?p.rkP:p.rkS, diff:overall-ref});
   });
   if(rows.length<10) return '';
   if(pre.late && !rows[0].usedAdp) return `<div class="section-title minor" style="margin:14px 0 6px">Draft Day vs ESPN Rankings</div><p class="note" style="margin:0 0 10px">ESPN's preseason ADP for ${year} was not captured before the draft, and ESPN's own numbers after a draft are not draft positions, so this comparison is hidden rather than shown with wrong values. It returns for the next season when the preseason snapshot is taken before the draft.</p>`;
   const val = rows.slice().sort((a,b)=>b.diff-a.diff).slice(0,8), reach = rows.slice().sort((a,b)=>a.diff-b.diff).slice(0,8);
-  const tbl = list=>`<table class="table-compact"><thead><tr><th>Pick</th><th>Player</th><th>Team</th><th class="num-cell">ESPN ${rows[0].usedAdp?'ADP':'rank'}</th><th class="num-cell">Diff</th></tr></thead><tbody>${list.map(r=>`<tr><td>${r.overall}</td><td>${r.name} <span class="note">${r.pos}</span></td><td>${currentTeamName(r.owner)}</td><td class="num-cell">${r.ref.toFixed(1)}</td><td class="num-cell">${r.diff>0?'+':''}${r.diff.toFixed(1)}</td></tr>`).join('')}</tbody></table>`;
-  return `<div class="section-title minor" style="margin:14px 0 6px">Draft Day vs ESPN Rankings <span class="sub">${rows.length} picks matched</span></div>
+  const src = pre.adpSource || 'ESPN';
+  const tbl = list=>`<table class="table-compact"><thead><tr><th>Pick</th><th>Player</th><th>Team</th><th class="num-cell">${src} ${rows[0].usedAdp?'ADP':'rank'}</th><th class="num-cell">Diff</th></tr></thead><tbody>${list.map(r=>`<tr><td>${r.overall}</td><td>${r.name} <span class="note">${r.pos}</span></td><td>${currentTeamName(r.owner)}</td><td class="num-cell">${r.ref.toFixed(1)}</td><td class="num-cell">${r.diff>0?'+':''}${r.diff.toFixed(1)}</td></tr>`).join('')}</tbody></table>`;
+  return `<div class="section-title minor" style="margin:14px 0 6px">Draft Day vs ${pre.adpSource?pre.adpSource+' ADP':'ESPN Rankings'} <span class="sub">${rows.length} picks matched</span></div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px">
-      <div><div class="note" style="margin-bottom:4px"><b>Biggest values</b> (taken later than ESPN ranked them)</div>${tbl(val)}</div>
-      <div><div class="note" style="margin-bottom:4px"><b>Biggest reaches</b> (taken earlier than ESPN ranked them)</div>${tbl(reach)}</div>
+      <div><div class="note" style="margin-bottom:4px"><b>Biggest values</b> (taken later than ${src} ranked them)</div>${tbl(val)}</div>
+      <div><div class="note" style="margin-bottom:4px"><b>Biggest reaches</b> (taken earlier than ${src} ranked them)</div>${tbl(reach)}</div>
     </div>
-    <p class="note" style="margin:6px 0 0">Diff is this league's overall pick number minus ESPN's ${rows[0].usedAdp?'average draft position':'preseason rank'}; a positive number means the player lasted longer than ESPN expected. ${pre.late?'These were saved after the draft, so ADP reflects the full season, not draft day. Seasons captured before the draft show true draft-day values.':'Saved '+exDate(pre.asOf)+', before the draft.'}</p>`;
+    <p class="note" style="margin:6px 0 0">Diff is this league's overall pick number minus ${pre.adpSource?pre.adpSource+'\'s preseason':'ESPN\'s'} ${rows[0].usedAdp?'average draft position':'preseason rank'}; a positive number means the player lasted longer than expected. ${pre.adpSource?'ADP is the average of the sources FantasyPros lists, taken before the draft.':pre.late?'These were saved after the draft, so ADP reflects the full season, not draft day. Seasons captured before the draft show true draft-day values.':'Saved '+exDate(pre.asOf)+', before the draft.'}</p>`;
 }
 
 function pageWaivers(){
