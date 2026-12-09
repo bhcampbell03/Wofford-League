@@ -106,7 +106,7 @@ for (const season of SEASONS) {
   if (why) { pickAcct[season] = -1; console.warn(`${season}: no account could read it (${why}).`); }
 }
 if (SEASONS.every(y => pickAcct[y] === -1)) die(`No account could read any requested season. If this says 401 or 403, the ESPN_S2 or ESPN_SWID secret (or the _ALT pair) is wrong or stale. SWID must keep its curly braces, and neither value should have quotes or trailing spaces.`);
-const failures = [];
+const failures = [], gaps = [];
 for (const season of SEASONS) {
  if (overtime()) { failures.push(`${season}: skipped, time limit reached`); console.warn(`${stamp()} ${season}: skipped, time limit reached.`); continue; }
  try {
@@ -141,14 +141,24 @@ for (const season of SEASONS) {
   for (const filtered of [true, false]) {
     if (overtime()) { console.warn(`${stamp()} ${season}: out of time, skipping the rest of the transaction pull.`); break; }
     let authFail = false;
-    await pool(WEEKS, 4, async wk => {
-      if (authFail || overtime()) return;
-      try {
-        const hdr = filtered ? { 'x-fantasy-filter': JSON.stringify({ transactions: { filterType: { value: TYPES } } }) } : {};
-        const r = await sget(season, `view=mTransactions2&scoringPeriodId=${wk}`, hdr);
-        (r.transactions || []).forEach(t => { if (!seen.has(t.id)) seen.set(t.id, { ...t, _wk: wk }); });
-      } catch (e) { if (e.auth) authFail = true; console.warn(`${season} week ${wk} transactions failed${filtered ? '' : ' (unfiltered)'}: ${e.message}`); }
-    });
+    // ESPN drops some requests when asked quickly (it answers with an HTML page). Failed weeks are retried in
+    // up to 4 rounds, one at a time after the first round, so a week is only missing when ESPN really refuses it.
+    let pending = WEEKS.slice();
+    for (let round = 0; round < 4 && pending.length && !authFail && !overtime(); round++) {
+      if (round) { console.warn(`${stamp()} ${season}: retrying ${pending.length} week(s): ${pending.join(',')}`); await sleep(2500 * round); }
+      const failed = [];
+      await pool(pending, round === 0 ? 3 : 1, async wk => {
+        if (authFail || overtime()) { failed.push(wk); return; }
+        try {
+          const hdr = filtered ? { 'x-fantasy-filter': JSON.stringify({ transactions: { filterType: { value: TYPES } } }) } : {};
+          const r = await sget(season, `view=mTransactions2&scoringPeriodId=${wk}`, hdr);
+          (r.transactions || []).forEach(t => { if (!seen.has(t.id)) seen.set(t.id, { ...t, _wk: wk }); });
+        } catch (e) { if (e.auth) authFail = true; failed.push(wk); if (round === 3) console.warn(`${season} week ${wk} transactions failed${filtered ? '' : ' (unfiltered)'}: ${e.message}`); }
+        await sleep(400);
+      });
+      pending = failed;
+    }
+    if (pending.length) gaps.push(`${season}: transactions missing for weeks ${pending.join(',')}`);
     if (authFail) break;
     if ([...seen.values()].some(t => t.type === 'WAIVER' || t.type === 'FREE_AGENT')) break;
     if (filtered) console.warn(`${stamp()} ${season}: no waiver or free-agent transactions with the filter, retrying without it.`);
@@ -180,6 +190,7 @@ for (const season of SEASONS) {
  } catch (e) { failures.push(`${season}: ${e.message}`); console.error(`${season} skipped: ${e.message}`); }
 }
 if (failures.length === SEASONS.length) die('Every season failed:\n  ' + failures.join('\n  '));
+if (gaps.length) console.warn('Weeks ESPN would not return:\n  ' + gaps.join('\n  '));
 if (failures.length) console.warn('Some seasons failed:\n  ' + failures.join('\n  '));
 writeFileSync('drafts_extra.js', '// Written by tools/espn_drafts.mjs. index.html merges this into DRAFTS.\nconst DRAFTS_EXTRA = ' + JSON.stringify(drafts) + ';\n');
 writeFileSync('transactions_extra.js', '// Written by tools/espn_drafts.mjs. index.html merges trades into TRADES and builds the Waivers tab from moves.\nconst TRANSACTIONS_EXTRA = ' + JSON.stringify(txns) + ';\n');
