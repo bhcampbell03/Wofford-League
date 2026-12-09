@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 
 const ROUTES = ['home', 'dashboard', 'current-season', 'odds', 'analytics', 'history', 'history/records-and-awards',
   'history/season-awards', 'history/hall-of-fame', 'history/season-race', 'rivalries', 'transactions/trades',
-  'transactions/draft', 'transactions/waivers', 'franchise', 'franchise/bc', 'bylaws', 'glossary', 'playoffs'];
+  'transactions/draft', 'transactions/waivers', 'franchise', 'franchise/bc', 'bylaws', 'glossary', 'playoffs', 'almanac'];
 const URL = pathToFileURL(resolve('index.html')).href + '?skin=off';
 const problems = [];
 
