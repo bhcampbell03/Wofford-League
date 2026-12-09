@@ -156,6 +156,8 @@ for (const season of SEASONS) {
         } catch (e) { if (e.auth) authFail = true; failed.push(wk); if (round === 3) console.warn(`${season} week ${wk} transactions failed${filtered ? '' : ' (unfiltered)'}: ${e.message}`); }
         await sleep(400);
       });
+      // A filtered request that fails for every single week means ESPN rejects the filter for this season; retrying cannot help.
+      if (filtered && round === 0 && failed.length === pending.length) { pending = []; break; }
       pending = failed;
     }
     if (pending.length) gaps.push(`${season}: transactions missing for weeks ${pending.join(',')}`);
@@ -185,7 +187,8 @@ for (const season of SEASONS) {
       moves.push({ id: t.id, date: dateOf(t), week: t.scoringPeriodId || t._wk, team: tn(teamId), teamId, type: t.type === 'WAIVER' ? 'Waiver' : 'Free agent', add, drop, bid: t.bidAmount != null ? t.bidAmount : null });
     }
   });
-  txns[season] = { trades, moves };
+  if (!trades.length && !moves.length && txns[season] && ((txns[season].moves || []).length || (txns[season].trades || []).length)) { gaps.push(`${season}: ESPN returned nothing this run (time limit or refusal); kept the previously saved ${txns[season].moves.length} moves and ${txns[season].trades.length} trades`); }
+  else txns[season] = { trades, moves };
   console.log(`${stamp()} ${season}: ${trades.length} trades, ${moves.length} waiver/free-agent moves`);
  } catch (e) { failures.push(`${season}: ${e.message}`); console.error(`${season} skipped: ${e.message}`); }
 }
