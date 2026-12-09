@@ -962,7 +962,7 @@ function renderTradeValueGradeHtml(){
     const w = aWon ? {o:t.teamA, recv:g.aGot, gave:g.aGave, net:g.aNet} : {o:t.teamB, recv:g.bGot, gave:g.bGave, net:g.bNet};
     const l = aWon ? {o:t.teamB, recv:g.bGot, gave:g.bGave, net:g.bNet} : {o:t.teamA, recv:g.aGot, gave:g.aGave, net:g.aNet};
     return {t, w, l, margin:Math.abs(g.aNet-g.bNet), inProgress:g.inProgress};
-  }).filter(Boolean).sort((a,b)=>b.margin-a.margin);
+  }).filter(Boolean).sort((a,b)=>String(b.t.date||b.t.year).localeCompare(String(a.t.date||a.t.year)));
   if(!graded.length) return `<p class="note">No trades with weekly scoring on file yet.</p>`;
   const sg = v=>(v>0?'+':v<0?'\u2212':'')+Math.abs(v).toFixed(1);
   const cell = (v,cls)=>`<td class="num-cell ${cls||''}">${v.toFixed(1)}</td>`;
@@ -979,7 +979,7 @@ function renderTradeValueGradeHtml(){
         <th class="num-cell" data-tip="Winner's Net minus the other side's Net.">Margin</th>
       </tr></thead>
       <tbody>
-        ${graded.map(g=>`<tr>
+        ${graded.map((g,i)=>`<tr${i>=10?' class="tg-extra" style="display:none"':''}>
           <td>${g.t.date||g.t.year}${g.inProgress?' <span class="note" data-tip="This trade happened this season and is still being graded.">*</span>':''}</td>
           <td class="team-name">${currentTeamName(g.w.o)}</td>
           ${cell(g.w.recv)}${cell(g.w.gave)}<td class="num-cell ${g.w.net>0?'luck-pos':g.w.net<0?'luck-neg':''}" style="font-weight:700">${sg(g.w.net)}</td>
@@ -990,6 +990,7 @@ function renderTradeValueGradeHtml(){
       </tbody>
     </table>
     </div>
+    ${graded.length>10?`<p style="margin:8px 0 0"><button type="button" class="toggle-btn" onclick="const x=document.querySelectorAll('.tg-extra'),h=x[0].style.display==='none';x.forEach(r=>r.style.display=h?'':'none');this.textContent=h?'Show only the 10 most recent':'Show all ${graded.length} trades'">Show all ${graded.length} trades</button></p>`:''}
   `;
 }
 

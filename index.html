@@ -8315,7 +8315,7 @@ function renderTradeValueGradeHtml(){
     const w = aWon ? {o:t.teamA, recv:g.aGot, gave:g.aGave, net:g.aNet} : {o:t.teamB, recv:g.bGot, gave:g.bGave, net:g.bNet};
     const l = aWon ? {o:t.teamB, recv:g.bGot, gave:g.bGave, net:g.bNet} : {o:t.teamA, recv:g.aGot, gave:g.aGave, net:g.aNet};
     return {t, w, l, margin:Math.abs(g.aNet-g.bNet), inProgress:g.inProgress};
-  }).filter(Boolean).sort((a,b)=>b.margin-a.margin);
+  }).filter(Boolean).sort((a,b)=>String(b.t.date||b.t.year).localeCompare(String(a.t.date||a.t.year)));
   if(!graded.length) return `<p class="note">No trades with weekly scoring on file yet.</p>`;
   const sg = v=>(v>0?'+':v<0?'\u2212':'')+Math.abs(v).toFixed(1);
   const cell = (v,cls)=>`<td class="num-cell ${cls||''}">${v.toFixed(1)}</td>`;
@@ -8332,7 +8332,7 @@ function renderTradeValueGradeHtml(){
         <th class="num-cell" data-tip="Winner's Net minus the other side's Net.">Margin</th>
       </tr></thead>
       <tbody>
-        ${graded.map(g=>`<tr>
+        ${graded.map((g,i)=>`<tr${i>=10?' class="tg-extra" style="display:none"':''}>
           <td>${g.t.date||g.t.year}${g.inProgress?' <span class="note" data-tip="This trade happened this season and is still being graded.">*</span>':''}</td>
           <td class="team-name">${currentTeamName(g.w.o)}</td>
           ${cell(g.w.recv)}${cell(g.w.gave)}<td class="num-cell ${g.w.net>0?'luck-pos':g.w.net<0?'luck-neg':''}" style="font-weight:700">${sg(g.w.net)}</td>
@@ -8343,6 +8343,7 @@ function renderTradeValueGradeHtml(){
       </tbody>
     </table>
     </div>
+    ${graded.length>10?`<p style="margin:8px 0 0"><button type="button" class="toggle-btn" onclick="const x=document.querySelectorAll('.tg-extra'),h=x[0].style.display==='none';x.forEach(r=>r.style.display=h?'':'none');this.textContent=h?'Show only the 10 most recent':'Show all ${graded.length} trades'">Show all ${graded.length} trades</button></p>`:''}
   `;
 }
 
@@ -9398,7 +9399,7 @@ function pageWaivers(){
   const hasBids = WAIVER_MOVES.some(m=>m.bid>0);
   const sum = Object.keys(by).filter(o=>o!=='rm2').sort((a,b)=>by[b].n-by[a].n).map(o=>`<tr><td>${currentTeamName(o)}</td><td class="num-cell">${by[o].n}</td><td class="num-cell">${by[o].adds}</td>${hasBids?`<td class="num-cell">${by[o].bids?'$'+by[o].spent:'&mdash;'}</td><td class="num-cell">${by[o].bids?'$'+(by[o].spent/by[o].bids).toFixed(1):'&mdash;'}</td>`:''}</tr>`).join('');
   const big = rows.filter(m=>m.bid!=null&&m.bid>0).sort((a,b)=>b.bid-a.bid).slice(0,10).map(m=>`<tr><td>${m.year} wk ${m.week}</td><td>${currentTeamName(m.owner)}</td><td>${m.add.join(', ')||'&mdash;'}</td><td>${m.drop.join(', ')||'&mdash;'}</td><td class="num-cell">$${m.bid}</td></tr>`).join('');
-  const log = rows.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.week-a.week).map(m=>`<tr><td>${m.date||m.year}</td><td>${currentTeamName(m.owner)}</td><td>${m.type}</td><td>${m.add.join(', ')||'&mdash;'}</td><td>${m.drop.join(', ')||'&mdash;'}</td>${hasBids?`<td class="num-cell">${m.bid!=null&&m.type==='Waiver'?'$'+m.bid:'&mdash;'}</td>`:''}</tr>`).join('');
+  const log = rows.slice().sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.week-a.week).map((m,i)=>`<tr${i>=10?' class="mv-extra" style="display:none"':''}><td>${m.date||m.year}</td><td>${currentTeamName(m.owner)}</td><td>${m.type}</td><td>${m.add.join(', ')||'&mdash;'}</td><td>${m.drop.join(', ')||'&mdash;'}</td>${hasBids?`<td class="num-cell">${m.bid!=null&&m.type==='Waiver'?'$'+m.bid:'&mdash;'}</td>`:''}</tr>`).join('');
   return `${wireDigestHtml()}${faWireHtml()}<div class="section-title">${iconSvg('trade')}Waivers <span class="sub">${rows.length} moves${yr?' in '+yr:' across '+years.length+' seasons'}</span></div>
     <div style="margin:0 0 8px"><select onchange="_wvYear=this.value?+this.value:null;renderPage()"><option value="">All seasons</option>${years.map(y=>`<option value="${y}"${y===yr?' selected':''}>${y}</option>`).join('')}</select></div>
     ${typeof _unmappedTx!=='undefined' && _unmappedTx ? `<p class="note" style="margin:0 0 8px">${_unmappedTx} ESPN moves or trades were skipped because their team could not be matched to an owner.</p>` : ''}
@@ -9407,8 +9408,9 @@ function pageWaivers(){
     <div class="section-title minor">By team</div>
     <div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Moves</th><th class="num-cell">Players added</th>${hasBids?'<th class="num-cell">FAAB spent</th><th class="num-cell">Avg bid</th>':''}</tr></thead><tbody>${sum}</tbody></table></div>
     ${big?`<div class="section-title minor" style="margin-top:18px">Biggest bids</div><div class="table-wrap"><table class="table-compact"><thead><tr><th>When</th><th>Team</th><th>Added</th><th>Dropped</th><th class="num-cell">Bid</th></tr></thead><tbody>${big}</tbody></table></div>`:''}
-    <div class="section-title minor" style="margin-top:18px">Every move</div>
-    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Date</th><th>Team</th><th>Type</th><th>Added</th><th>Dropped</th>${hasBids?'<th class="num-cell">Bid</th>':''}</tr></thead><tbody>${log}</tbody></table></div>`;
+    <div class="section-title minor" style="margin-top:18px">Every move <span class="sub">10 most recent shown</span></div>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Date</th><th>Team</th><th>Type</th><th>Added</th><th>Dropped</th>${hasBids?'<th class="num-cell">Bid</th>':''}</tr></thead><tbody>${log}</tbody></table></div>
+    ${rows.length>10?`<p style="margin:8px 0 0"><button type="button" class="toggle-btn" onclick="const x=document.querySelectorAll('.mv-extra'),h=x[0].style.display==='none';x.forEach(r=>r.style.display=h?'':'none');this.textContent=h?'Show only the 10 most recent':'Show all ${rows.length} moves'">Show all ${rows.length} moves</button></p>`:''}`;
 }
 //@@ src/24-grades-sources.js
 // ===================== Team grades v3, draft-slot value, waiver timing, points sources =====================
@@ -11078,7 +11080,7 @@ function pageTrades(){
     <div class="section-title">${iconSvg('trade')}Best &amp; Worst Trades <span class="sub">every side of every trade, ranked on Net Value</span></div>
     <div style="margin-bottom:24px">${renderBestWorstTradesHtml()}</div>
 
-    <div class="section-title">${iconSvg('trade')}Trade Grades <span class="sub">points since the deal, with what the traded players had already done that season counted as part of the price</span></div>
+    <div class="section-title">${iconSvg('trade')}Trade Grades <span class="sub">points since the deal, with what the traded players had already done that season counted as part of the price &middot; 10 most recent shown</span></div>
     <div style="margin-bottom:8px">${renderTradeValueGradeHtml()}</div>
     <p class="note" style="margin:0 0 24px">Each player is worth the started points above replacement he scored for his new team after the trade, plus half of what he had scored earlier that same season. Got = worth of the players a team received; Gave Up = worth of the players it sent away; Net = Got minus Gave Up, so the two sides always mirror each other. Giving away a player who had been carrying a roster costs more than giving away one who was already cold. Draft picks are ignored. The leaderboard above counts after-trade points only.</p>
 

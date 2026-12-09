@@ -1319,7 +1319,7 @@ function pageTrades(){
     <div class="section-title">${iconSvg('trade')}Best &amp; Worst Trades <span class="sub">every side of every trade, ranked on Net Value</span></div>
     <div style="margin-bottom:24px">${renderBestWorstTradesHtml()}</div>
 
-    <div class="section-title">${iconSvg('trade')}Trade Grades <span class="sub">points since the deal, with what the traded players had already done that season counted as part of the price</span></div>
+    <div class="section-title">${iconSvg('trade')}Trade Grades <span class="sub">points since the deal, with what the traded players had already done that season counted as part of the price &middot; 10 most recent shown</span></div>
     <div style="margin-bottom:8px">${renderTradeValueGradeHtml()}</div>
     <p class="note" style="margin:0 0 24px">Each player is worth the started points above replacement he scored for his new team after the trade, plus half of what he had scored earlier that same season. Got = worth of the players a team received; Gave Up = worth of the players it sent away; Net = Got minus Gave Up, so the two sides always mirror each other. Giving away a player who had been carrying a roster costs more than giving away one who was already cold. Draft picks are ignored. The leaderboard above counts after-trade points only.</p>
 
