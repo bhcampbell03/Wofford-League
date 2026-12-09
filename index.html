@@ -4650,10 +4650,6 @@ function pageHistory(){
   }).sort((a,b)=> b.grade-a.grade);
 
   return `
-    ${pointsSourceHtml()}
-    <div class="section-title">${iconSvg('timeline')}League History Timeline <span class="sub">champions, franchise changes, and all-time records</span></div>
-    ${renderTimelineHtml()}
-
     <div class="section-title">${iconSvg('grid')}All-Time Results <span class="sub">${FINAL_YEARS}${currentSeasonInProgressYear()?` &middot; W-L and Win% include ${currentSeasonInProgressYear()} to date`:''}</span></div>
     <div class="view-toggle" style="margin-bottom:12px">
       <button type="button" id="stdViewBtn" class="toggle-btn active">Standard</button>
@@ -4700,6 +4696,10 @@ function pageHistory(){
     </table>
     </div>
     <p class="note" style="margin-top:6px">**Bench Left is career total points left on the bench, ${DATA_YEARS} only (see the Records &amp; Awards page for the full explanation and per-week rate).${currentSeasonInProgressYear()?` Grade, Titles, Avg. finish, and Avg. PF/PA are season-final stats and don't include ${currentSeasonInProgressYear()} until it's complete.`:''}</p>
+
+    ${pointsSourceHtml()}
+    <div class="section-title" style="margin-top:32px">${iconSvg('timeline')}League History Timeline <span class="sub">champions, franchise changes, and all-time records</span></div>
+    ${renderTimelineHtml()}
 
     ${renderDivisionChampionsHtml()}
 
@@ -9710,7 +9710,7 @@ function waiverTimingHtml(yr){
 // free agent) or acquired in a trade. The route in force is the latest one on or before that week, so a player drafted,
 // dropped and later re-added counts as a pickup from the re-add on. Anything that can't be matched to one of the three
 // (a name mismatch, a pre-Week-1 move missing from the log) lands in Other.
-let _psCache = null, _psYear = 'all';
+let _psCache = null, _psYear = 'all', _psScope = 'reg';
 function pointsSourceData(){
   if(_psCache) return _psCache;
   const ev = {}; const add = (o,y,name,w,route)=>{ const k = o+'|'+y+'|'+_askNorm(name); (ev[k]=ev[k]||[]).push({w,route}); };
@@ -9721,19 +9721,25 @@ function pointsSourceData(){
     [[t.teamA,t.sentB],[t.teamB,t.sentA]].forEach(([o,list])=>(list||[]).forEach(raw=>{ const a = tradeAssetParse(raw); if(a) add(o,t.year,a.name,wk,'trade'); }));
   });
   Object.values(ev).forEach(l=>l.sort((a,b)=>a.w-b.w));
-  const by = {};   // by[year|'all'][owner] = {draft:{pts,par,n}, ...}
+  // Which weeks were regular-season games and which were playoff-bracket games for each team (consolation and placement games
+  // count toward neither), so the table can match the All-Time Results PF: regular season by default, playoffs optional.
+  const cls = {};
+  allGames().forEach(g=>{ if(typeof g.sA!=='number'||typeof g.sB!=='number') return; const q = PLAYOFF_QUALIFIERS[g.year]||[], bracket = g.playoff && q.includes(g.oA) && q.includes(g.oB);   // same rule as the All-Time Results table
+    [g.oA,g.oB].forEach(o=>{ if(!o) return; const k = g.year+'|'+g.week+'|'+o; cls[k] = cls[k]||{}; if(!g.playoff) cls[k].reg = true; else if(bracket) cls[k].po = true; }); });
+  const by = {};   // by[scope][year|'all'][owner] = {draft:{pts,par,n}, ...}
   const blank = ()=>({draft:{pts:0,par:0,n:0}, waiver:{pts:0,par:0,n:0}, trade:{pts:0,par:0,n:0}, other:{pts:0,par:0,n:0}});
   askPlayerRows().forEach(r=>{
     if(r.bench) return;
     const l = ev[r.o+'|'+r.y+'|'+r.k]; let route = 'other';
     if(l){ for(let i=l.length-1;i>=0;i--){ if(l[i].w<=r.w){ route = l[i].route; break; } } }
-    const line = tradeWeekRepl(r.y, r.w)[r.pos], par = line!=null ? r.pts-line : 0;
-    [r.y,'all'].forEach(k=>{ const t = ((by[k]=by[k]||{})[r.o]=by[k][r.o]||blank())[route]; t.pts += r.pts; t.par += par; t.n++; });
+    const c = cls[r.y+'|'+r.w+'|'+r.o]; if(!c) return;
+    const scopes = []; if(c.reg) scopes.push('reg'); if(c.reg||c.po) scopes.push('all');
+    scopes.forEach(sc=>[r.y,'all'].forEach(k=>{ const m = (by[sc]=by[sc]||{}); const t = ((m[k]=m[k]||{})[r.o]=m[k][r.o]||blank())[route]; t.pts += r.pts; t.n++; }));
   });
   return _psCache = by;
 }
 function pointsSourceInner(){
-  const by = pointsSourceData(), d = by[_psYear]; if(!d) return '';
+  const d = (pointsSourceData()[_psScope]||{})[_psYear]; if(!d) return '';
   const owners = Object.keys(d).filter(o=>o!=='rm2');
   const tot = o=>d[o].draft.pts+d[o].waiver.pts+d[o].trade.pts+d[o].other.pts;
   owners.sort((a,b)=>tot(b)-tot(a));
@@ -9742,21 +9748,23 @@ function pointsSourceInner(){
   const f0 = v=>Math.round(v).toLocaleString(), f1 = v=>(v>=0?'+':'−')+Math.abs(v).toFixed(0);
   const sum = {draft:0,waiver:0,trade:0,other:0}; owners.forEach(o=>Object.keys(sum).forEach(k=>{ sum[k]+=d[o][k].pts; }));
   const all = Object.values(sum).reduce((a,b)=>a+b,0)||1;
-  const rows = owners.map(o=>`<tr><td class="team-name">${currentTeamName(o)}</td><td class="num-cell">${f0(tot(o))}</td><td style="min-width:170px"><div style="display:flex;height:14px;border-radius:3px;overflow:hidden">${['draft','waiver','trade','other'].map(k=>`<span title="${k==='waiver'?'Waivers / free agents':k[0].toUpperCase()+k.slice(1)}: ${pct(o,k).toFixed(0)}%" style="width:${pct(o,k).toFixed(1)}%;background:${C[k]}"></span>`).join('')}</div></td><td class="num-cell">${pct(o,'draft').toFixed(0)}%</td><td class="num-cell">${pct(o,'waiver').toFixed(0)}%</td><td class="num-cell">${pct(o,'trade').toFixed(0)}%</td><td class="num-cell">${pct(o,'other').toFixed(0)}%</td><td class="num-cell">${f1(d[o].waiver.par)}</td><td class="num-cell">${f1(d[o].trade.par)}</td></tr>`).join('');
+  const rows = owners.map(o=>`<tr><td class="team-name">${currentTeamName(o)}</td><td class="num-cell">${f0(tot(o))}</td><td style="min-width:170px"><div style="display:flex;height:14px;border-radius:3px;overflow:hidden">${['draft','waiver','trade','other'].map(k=>`<span title="${k==='waiver'?'Waivers / free agents':k[0].toUpperCase()+k.slice(1)}: ${pct(o,k).toFixed(0)}%" style="width:${pct(o,k).toFixed(1)}%;background:${C[k]}"></span>`).join('')}</div></td><td class="num-cell">${pct(o,'draft').toFixed(0)}%</td><td class="num-cell">${pct(o,'waiver').toFixed(0)}%</td><td class="num-cell">${pct(o,'trade').toFixed(0)}%</td><td class="num-cell">${pct(o,'other').toFixed(0)}%</td></tr>`).join('');
   return `<p style="margin:0 0 8px">Across the league, <b>${(sum.draft/all*100).toFixed(0)}%</b> of started points came from drafted players, <b>${(sum.waiver/all*100).toFixed(0)}%</b> from waiver and free-agent pickups, <b>${(sum.trade/all*100).toFixed(0)}%</b> from trades${sum.other/all>0.005?` and ${(sum.other/all*100).toFixed(0)}% from players the log could not place`:''}.</p>
   <div class="note" style="margin:0 0 8px"><span style="color:${C.draft}">&#9632;</span> Draft &nbsp; <span style="color:${C.waiver}">&#9632;</span> Waivers / free agents &nbsp; <span style="color:${C.trade}">&#9632;</span> Trades &nbsp; <span style="color:${C.other}">&#9632;</span> Other</div>
-  <div class="table-wrap"><table class="table-compact sortable"><thead><tr><th>Team</th><th class="num-cell">Started pts</th><th>Mix</th><th class="num-cell">Draft</th><th class="num-cell">Waivers</th><th class="num-cell">Trades</th><th class="num-cell">Other</th><th class="num-cell" data-tip="Started points above replacement from pickups.">Waiver PAR</th><th class="num-cell" data-tip="Started points above replacement from players acquired by trade, counted from the week they arrived.">Trade PAR</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+  <div class="table-wrap"><table class="table-compact sortable"><thead><tr><th>Team</th><th class="num-cell">Started pts</th><th>Mix</th><th class="num-cell">Draft</th><th class="num-cell">Waivers</th><th class="num-cell">Trades</th><th class="num-cell">Other</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
 function psSet(v){ _psYear = v==='all' ? 'all' : +v; const w = document.getElementById('psWrap'); if(w) w.innerHTML = pointsSourceInner(); }
+function psScopeSet(v){ _psScope = v; const w = document.getElementById('psWrap'); if(w) w.innerHTML = pointsSourceInner(); document.querySelectorAll('#psScope .toggle-btn').forEach(b=>b.classList.toggle('active', b.dataset.s===v)); }
 function pointsSourceHtml(){
-  const by = pointsSourceData(); const years = Object.keys(by).filter(k=>k!=='all').map(Number).sort((a,b)=>b-a);
+  const by = pointsSourceData().all || {}; const years = Object.keys(by).filter(k=>k!=='all').map(Number).sort((a,b)=>b-a);
   if(!years.length) return '';
   const live = typeof currentSeasonInProgressYear==='function' ? currentSeasonInProgressYear() : null;
-  return `<div id="jump-pointssource" class="section-title">${iconSvg('standings')}Where the Points Come From <span class="sub">started points by how the team got the player</span></div>
+  return `<div id="jump-pointssource" class="section-title" style="margin-top:32px">${iconSvg('standings')}Where the Points Come From <span class="sub">started points by how the team got the player</span></div>
   <div class="card" style="padding:12px 16px">
+    <div class="view-toggle" id="psScope" style="margin-bottom:10px"><button type="button" class="toggle-btn${_psScope==='reg'?' active':''}" data-s="reg" onclick="psScopeSet('reg')">Regular season</button><button type="button" class="toggle-btn${_psScope==='all'?' active':''}" data-s="all" onclick="psScopeSet('all')">Including playoffs</button></div>
     <div style="margin:0 0 8px"><select onchange="psSet(this.value)"><option value="all"${_psYear==='all'?' selected':''}>All seasons</option>${years.map(y=>`<option value="${y}"${_psYear===y?' selected':''}>${y}${y===live?' (to date)':''}</option>`).join('')}</select></div>
     <div id="psWrap">${pointsSourceInner()}</div>
-    <p class="note" style="margin:8px 0 0">Started weeks only; benched points don't count. Draft = drafted by that team that year; Waivers = added off waivers or free agency; Trades = received in a trade, from the week the player arrived. The route in force that week is the latest one, so a player dropped and re-added counts as a pickup from then on. PAR is started points above that week's replacement line (D/ST has no line, so it adds points but no PAR). Team Methot is left out.</p>
+    <p class="note" style="margin:8px 0 0">Started weeks only; benched points don't count. Regular season is the default and matches PF on the All-Time Results table; Including playoffs adds real playoff-bracket games. Draft = drafted by that team that year; Waivers = added off waivers or free agency; Trades = received in a trade, from the week the player arrived. The route in force that week is the latest one, so a player dropped and re-added counts as a pickup from then on. Team Methot is left out.</p>
   </div>`;
 }
 //@@ src/30-games-arcade-daily.js

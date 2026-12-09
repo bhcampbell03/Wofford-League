@@ -322,10 +322,6 @@ function pageHistory(){
   }).sort((a,b)=> b.grade-a.grade);
 
   return `
-    ${pointsSourceHtml()}
-    <div class="section-title">${iconSvg('timeline')}League History Timeline <span class="sub">champions, franchise changes, and all-time records</span></div>
-    ${renderTimelineHtml()}
-
     <div class="section-title">${iconSvg('grid')}All-Time Results <span class="sub">${FINAL_YEARS}${currentSeasonInProgressYear()?` &middot; W-L and Win% include ${currentSeasonInProgressYear()} to date`:''}</span></div>
     <div class="view-toggle" style="margin-bottom:12px">
       <button type="button" id="stdViewBtn" class="toggle-btn active">Standard</button>
@@ -372,6 +368,10 @@ function pageHistory(){
     </table>
     </div>
     <p class="note" style="margin-top:6px">**Bench Left is career total points left on the bench, ${DATA_YEARS} only (see the Records &amp; Awards page for the full explanation and per-week rate).${currentSeasonInProgressYear()?` Grade, Titles, Avg. finish, and Avg. PF/PA are season-final stats and don't include ${currentSeasonInProgressYear()} until it's complete.`:''}</p>
+
+    ${pointsSourceHtml()}
+    <div class="section-title" style="margin-top:32px">${iconSvg('timeline')}League History Timeline <span class="sub">champions, franchise changes, and all-time records</span></div>
+    ${renderTimelineHtml()}
 
     ${renderDivisionChampionsHtml()}
 
