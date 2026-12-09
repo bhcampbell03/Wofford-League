@@ -10733,15 +10733,21 @@ function pageSeasonAwards(){
 }
 
 // ---- Player Hall of Fame ----------------------------------------------------------------
-let _hofCache = null, _hofSort = {key:null, dir:-1};
+let _hofCache = {}, _hofSort = {key:null, dir:-1}, _hofFrom = null, _hofTo = null;
+function hofSetRange(){ const f = +document.getElementById('hofFrom').value, t = +document.getElementById('hofTo').value; _hofFrom = Math.min(f,t); _hofTo = Math.max(f,t); window._hofTouched = true; renderPage(); }
 function hofSort(k){ _hofSort = {key:k, dir:(_hofSort.key===k ? -_hofSort.dir : (k==='name'?1:-1))}; window._hofTouched = true; renderPage(); }
-function computeHallOfFame(){
-  if(_hofCache) return _hofCache;
+function hofYears(){ return Object.keys(PLAYER_SCORES).map(Number).filter(y=>Object.keys(PLAYER_SCORES[y]||{}).length).sort((a,b)=>a-b); }
+// from/to limit the seasons that count: points, WAR, titles and starts only come from those seasons, and the
+// Hall is judged as of the last season in the range.
+function computeHallOfFame(from, to){
+  const yrsAll = hofYears(); from = from || yrsAll[0]; to = to || yrsAll[yrsAll.length-1];
+  const ckey = from+'-'+to; if(_hofCache[ckey]) return _hofCache[ckey];
   const W = computeWar(), cfg = HOF_CFG;
   const champOf = {}; CHAMPIONS.forEach(c=>{ champOf[c.year]=c.owner; });
-  const lastYear = Math.max(...Object.keys(MATCHUPS).map(Number));
+  const lastYear = to;
   const P = {};
   W.weekRows.forEach(r=>{
+    if(r.year<from || r.year>to) return;
     const k = r.name+'|'+r.pos;
     const p = P[k] = P[k] || {name:r.name, pos:r.pos, pts:0, starts:0, war:0, seasons:{}, titleYears:new Set(), bestWeek:0, owners:new Set()};
     p.pts += r.pts; p.starts++; if(r.br==='reg') p.war += r.war*WAR_SCALE; p.owners.add(r.owner);
@@ -10790,11 +10796,11 @@ function computeHallOfFame(){
   }
   const ballot = list.filter(p=>p.eligibleYear<=lastYear && !inducted.has(p) && p.qualifies).sort((a,b)=>b.score-a.score);
   const future = list.filter(p=>p.eligibleYear>lastYear).sort((a,b)=>b.score-a.score);
-  _hofCache = {list, classes, ballot, future, base, lastYear};
-  return _hofCache;
+  return (_hofCache[ckey] = {list, classes, ballot, future, base, lastYear, from, to});
 }
 function pageHallOfFame(){
-  const H = computeHallOfFame(), cfg = HOF_CFG;
+  const H = computeHallOfFame(_hofFrom, _hofTo), cfg = HOF_CFG;
+  const _hy = hofYears(), _full = H.from===_hy[0] && H.to===_hy[_hy.length-1];
   if(_hofView==='classes' && !H.classes.length && !window._hofTouched) _hofView = 'future';
   const nm = p=>`<span class="team-name">${p.name}</span> <span class="aw-pos">${p.pos}</span>`;
   const row = (p,i)=>`<tr><td class="num-cell">${i!=null?i+1:""}</td><td>${nm(p)}${p.eligibleYear>H.lastYear?` <span class="note">eligible ${p.eligibleYear}${p.active?", active":""}</span>`:""}</td><td class="num-cell">${p.firstYear===p.lastYear?p.firstYear:p.firstYear+"&ndash;"+String(p.lastYear).slice(-2)}</td>
@@ -10816,8 +10822,14 @@ function pageHallOfFame(){
     : _hofView==="ballot"
     ? `<p class="note" style="margin-bottom:8px">Eligible, not inducted. The next class takes the top ${cfg.classSize} of this list.</p>${H.ballot.length?table(H.ballot.slice(0,25),true):'<p class="note">Nobody is waiting on the ballot.</p>'}`
     : `<p class="note" style="margin-bottom:8px">Players still active or inside the ${cfg.waitYears}-year wait, ranked by current score. Eligible in the year shown by their last season plus ${cfg.waitYears}.</p>${table(H.future.slice(0,40),true)}`;
-  return `<div class="section-title">${iconSvg('grade')}Player Hall of Fame <span class="sub">${H.list.length} players judged</span></div>
+  const yopt = (sel)=>_hy.map(y=>`<option value="${y}"${y===sel?' selected':''}>${y}</option>`).join('');
+  const rangeBar = `<div class="chart-toolbar" style="margin-bottom:12px;align-items:center;gap:8px"><span class="note" style="margin:0">Seasons</span>
+      <select id="hofFrom" onchange="hofSetRange()">${yopt(H.from)}</select><span class="note" style="margin:0">to</span><select id="hofTo" onchange="hofSetRange()">${yopt(H.to)}</select>
+      ${_full?'':`<button type="button" class="toggle-btn" onclick="_hofFrom=null;_hofTo=null;window._hofTouched=true;renderPage()">All seasons</button>`}</div>
+    ${_full?'':`<p class="note" style="max-width:820px;margin-bottom:12px">Counting only ${H.from===H.to?H.from:H.from+'&ndash;'+H.to}. Points, WAR, titles and starts come from those seasons, and the Hall is judged as of ${H.to}.</p>`}`;
+  return `<div class="section-title">${iconSvg('grade')}Player Hall of Fame <span class="sub">${H.list.length} players judged${_full?'':' &middot; '+(H.from===H.to?H.from:H.from+'&ndash;'+H.to)}</span></div>
     <p class="note" style="max-width:820px;margin-bottom:12px">Players are judged against their own position on four things: points scored for league owners, championships won by owners who started them, their best single season (WAR), and seasons as a league starter. A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, and becomes eligible ${cfg.waitYears} seasons after his last start. Each year the top ${cfg.classSize} eligible players go in. Defenses are not scored in the box-score data, so D/ST is not on the ballot.</p>
+    ${rangeBar}
     <div class="chart-toolbar" style="margin-bottom:12px">${tabs.map(([k,l])=>`<button type="button" class="toggle-btn${_hofView===k?" active":""}" onclick="_hofView='${k}';window._hofTouched=true;renderPage()">${l}</button>`).join("")}</div>
     ${body}`;
 }
