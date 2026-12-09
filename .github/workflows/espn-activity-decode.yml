@@ -1,0 +1,43 @@
+name: ESPN activity decode
+
+# Manual diagnostic: saves a readable sample of the Recent Activity feed to activity_decode.md.
+on:
+  workflow_dispatch:
+    inputs:
+      season:
+        description: 'Season'
+        required: false
+        default: '2026'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  decode:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Decode
+        env:
+          ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
+          ESPN_S2: ${{ secrets.ESPN_S2 }}
+          ESPN_SWID: ${{ secrets.ESPN_SWID }}
+          SEASON: ${{ github.event.inputs.season }}
+        run: node tools/espn_activity_decode.mjs
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add activity_decode.md
+          git diff --cached --quiet && exit 0
+          git commit -m "ESPN activity decode"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push
