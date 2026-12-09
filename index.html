@@ -22076,11 +22076,15 @@ if(typeof TRANSACTIONS_EXTRA!=="undefined"){
 // For a season it covers, this replaces the (incomplete) trade log above. A trade already in TRADES (same owners, a shared player) is skipped.
 if(typeof ACTIVITY_TRADES!=="undefined"){
   const _tn3 = n=>String(n).toLowerCase().replace(/\s*\(.*?\)\s*/g,'').replace(/[^a-z]/g,'');
+  const _base3 = TRADES.slice();
+  const _own3 = (y,name,id)=>{ let o = ownerForTeam(y,String(name==null?'':name).replace(/\s+/g,' ').trim()); if(!o && id!=null && typeof TEAM_IDS!=="undefined" && TEAM_IDS[y] && TEAM_IDS[y][id]) o = ownerForTeam(y,TEAM_IDS[y][id]); return o; };
   Object.keys(ACTIVITY_TRADES).forEach(y=>{
     (ACTIVITY_TRADES[y]||[]).forEach(t=>{
-      const a = _own(+y,t.teamA,t.idA), b = _own(+y,t.teamB,t.idB); if(!a||!b) return;
+      const a = _own3(+y,t.teamA,t.idA), b = _own3(+y,t.teamB,t.idB); if(!a||!b) return;
       const names = new Set([...(t.sentA||[]),...(t.sentB||[])].map(_tn3));
-      const dup = TRADES.some(x=>x.year===+y && ((x.teamA===a&&x.teamB===b)||(x.teamA===b&&x.teamB===a)) && [...(x.sentA||[]),...(x.sentB||[])].some(n=>names.has(_tn3(n))));
+      // Only trades entered before this block count as duplicates (the feed's own trades never match each other: the same two owners can trade
+      // the same player back and forth). When both trades carry a full date and they are more than 4 days apart they are different trades.
+      const dup = _base3.some(x=>x.year===+y && ((x.teamA===a&&x.teamB===b)||(x.teamA===b&&x.teamB===a)) && [...(x.sentA||[]),...(x.sentB||[])].some(n=>names.has(_tn3(n))) && !(/^\d{4}-\d\d-\d\d$/.test(x.date||"") && /^\d{4}-\d\d-\d\d$/.test(t.date||"") && Math.abs(Date.parse(x.date)-Date.parse(t.date))>4*864e5));
       if(!dup) TRADES.push({year:+y,date:t.date||String(y),teamA:a,teamB:b,sentA:t.sentA||[],sentB:t.sentB||[],note:(t.threeTeam?"Three-team trade. ":"")+"From ESPN Recent Activity."+((t.dropped||[]).length?" "+t.dropped.join("; ")+".":"")});
     });
   });
