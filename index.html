@@ -22056,11 +22056,12 @@ if(typeof TRANSACTIONS_EXTRA!=="undefined"){
   const _tn = n=>String(n).toLowerCase().replace(/\s*\(.*?\)\s*/g,'').replace(/[^a-z]/g,'');
   // Owner from the team name, or failing that from ESPN's team id (ids never change when a team is renamed).
   var _unmappedTx = 0;
-  const _own = (y,name,id)=>{ let o = ownerForTeam(y,name); if(!o && id!=null && typeof TEAM_IDS!=="undefined" && TEAM_IDS[y] && TEAM_IDS[y][id]) o = ownerForTeam(y,TEAM_IDS[y][id]); if(!o) _unmappedTx++; return o; };
+  const _own = (y,name,id)=>{ name = String(name==null?'':name).replace(/\s+/g,' ').trim(); let o = ownerForTeam(y,name); if(!o && id!=null && typeof TEAM_IDS!=="undefined" && TEAM_IDS[y] && TEAM_IDS[y][id]) o = ownerForTeam(y,TEAM_IDS[y][id]); if(!o) _unmappedTx++; return o; };
   Object.keys(TRANSACTIONS_EXTRA).forEach(y=>{
     const e = TRANSACTIONS_EXTRA[y]||{};
-    // 2024-2025 trades come only from the screenshots entered by hand in TRADES; ESPN's trade log is used from 2026 on.
-    (+y>=IMPORT_ESPN_TRADES_FROM ? (e.trades||[]) : []).forEach(t=>{
+    // 2024-2025 trades come only from the screenshots entered by hand in TRADES. ESPN's trade log is used for 2022-23 (nothing
+    // entered by hand) and from 2026 on; a trade already in TRADES is skipped below.
+    (+y>=IMPORT_ESPN_TRADES_FROM || +y<=2023 ? (e.trades||[]) : []).forEach(t=>{
       const a = _own(+y,t.teamA,t.idA), b = _own(+y,t.teamB,t.idB); if(!a||!b) return;
       const names = new Set([...(t.sentA||[]),...(t.sentB||[])].map(_tn));
       const dup = TRADES.some(x=>x.year===+y && ((x.teamA===a&&x.teamB===b)||(x.teamA===b&&x.teamB===a)) && [...(x.sentA||[]),...(x.sentB||[])].some(n=>names.has(_tn(n))));
@@ -22069,12 +22070,21 @@ if(typeof TRANSACTIONS_EXTRA!=="undefined"){
     (e.moves||[]).forEach(m=>{ const o = _own(+y,m.team,m.teamId); if(o) WAIVER_MOVES.push({year:+y,week:m.week,date:m.date,owner:o,type:m.type,add:m.add||[],drop:m.drop||[],bid:m.bid}); });
   });
 }
-// Past drafts pulled by tools/espn_drafts.mjs (drafts_extra.js); years already in DRAFTS are left alone.
+// Past drafts pulled by tools/espn_drafts.mjs (drafts_extra.js). A year already in DRAFTS is kept, unless ESPN's copy has more picks
+// and agrees with every pick already there (the hand-entered 2022-23 drafts were missing late rounds): then ESPN's full draft replaces it.
 if(typeof DRAFTS_EXTRA!=="undefined"){
+  const _pn = n=>String(n==null?'':n).toLowerCase().replace(/[^a-z]/g,'');
   Object.keys(DRAFTS_EXTRA).forEach(y=>{
-    if(DRAFTS[y]) return;
-    const picks = ((DRAFTS_EXTRA[y]||{}).picks||[]).map(pk=>({round:pk.round, pick:pk.pick, teamOwner:ownerForTeam(+y, pk.team) || (typeof TEAM_IDS!=="undefined" && TEAM_IDS[y] && pk.teamId!=null && TEAM_IDS[y][pk.teamId] ? ownerForTeam(+y, TEAM_IDS[y][pk.teamId]) : null), player:pk.player, position:pk.position})).filter(pk=>pk.teamOwner);
+    const picks = ((DRAFTS_EXTRA[y]||{}).picks||[]).map(pk=>{ const tm = String(pk.team==null?'':pk.team).replace(/\s+/g,' ').trim();
+      return {round:pk.round, pick:pk.pick, teamOwner:ownerForTeam(+y, tm) || (typeof TEAM_IDS!=="undefined" && TEAM_IDS[y] && pk.teamId!=null && TEAM_IDS[y][pk.teamId] ? ownerForTeam(+y, TEAM_IDS[y][pk.teamId]) : null), player:pk.player, position:pk.position}; }).filter(pk=>pk.teamOwner);
     if(!picks.length) return;
+    if(DRAFTS[y]){
+      const cur = DRAFTS[y].picks||[]; if(picks.length <= cur.length) return;
+      const idx = {}; picks.forEach(pk=>{ idx[pk.round+'-'+pk.pick] = pk; });
+      if(!cur.every(pk=>{ const e = idx[pk.round+'-'+pk.pick]; return e && _pn(e.player)===_pn(pk.player) && e.teamOwner===pk.teamOwner; })) return;
+      DRAFTS[y] = {order: DRAFTS[y].order && DRAFTS[y].order.length ? DRAFTS[y].order : picks.filter(pk=>pk.round===1).sort((a,b)=>a.pick-b.pick).map(pk=>pk.teamOwner), picks};
+      return;
+    }
     const order = picks.filter(pk=>pk.round===1).sort((a,b)=>a.pick-b.pick).map(pk=>pk.teamOwner);
     DRAFTS[y] = {order, picks};
   });
