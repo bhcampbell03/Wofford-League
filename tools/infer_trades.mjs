@@ -38,4 +38,11 @@ for (const y of Object.keys(result)) {
   const r = result[y]; console.log(`${y}: inferred ${r.length} trade(s) (${r.filter(t => t.oneWay).length} one-sided); entered by hand: ${(hand[y] || []).length}; ESPN accept/trade records parsed: ${(((TX[y] || {}).trades) || []).length}`);
   if (process.env.SHOW) r.forEach(t => console.log(`   wk${t.week} ${t.teamA} [${t.sentA.join(', ')}]  <->  ${t.teamB} [${t.sentB.join(', ')}]${t.oneWay ? '  (one-sided)' : ''}`));
 }
-if (process.argv.includes('--write')) writeFileSync('trades_inferred.js', '// Written by tools/infer_trades.mjs from week-to-week roster changes. Do not edit by hand.\nvar TRADES_INFERRED = ' + JSON.stringify(result) + ';\n');
+// Only seasons up to INFER_MAX_YEAR (default 2024) are written: later seasons have ESPN's trade log and the hand-entered trades,
+// and the multi-trade weeks there make a roster rebuild less reliable than those sources.
+if (process.argv.includes('--write')) {
+  const maxY = Number(process.env.INFER_MAX_YEAR) || 2024, out = {};
+  Object.keys(result).forEach(y => { if (+y <= maxY) out[y] = result[y].filter(t => !t.oneWay); });
+  writeFileSync('trades_inferred.js', '// Written by tools/infer_trades.mjs from week-to-week roster changes. Do not edit by hand.\nvar TRADES_INFERRED = ' + JSON.stringify(out) + ';\n');
+  console.log('Wrote trades_inferred.js for ' + Object.keys(out).join(', '));
+}

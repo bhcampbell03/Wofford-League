@@ -63,13 +63,17 @@ jobs:
         # Feeds the Gazette and the Waivers page. A problem here must not block the data files.
         continue-on-error: true
         run: node tools/make_digest.mjs
+      - name: Rebuild 2022-2024 trades from weekly rosters
+        # ESPN drops the player lists of most executed trades; the weekly rosters still show who moved.
+        continue-on-error: true
+        run: node tools/infer_trades.mjs --write
       - name: Check the data before it is published
         run: node tools/validate_data.mjs
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in drafts_extra.js transactions_extra.js espn_extras.js digest.md digest.json; do [ -f "$f" ] && git add "$f"; done
+          for f in drafts_extra.js transactions_extra.js trades_inferred.js espn_extras.js digest.md digest.json; do [ -f "$f" ] && git add "$f"; done
           git diff --cached --quiet && echo "No changes" && exit 0
           git commit -m "Update league history from ESPN"
           git pull --rebase origin "${GITHUB_REF_NAME}"

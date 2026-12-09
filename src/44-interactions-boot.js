@@ -863,6 +863,19 @@ if(typeof TRANSACTIONS_EXTRA!=="undefined"){
     (e.moves||[]).forEach(m=>{ const o = _own(+y,m.team,m.teamId); if(o) WAIVER_MOVES.push({year:+y,week:m.week,date:m.date,owner:o,type:m.type,add:m.add||[],drop:m.drop||[],bid:m.bid}); });
   });
 }
+// Trades rebuilt from week-to-week rosters (trades_inferred.js, tools/infer_trades.mjs) for seasons where ESPN no longer lists the
+// players in a trade. A trade already in TRADES (same two owners and a shared player) is not added again.
+if(typeof TRADES_INFERRED!=="undefined"){
+  const _tn2 = n=>String(n).toLowerCase().replace(/\s*\(.*?\)\s*/g,'').replace(/[^a-z]/g,'');
+  Object.keys(TRADES_INFERRED).forEach(y=>{
+    (TRADES_INFERRED[y]||[]).forEach(t=>{
+      const a = ownerForTeam(+y, String(t.teamA).replace(/\s+/g,' ').trim()), b = ownerForTeam(+y, String(t.teamB).replace(/\s+/g,' ').trim()); if(!a||!b) return;
+      const names = new Set([...(t.sentA||[]),...(t.sentB||[])].map(_tn2));
+      const dup = TRADES.some(x=>x.year===+y && ((x.teamA===a&&x.teamB===b)||(x.teamA===b&&x.teamB===a)) && [...(x.sentA||[]),...(x.sentB||[])].some(n=>names.has(_tn2(n))));
+      if(!dup) TRADES.push({year:+y,date:String(y),teamA:a,teamB:b,sentA:t.sentA||[],sentB:t.sentB||[],note:"Rebuilt from weekly rosters (week "+t.week+")."});
+    });
+  });
+}
 // Past drafts pulled by tools/espn_drafts.mjs (drafts_extra.js). A year already in DRAFTS is kept, unless ESPN's copy has more picks
 // and agrees with every pick already there (the hand-entered 2022-23 drafts were missing late rounds): then ESPN's full draft replaces it.
 if(typeof DRAFTS_EXTRA!=="undefined"){
