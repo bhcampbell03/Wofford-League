@@ -51,7 +51,13 @@ for (const y of SEASONS) {
   const short = v => v ? String(v).slice(0, 6) : '-';
   const tr = [...seen.values()].filter(t => /TRADE/.test(t.type || '') && t.status !== 'CANCELED').sort((x, y) => (x.proposedDate || 0) - (y.proposedDate || 0));
   out.push(`- E non-cancelled trade records (${tr.length}); keys on a TRADE_ACCEPT: ${JSON.stringify(Object.keys((tr.find(t => t.type === 'TRADE_ACCEPT') || {})))}`);
-  tr.slice(0, 70).forEach(t => out.push(`  - ${t.type}/${t.status} id=${short(t.id)} rel=${short(t.relatedTransactionId)} sp=${t.scoringPeriodId} prop=${t.proposedDate ? new Date(t.proposedDate).toISOString().slice(0, 10) : '-'} proc=${t.processDate ? new Date(t.processDate).toISOString().slice(0, 10) : '-'} items=${(t.items || []).length} team=${t.teamId} ${(t.items || []).slice(0, 2).map(i => i.fromTeamId + '>' + i.toTeamId + ':' + i.playerId).join(' ')}`));
+  tr.slice(0, 0).forEach(t => out.push(`  - ${t.type}/${t.status} id=${short(t.id)} rel=${short(t.relatedTransactionId)} sp=${t.scoringPeriodId} prop=${t.proposedDate ? new Date(t.proposedDate).toISOString().slice(0, 10) : '-'} proc=${t.processDate ? new Date(t.processDate).toISOString().slice(0, 10) : '-'} items=${(t.items || []).length} team=${t.teamId} ${(t.items || []).slice(0, 2).map(i => i.fromTeamId + '>' + i.toTeamId + ':' + i.playerId).join(' ')}`));
+  // F: each TRADE_ACCEPT and the proposal it points at (any status); G: item types per record type
+  const byId = new Map([...seen.values()].map(t => [t.id, t]));
+  [...seen.values()].filter(t => t.type === 'TRADE_ACCEPT').forEach(t => { const pr = byId.get(t.relatedTransactionId);
+    out.push(`  - F accept ${short(t.id)} ${t.status} sp=${t.scoringPeriodId} date=${t.proposedDate ? new Date(t.proposedDate).toISOString().slice(0, 10) : '-'} -> proposal ${pr ? pr.type + '/' + pr.status + ' items=' + (pr.items || []).length + ' teams=' + [...new Set((pr.items || []).flatMap(i => [i.fromTeamId, i.toTeamId]))].join(',') : 'NOT FOUND'}`); });
+  const it = {}; [...seen.values()].forEach(t => { const k = t.type; (t.items || []).forEach(i => { it[k] = it[k] || {}; it[k][i.type] = (it[k][i.type] || 0) + 1; }); });
+  out.push(`- G item types per record type: ${JSON.stringify(it)}`);
   out.push('');
 }
 writeFileSync('txprobe.md', out.join('\n') + '\n');
