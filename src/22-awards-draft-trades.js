@@ -1568,6 +1568,11 @@ let _wvYear = null;
 
 /* ---- ESPN extras (tools/espn_extras.mjs): best available players and preseason rankings ---- */
 const EXTRAS = (typeof ESPN_EXTRAS!=="undefined" && ESPN_EXTRAS) ? {fa:ESPN_EXTRAS.fa||{}, pre:ESPN_EXTRAS.pre||{}} : {fa:{}, pre:{}};
+// ESPN's placeholder ADP (one value for nearly every player) is not a draft position: drop it so no page shows it.
+(function(){ const bad = rows=>{ const v = rows.map(r=>r.adp).filter(x=>x!=null); if(v.length<8) return; const c = {}; v.forEach(x=>{ c[x]=(c[x]||0)+1; });
+  if(Math.max.apply(null, Object.values(c))/v.length>0.5) rows.forEach(r=>{ r.adp = null; }); };
+  Object.values(EXTRAS.pre).forEach(y=>y&&y.players&&bad(y.players));
+  Object.values(EXTRAS.fa).forEach(y=>Object.values(y).forEach(w=>w&&w.players&&bad(w.players))); })();
 const _exNorm = n=>String(n||'').toLowerCase().replace(/\s*\(.*?\)\s*/g,'').replace(/\b(jr|sr|ii|iii|iv|v)\b\.?/g,'').replace(/[^a-z]/g,'');
 function exDate(d){ const [y,m,dd] = String(d||'').split('-').map(Number); return y ? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m-1]+' '+dd : ''; }
 

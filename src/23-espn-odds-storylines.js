@@ -429,6 +429,7 @@ function draftAdpHtml(year){
     rows.push({overall, name:pk.player, pos:pk.position||p.pos, owner:pk.teamOwner, ref, usedAdp:p.adp!=null, rk:p.rkP!=null?p.rkP:p.rkS, diff:overall-ref});
   });
   if(rows.length<10) return '';
+  if(pre.late && !rows[0].usedAdp) return `<div class="section-title minor" style="margin:14px 0 6px">Draft Day vs ESPN Rankings</div><p class="note" style="margin:0 0 10px">ESPN's preseason ADP for ${year} was not captured before the draft, and ESPN's own numbers after a draft are not draft positions, so this comparison is hidden rather than shown with wrong values. It returns for the next season when the preseason snapshot is taken before the draft.</p>`;
   const val = rows.slice().sort((a,b)=>b.diff-a.diff).slice(0,8), reach = rows.slice().sort((a,b)=>a.diff-b.diff).slice(0,8);
   const tbl = list=>`<table class="table-compact"><thead><tr><th>Pick</th><th>Player</th><th>Team</th><th class="num-cell">ESPN ${rows[0].usedAdp?'ADP':'rank'}</th><th class="num-cell">Diff</th></tr></thead><tbody>${list.map(r=>`<tr><td>${r.overall}</td><td>${r.name} <span class="note">${r.pos}</span></td><td>${currentTeamName(r.owner)}</td><td class="num-cell">${r.ref.toFixed(1)}</td><td class="num-cell">${r.diff>0?'+':''}${r.diff.toFixed(1)}</td></tr>`).join('')}</tbody></table>`;
   return `<div class="section-title minor" style="margin:14px 0 6px">Draft Day vs ESPN Rankings <span class="sub">${rows.length} picks matched</span></div>

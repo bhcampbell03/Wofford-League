@@ -50,6 +50,15 @@ const row = (e, wk) => {
     own: r1(p.ownership && p.ownership.percentOwned), adp: r1(p.ownership && p.ownership.averageDraftPosition),
     rkS: rk.STANDARD ? rk.STANDARD.rank : null, rkP: rk.PPR ? rk.PPR.rank : null };
 };
+// ESPN answers with one placeholder ADP (every player at 170) once a draft is over, and sometimes for
+// free agents too. A real ADP column has many different values, so a column that is mostly one value is dropped.
+function cleanAdp(rows) {
+  const v = rows.map(r => r.adp).filter(x => x != null);
+  if (v.length < 8) return rows;
+  const share = Math.max(...Object.values(v.reduce((m, x) => (m[x] = (m[x] || 0) + 1, m), {}))) / v.length;
+  if (share > 0.5) { console.warn(`  ADP ignored: ${Math.round(share * 100)}% of ${v.length} players share one value (${v[0]}), which is ESPN's placeholder, not a draft position.`); rows.forEach(r => { r.adp = null; }); }
+  return rows;
+}
 const entries = r => Array.isArray(r) ? r : (r && r.players) || [];
 
 // Ask with ESPN's own sort first; if ESPN rejects the sort syntax, ask plainly and sort here.
@@ -87,7 +96,7 @@ for (const season of SEASONS) {
     try {
       const list = await players(season, wk, { filterStatus: { value: ['FREEAGENT', 'WAIVERS'] }, filterSlotIds: { value: SLOTS }, limit: 120,
         sortAppliedStatTotal: { sortAsc: false, sortPriority: 1, value: `00${season}` } }, 400);
-      const rows = list.map(e => row(e, wk)).filter(r => r.n);
+      const rows = cleanAdp(list.map(e => row(e, wk)).filter(r => r.n));
       const bySeason = rows.slice().sort((a, b) => (b.pts || 0) - (a.pts || 0)).slice(0, 25);
       const byProj = rows.slice().sort((a, b) => (b.proj || 0) - (a.proj || 0)).slice(0, 15);
       const seen = new Set(), keep = [];
@@ -106,7 +115,7 @@ for (const season of SEASONS) {
     try {
       const list = await players(season, 0, { filterStatus: { value: ['FREEAGENT', 'WAIVERS', 'ONTEAM'] }, filterSlotIds: { value: SLOTS }, limit: 300,
         sortDraftRanks: { sortPriority: 1, sortAsc: true, value: 'PPR' } }, 800);
-      const rows = list.map(e => row(e, 0)).filter(r => r.n && (r.rkP != null || r.rkS != null || r.adp != null))
+      const rows = cleanAdp(list.map(e => row(e, 0)).filter(r => r.n && (r.rkP != null || r.rkS != null || r.adp != null)))
         .sort((a, b) => (a.rkP ?? a.rkS ?? 9999) - (b.rkP ?? b.rkS ?? 9999)).slice(0, 300);
       if (rows.length) { out.pre[season] = { asOf: today, late: drafted, locked: false, players: rows }; wrote++; console.log(`${season}: ${rows.length} preseason rankings saved${drafted ? ' (after the draft, so ADP reflects the season, not draft day)' : ''}.`); }
       else console.warn(`${season}: no ranked players returned.`);
