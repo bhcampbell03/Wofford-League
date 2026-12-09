@@ -1131,6 +1131,7 @@ if(typeof MATCHUPS==="undefined"){
 .gm-link{background:none;border:0;padding:0;margin:0 6px;color:var(--gold-deep,#8a6d0b);text-decoration:underline;font:inherit;font-size:12.5px;cursor:pointer}
 
 </style>
+<style id="sim-style">.sim-wk{margin:6px 0}.sim-wkh{font-weight:700;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}.sim-g{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:3px 0;font-size:13px}.sim-g select{max-width:46%}.sim-det>summary{cursor:pointer;font-weight:700;color:var(--gold-deep)}.sim-cell{min-width:26px;font-size:11px}</style><style id="sl-style">.sl-card{padding:12px 14px;margin-top:12px}.sl-it{font-size:13px;line-height:1.4;padding:5px 0;border-top:1px solid rgba(128,128,128,.2)}.sl-it:first-of-type{border-top:0}.sl-tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--gold-deep);margin-right:4px}</style><style id="fg-style">.fg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin:8px 0 10px}.fg-card{border:1px solid var(--line,#d8d2c4);border-radius:10px;padding:12px 14px;background:var(--card,#fff)}.fg-head{display:flex;align-items:center;gap:10px}.fg-badge{width:46px;height:46px;border-radius:50%;color:#fff;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;flex:none}.fg-name{font-weight:700}.fg-score{font-size:12px;color:var(--muted)}.fg-luck{font-size:11px;color:var(--muted);margin-top:6px}.fg-why{font-size:13px;line-height:1.4;margin:6px 0 8px}.fg-row{display:flex;align-items:center;gap:6px;font-size:11px;margin:2px 0}.fg-lab{width:74px;color:var(--muted)}.fg-track{flex:1;height:7px;border-radius:4px;background:rgba(128,128,128,.18);overflow:hidden}.fg-fill{display:block;height:100%;border-radius:4px}.fg-let{width:24px;text-align:right;font-weight:700}.dy-strip{white-space:nowrap}.dy{display:inline-block;width:1.5em;text-align:center}.dy-none{opacity:.35}.dy-champ{color:#b8860b}.dy-in{color:#2e7d32}.dy-out{opacity:.55}.dy-last{color:#b23b3b}@media(max-width:640px){.fg-grid{grid-template-columns:1fr}}</style>
 <style id="mobile-rev">
 .m-chips,.m-menu{display:none}
 @media (max-width:640px){
@@ -2645,7 +2646,7 @@ function semifinalAppearanceRate(id){
 // fewer chances to accumulate raw counts. Calibrated so an exactly-average
 // hypothetical team lands near a C (~74) and a team with #TeamBen's real
 // career accolades lands at ~93 (A).
-function teamGrade(id){
+function teamGradeLegacy(id){
   const seasons = Object.keys(SEASONS).map(y=>SEASONS[y].find(t=>t.owner===id)).filter(Boolean);
   const w = seasons.reduce((a,t)=>a+t.w,0), l = seasons.reduce((a,t)=>a+t.l,0);
   const winPctScore = (w/(w+l))*100;
@@ -2668,6 +2669,8 @@ function teamGrade(id){
   const grade = 55 + 0.5935*nonBase;
   return Math.max(0, Math.min(100, grade));
 }
+
+function teamGrade(id){ try{ const g = franchiseGradesV2().byId[id]; if(g) return g.score; }catch(e){} return teamGradeLegacy(id); }
 
 // Single-season analog of the career Team Grade above -- same formula,
 // same weights, just fed one season's inputs instead of a career's worth.
@@ -4284,6 +4287,7 @@ function pageHome(){
           <h3>Recent Winners</h3>
           ${champs.map(c=>{ const t = SEASONS[c.year].find(x=>x.owner===c.owner); return `<div class="hc-it">${teamIcon(c.owner,44)}<div><small>${c.year} league champion</small>${t.team}</div></div>`; }).join("")}
           ${homeRecapCardHtml()}
+          ${storylinesCardHtml(6)}
           <div class="hc-explore"><a href="#/history/records-and-awards">Records</a><a href="#/transactions/trades">Trades</a><a href="#/analytics">Analytics</a></div>
           <div class="hc-ask" id="askPanel">
             <div class="ask-head"><span>Ask the League</span></div>
@@ -4501,6 +4505,201 @@ function renderSeasonPodiumHtml(roster){
 }
 
 function fmtPts(n){ return n.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}); }
+// ===================== QUEUE PACK 1: waiver value, worst beats, dynasty, franchise grades v2 =====================
+let _wvdCache = null;
+function waiverValueData(){
+  if(_wvdCache) return _wvdCache;
+  const idx = {};
+  askPlayerRows().forEach(r=>{ const key = r.o+'|'+r.y+'|'+r.k; (idx[key]=idx[key]||[]).push(r); });
+  Object.values(idx).forEach(a=>a.sort((x,y)=>x.w-y.w));
+  const adds = [];
+  WAIVER_MOVES.forEach(m=>{
+    if(!m.owner || m.owner==='rm2') return;
+    (m.add||[]).forEach(name=>{
+      const list = idx[m.owner+'|'+m.year+'|'+_askNorm(name)] || [];
+      let par=0, pts=0, starts=0, weeks=0, best=null, lastW=null;
+      for(const r of list){
+        if(r.w < m.week) continue;
+        if(lastW!=null && r.w-lastW>1) break;
+        lastW = r.w; weeks++;
+        if(!r.bench){
+          starts++; pts += r.pts;
+          const line = tradeWeekRepl(r.y, r.w)[r.pos];
+          if(line!=null) par += r.pts - line;
+          if(!best || r.pts>best.pts) best = r;
+        }
+      }
+      adds.push({owner:m.owner, year:m.year, week:m.week, name, found:list.length>0, weeks, starts, pts, par, best});
+    });
+  });
+  const by = {};
+  adds.forEach(a=>{ const r = by[a.owner] = by[a.owner]||{owner:a.owner, adds:0, hits:0, par:0, pts:0, starts:0, top:null}; r.adds++; if(a.starts>0) r.hits++; r.par+=a.par; r.pts+=a.pts; r.starts+=a.starts; if(!r.top||a.par>r.top.par) r.top=a; });
+  const matched = adds.filter(a=>a.found).length;
+  return _wvdCache = {adds, owners:Object.values(by), matchRate: adds.length ? matched/adds.length : 0};
+}
+function waiverValueHtml(yr){
+  const d = waiverValueData();
+  const adds = d.adds.filter(a=>!yr||a.year===yr);
+  if(!adds.length) return '';
+  const by = {};
+  adds.forEach(a=>{ const r = by[a.owner] = by[a.owner]||{owner:a.owner, adds:0, hits:0, par:0, top:null}; r.adds++; if(a.starts>0) r.hits++; r.par+=a.par; if(!r.top||a.par>r.top.par) r.top=a; });
+  const rows = Object.values(by).sort((a,b)=>b.par-a.par);
+  const f1 = v=>v.toFixed(1);
+  const tbl = rows.map((r,i)=>`<tr><td>${i+1}. ${currentTeamName(r.owner)}</td><td class="num-cell">${r.adds}</td><td class="num-cell">${r.hits}</td><td class="num-cell">${Math.round(r.hits/r.adds*100)}%</td><td class="num-cell" style="font-weight:700">${r.par>=0?'+':''}${f1(r.par)}</td><td class="num-cell">${r.par/r.adds>=0?'+':''}${f1(r.par/r.adds)}</td><td>${r.top&&r.top.par>0?`${r.top.name} <span class="note">(${r.top.year} wk ${r.top.week}, +${f1(r.top.par)})</span>`:'&mdash;'}</td></tr>`).join('');
+  const top = adds.slice().sort((a,b)=>b.par-a.par).slice(0,10).map(a=>`<tr><td>${a.name}</td><td>${currentTeamName(a.owner)}</td><td>${a.year} wk ${a.week}</td><td class="num-cell">${a.starts}</td><td class="num-cell">${f1(a.pts)}</td><td class="num-cell" style="font-weight:700">+${f1(a.par)}</td></tr>`).join('');
+  const lead = rows[0];
+  return `<div class="section-title">${iconSvg('trade')}Waiver Value <span class="sub">what each pickup produced after the add</span></div>
+    <div class="card" style="padding:12px 16px">
+      <p style="margin:0 0 8px"><b>${currentTeamName(lead.owner)}</b> has the best waiver record${yr?' in '+yr:''} at <b>+${f1(lead.par)}</b> points over replacement from ${lead.adds} adds.</p>
+      <div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Adds</th><th class="num-cell">Started</th><th class="num-cell">Hit rate</th><th class="num-cell" data-tip="Started points minus what a replacement-level player at that position scored the same week, summed over every start after the add.">Pts over repl.</th><th class="num-cell">Per add</th><th>Best pickup</th></tr></thead><tbody>${tbl}</tbody></table></div>
+      <div class="section-title minor" style="margin-top:14px">Ten best pickups</div>
+      <div class="table-wrap"><table class="table-compact"><thead><tr><th>Player</th><th>Team</th><th>Added</th><th class="num-cell">Starts</th><th class="num-cell">Started pts</th><th class="num-cell">Over repl.</th></tr></thead><tbody>${top}</tbody></table></div>
+      <p class="note" style="margin:8px 0 0">Counts every start after the add week, until the player left that roster. Replacement level is the same weekly position baseline the WAR and trade grades use. ${Math.round(d.matchRate*100)}% of added players could be matched to box scores; the rest count as zero. Team Methot is left out.</p>
+    </div>`;
+}
+
+function luckGamesData(){
+  const games = allGamesForLow().filter(g=>g.oA&&g.oB&&g.oA!=='rm2'&&g.oB!=='rm2'&&!g.playoff&&typeof g.sA==='number'&&typeof g.sB==='number'&&g.sA!==g.sB&&g.sA>0&&g.sB>0);
+  const wk = {};
+  games.forEach(g=>{ const k = g.year+'|'+g.week; (wk[k]=wk[k]||[]).push(g.sA, g.sB); });
+  Object.values(wk).forEach(a=>a.sort((x,y)=>y-x));
+  const rows = games.map(g=>{
+    const aw = g.sA>g.sB;
+    const wS = aw?g.sA:g.sB, lS = aw?g.sB:g.sA, k = g.year+'|'+g.week, all = wk[k];
+    return {year:g.year, week:g.week, win:aw?g.tA:g.tB, lose:aw?g.tB:g.tA, wo:aw?g.oA:g.oB, lo:aw?g.oB:g.oA, wS, lS, lRank:all.indexOf(lS)+1, wRank:all.indexOf(wS)+1, n:all.length};
+  });
+  return {worst: rows.slice().sort((a,b)=>b.lS-a.lS).slice(0,8), steals: rows.slice().sort((a,b)=>a.wS-b.wS).slice(0,8)};
+}
+function luckGamesHtml(){
+  const d = luckGamesData(); const f1 = v=>v.toFixed(1);
+  const ord = k=>k+(["th","st","nd","rd"][(k%100>10&&k%100<14)?0:Math.min(k%10,4)%4]||"th");
+  const w = d.worst.map(r=>`<tr><td>${r.year} wk ${r.week}</td><td>${currentTeamName(r.lo)} <span class="note">lost</span></td><td class="num-cell" style="font-weight:700">${f1(r.lS)}</td><td class="num-cell">${ord(r.lRank)} of ${r.n}</td><td>${currentTeamName(r.wo)} <span class="note">${f1(r.wS)}</span></td></tr>`).join('');
+  const s = d.steals.map(r=>`<tr><td>${r.year} wk ${r.week}</td><td>${currentTeamName(r.wo)} <span class="note">won</span></td><td class="num-cell" style="font-weight:700">${f1(r.wS)}</td><td class="num-cell">${ord(r.wRank)} of ${r.n}</td><td>${currentTeamName(r.lo)} <span class="note">${f1(r.lS)}</span></td></tr>`).join('');
+  return `<div id="jump-luckgames" class="section-title" style="margin-top:32px">${iconSvg('target')}Worst Beats &amp; Best Steals <span class="sub">the highest score that lost and the lowest that won</span></div>
+  <div class="card" style="padding:12px 16px">
+    <p style="margin:0 0 8px"><b>${currentTeamName(d.worst[0].lo)}</b> scored ${f1(d.worst[0].lS)} in ${d.worst[0].year} week ${d.worst[0].week} and still lost, the worst beat on record. <b>${currentTeamName(d.steals[0].wo)}</b> won with only ${f1(d.steals[0].wS)} in ${d.steals[0].year} week ${d.steals[0].week}, the best steal.</p>
+    <div class="section-title minor">Worst beats</div>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>When</th><th>Loser</th><th class="num-cell">Score</th><th class="num-cell">Week rank</th><th>Beaten by</th></tr></thead><tbody>${w}</tbody></table></div>
+    <div class="section-title minor" style="margin-top:14px">Best steals</div>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>When</th><th>Winner</th><th class="num-cell">Score</th><th class="num-cell">Week rank</th><th>Beat</th></tr></thead><tbody>${s}</tbody></table></div>
+    <p class="note" style="margin:8px 0 0">Regular season only. Week rank is where the score finished among every team's score that week. 2024 week 18 and Team Methot are left out.</p>
+  </div>`;
+}
+
+function dynastyData(){
+  const years = Object.keys(SEASONS).map(Number).sort((a,b)=>a-b);
+  const ids = allOwnerIdsSorted().filter(id=>id!=='rm2' && years.some(y=>SEASONS[y].some(t=>t.owner===id)));
+  return ids.map(id=>{
+    const per = years.map(y=>{ const t = SEASONS[y].find(x=>x.owner===id); if(!t) return {y,none:true};
+      const made = PLAYOFF_QUALIFIERS[y] ? PLAYOFF_QUALIFIERS[y].includes(id) : (t.titles>0);
+      return {y, made, champ:t.titles>0, rank:t.rank, last:t.rank===SEASONS[y].length}; });
+    const played = per.filter(p=>!p.none);
+    let cur=0; for(let i=played.length-1;i>=0;i--){ if(played[i].made) cur++; else break; }
+    let longest=0, run=0; played.forEach(p=>{ if(p.made){ run++; longest=Math.max(longest,run); } else run=0; });
+    const titles = played.filter(p=>p.champ).length;
+    const lastTitle = played.filter(p=>p.champ).map(p=>p.y).pop();
+    const lastYear = years[years.length-1];
+    const drought = lastTitle ? lastYear-lastTitle : null;
+    return {id, per, played:played.length, trips:played.filter(p=>p.made).length, cur, longest, titles, lastTitle, drought, lastPlace:played.filter(p=>p.last).length};
+  }).sort((a,b)=>(b.titles-a.titles)||(b.cur-a.cur)||(b.trips-a.trips));
+}
+function dynastyHtml(){
+  const d = dynastyData(); if(!d.length) return '';
+  const years = Object.keys(SEASONS).map(Number).sort((a,b)=>a-b);
+  const dot = p=> p.none ? '<span class="dy dy-none" title="not in league">&middot;</span>' : p.champ ? `<span class="dy dy-champ" title="${p.y}: champion">&#127942;</span>` : p.made ? `<span class="dy dy-in" title="${p.y}: made playoffs (finished #${p.rank})">&#9679;</span>` : p.last ? `<span class="dy dy-last" title="${p.y}: last place">&#9660;</span>` : `<span class="dy dy-out" title="${p.y}: missed playoffs (finished #${p.rank})">&#9675;</span>`;
+  const rows = d.map(r=>`<tr><td class="team-name">${currentTeamName(r.id)}</td><td class="num-cell">${r.titles}</td><td class="num-cell">${r.lastTitle?r.lastTitle:'&mdash;'}</td><td class="num-cell">${r.drought==null?'never won':r.drought===0?'reigning':r.drought+' yr'+(r.drought>1?'s':'')}</td><td class="num-cell">${r.cur}</td><td class="num-cell">${r.longest}</td><td class="num-cell">${r.trips}/${r.played}</td><td><span class="dy-strip">${r.per.map(dot).join('')}</span></td></tr>`).join('');
+  const streak = d.slice().sort((a,b)=>b.cur-a.cur)[0], drought = d.filter(r=>r.drought!=null).sort((a,b)=>b.drought-a.drought)[0], never = d.filter(r=>r.titles===0 && r.played===years.length);
+  return `<div id="jump-dynasty" class="section-title" style="margin-top:32px">${iconSvg('timeline')}Dynasty Tracker <span class="sub">playoff streaks and title droughts, ${FINAL_YEARS}</span></div>
+  <div class="card" style="padding:12px 16px">
+    <p style="margin:0 0 8px">${streak.cur>0?`<b>${currentTeamName(streak.id)}</b> has the longest active playoff run at ${streak.cur} season${streak.cur>1?'s':''}. `:''}${drought?`<b>${currentTeamName(drought.id)}</b> last won a title in ${drought.lastTitle}, ${drought.drought===0?'the most recent season':drought.drought+' season'+(drought.drought>1?'s':'')+' ago'}. `:''}${never.length?`${never.length} team${never.length>1?'s have':' has'} played every season without a title.`:''}</p>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Titles</th><th class="num-cell">Last title</th><th class="num-cell">Drought</th><th class="num-cell">Active streak</th><th class="num-cell">Longest streak</th><th class="num-cell">Playoffs</th><th>${years.join(' ')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note" style="margin:8px 0 0">&#127942; champion &nbsp; &#9679; playoffs &nbsp; &#9675; missed &nbsp; &#9660; last place. Completed seasons only; ${currentSeasonInProgressYear()||'the current season'} joins once it ends.</p>
+  </div>`;
+}
+
+// ---- Franchise Grade v2: eight graded categories on a curve, with a plain-language reason ----
+const FG_CATS = [
+  {key:'results',  label:'Results',     w:22, tip:'Win percentage and average finish.'},
+  {key:'playoffs', label:'Playoffs',    w:20, tip:'Playoff trips, semifinals and titles.'},
+  {key:'scoring',  label:'Scoring',     w:14, tip:'Average points per game.'},
+  {key:'consistency', label:'Consistency', w:6, tip:'How steady the weekly score is. Lower swings grade higher.'},
+  {key:'drafting', label:'Drafting',    w:10, tip:'Draft class grade.'},
+  {key:'waivers',  label:'Waivers',     w:6, tip:'Points over replacement from pickups.'},
+  {key:'trades',   label:'Trades',      w:6, tip:'Net points over replacement from trades.'},
+  {key:'lineup',   label:'Lineup',      w:10, tip:'Share of the best possible lineup actually started.'}
+];
+let _fgCache = null;
+function luckByOwner(){
+  const out = {}, wk = {};
+  allGamesForLow().filter(g=>!g.playoff&&typeof g.sA==='number'&&typeof g.sB==='number'&&g.sA>0&&g.sB>0).forEach(g=>{ const k=g.year+'|'+g.week; (wk[k]=wk[k]||[]).push(g); });
+  Object.values(wk).forEach(gs=>{
+    const all = []; gs.forEach(g=>{ all.push(g.sA, g.sB); });
+    gs.forEach(g=>[[g.oA,g.sA,g.sB],[g.oB,g.sB,g.sA]].forEach(([o,s,opp])=>{ if(!o||o==='rm2') return; const exp = all.filter(x=>x<s).length/(all.length-1); const act = s>opp?1:s===opp?0.5:0; out[o] = (out[o]||0) + act - exp; }));
+  });
+  return out;
+}
+function franchiseGradesV2(){
+  if(_fgCache) return _fgCache;
+  const years = Object.keys(SEASONS).map(Number);
+  const ids = allOwnerIdsSorted().filter(id=>id!=='rm2' && years.some(y=>SEASONS[y].some(t=>t.owner===id)));
+  const games = allGamesForLow().filter(g=>!g.playoff&&typeof g.sA==='number'&&typeof g.sB==='number'&&g.sA>0&&g.sB>0);
+  const sc = {}; games.forEach(g=>{ if(g.oA) (sc[g.oA]=sc[g.oA]||[]).push(g.sA); if(g.oB) (sc[g.oB]=sc[g.oB]||[]).push(g.sB); });
+  const draftRows = draftGradeByOwner(); const wv = waiverValueData(); const bench = {}; benchPointsLeftByOwner().forEach(r=>{ bench[r.owner]=r; });
+  const raw = {};
+  ids.forEach(id=>{
+    const seasons = years.map(y=>SEASONS[y].find(t=>t.owner===id)).filter(Boolean);
+    const w = seasons.reduce((a,t)=>a+t.w,0), l = seasons.reduce((a,t)=>a+t.l,0);
+    const avgRank = seasons.reduce((a,t)=>a+t.rank,0)/seasons.length;
+    const titles = seasons.reduce((a,t)=>a+t.titles,0);
+    const r = {};
+    r.results = 0.55*(w/(w+l||1)) + 0.45*((12-avgRank)/11);
+    r.playoffs = 0.45*playoffAppearanceRate(id) + 0.25*semifinalAppearanceRate(id) + 0.30*Math.min(titles,2)/2;
+    const s = sc[id]||[];
+    if(s.length){ const m = s.reduce((a,b)=>a+b,0)/s.length; const sd = Math.sqrt(s.reduce((a,b)=>a+(b-m)*(b-m),0)/s.length); r.scoring = m; r.consistency = -(sd/m); }
+    if(draftRows.some(x=>x.owner===id)){ const dg = franchiseDraftGradeFor(id); if(dg && isFinite(dg.score)) r.drafting = dg.score; }
+    const wo = wv.owners.find(x=>x.owner===id); if(wo) r.waivers = wo.par;
+    const ts = teamTradeSummary(id); if(ts && ts.trades>0) r.trades = ts.netValue;
+    const b = bench[id]; if(b && b.optimal>0) r.lineup = b.actual/b.optimal;
+    raw[id] = r;
+  });
+  const comp = {};
+  ids.forEach(id=>{ comp[id] = {}; });
+  FG_CATS.forEach(c=>{
+    const vals = ids.filter(id=>raw[id][c.key]!=null).map(id=>raw[id][c.key]);
+    if(vals.length<3) return;
+    const m = vals.reduce((a,b)=>a+b,0)/vals.length, sd = Math.sqrt(vals.reduce((a,b)=>a+(b-m)*(b-m),0)/vals.length) || 1;
+    ids.forEach(id=>{ if(raw[id][c.key]!=null) comp[id][c.key] = Math.max(45, Math.min(100, 76 + 11*(raw[id][c.key]-m)/sd)); });
+  });
+  const wavg = {};
+  ids.forEach(id=>{ let tw=0, ts=0; FG_CATS.forEach(c=>{ if(comp[id][c.key]!=null){ tw+=c.w; ts+=c.w*comp[id][c.key]; } }); wavg[id] = tw? ts/tw : 76; });
+  const vals = ids.map(id=>wavg[id]); const mean = vals.reduce((a,b)=>a+b,0)/vals.length; const sd = Math.sqrt(vals.reduce((a,b)=>a+(b-mean)*(b-mean),0)/vals.length) || 1;
+  const k = Math.max(1, Math.min(2.6, 8.5/sd));
+  const byId = {}; const rank = ids.slice().sort((a,b)=>wavg[b]-wavg[a]);
+  const luck = luckByOwner();
+  ids.forEach(id=>{
+    const score = Math.max(0, Math.min(100, 76 + k*(wavg[id]-mean)));
+    const parts = FG_CATS.filter(c=>comp[id][c.key]!=null).map(c=>({key:c.key,label:c.label,score:comp[id][c.key],letter:letterGrade(comp[id][c.key]),w:c.w}));
+    const up = parts.slice().sort((a,b)=>(b.score-76)*b.w-(a.score-76)*a.w).filter(p=>p.score>=82).slice(0,2);
+    const down = parts.slice().sort((a,b)=>(a.score-76)*a.w-(b.score-76)*b.w).filter(p=>p.score<=70).slice(0,2);
+    const fmt = a=>a.map(p=>`${p.label} (${p.letter})`).join(' and '); const vb = (a,s,pl)=>a.length>1?pl:s;
+    let why;
+    if(up.length && down.length) why = `${fmt(up)} ${vb(up,'carries','carry')} the grade; ${fmt(down)} ${vb(down,'holds','hold')} it back.`;
+    else if(up.length) why = `${fmt(up)} ${vb(up,'lifts','lift')} the grade, and nothing drags it down.`;
+    else if(down.length) why = `${fmt(down)} ${vb(down,'pulls','pull')} the grade down, with no category standing out as a strength.`;
+    else why = 'Every category sits near the league middle.';
+    byId[id] = {id, score, letter:letterGrade(score), parts, why, rank:rank.indexOf(id)+1, of:ids.length};
+  });
+  return _fgCache = {byId, order: rank.map(id=>byId[id]), luck};
+}
+function franchiseGradesHtml(){
+  const g = franchiseGradesV2(); if(!g.order.length) return '';
+  const hue = s=>Math.max(0, Math.min(120, (s-55)*2.4));
+  const cards = g.order.map(r=>`<div class="fg-card"><div class="fg-head"><div class="fg-badge" style="background:hsl(${hue(r.score)} 55% 38%)">${r.letter}</div><div><div class="fg-name">${currentTeamName(r.id)}</div><div class="fg-score">${r.score.toFixed(1)} &middot; ${r.rank} of ${r.of}</div></div></div><div class="fg-luck">Luck ${g.luck[r.id]==null?'n/a':(g.luck[r.id]>=0?'+':'')+g.luck[r.id].toFixed(1)+' wins vs expected'} <span class="note">(not graded)</span></div><div class="fg-why">${r.why}</div><div class="fg-bars">${r.parts.map(p=>`<div class="fg-row" title="${(FG_CATS.find(c=>c.key===p.key)||{}).tip||''}"><span class="fg-lab">${p.label}</span><span class="fg-track"><span class="fg-fill" style="width:${Math.max(4,Math.min(100,(p.score-45)/55*100)).toFixed(0)}%;background:hsl(${hue(p.score)} 55% 42%)"></span></span><span class="fg-let">${p.letter}</span></div>`).join('')}</div></div>`).join('');
+  return `<div id="jump-franchisegrades" class="section-title">${iconSvg('standings')}Franchise Grades <span class="sub">eight categories, graded on a curve across the league</span></div>
+  <div class="fg-grid">${cards}</div>
+  <p class="note" style="margin:6px 0 14px">Each category is scored against the other teams (an average team lands near a C+), then weighted: Results 22, Playoffs 20, Scoring 14, Drafting 10, Lineup 10, Consistency 6, Waivers 6, Trades 6. A category with no data for a team (no trades yet, say) is left out and the rest are re-weighted. Luck is not graded. The overall number is stretched so the league spans a normal range of letters. Team Methot is left out.</p>`;
+}
+
 function pageHistory(){
   const years = [2025,2024,2023,2022];
   const cs = careerStats();
@@ -4521,6 +4720,7 @@ function pageHistory(){
   }).sort((a,b)=> b.grade-a.grade);
 
   return `
+    ${franchiseGradesHtml()}
     <div class="section-title">${iconSvg('timeline')}League History Timeline <span class="sub">champions, franchise changes, and all-time records</span></div>
     ${renderTimelineHtml()}
 
@@ -4574,6 +4774,8 @@ function pageHistory(){
     ${renderDivisionChampionsHtml()}
 
     ${renderCommissionersCupHistoryHtml()}
+
+    ${dynastyHtml()}
 
     <div class="section-title" style="margin-top:32px">League Parity Over Time <span class="sub">how evenly matched the league was each year; lower means more balanced</span></div>
     <div class="chart-wrap" style="height:320px"><div class="chart-skeleton" id="skel-chartParity"></div><canvas id="chartParity"></canvas></div>
@@ -5919,6 +6121,7 @@ function pageAnalytics(){
       {id:'jump-whatif', label:'Schedule What-If'},
       {id:'jump-slotcurve', label:'Draft Position Curve'},
       {id:'jump-halves', label:'First vs Second Half'},
+      {id:'jump-luckgames', label:'Worst Beats & Steals'},
       {id:'jump-war', label:'Player WAR'},
       {id:'jump-warteam', label:'Team WAR'},
       ...analyticsProjJump()
@@ -6099,6 +6302,7 @@ function pageAnalytics(){
 
     ${slotCurveHtml()}
     ${halvesHtml()}
+    ${luckGamesHtml()}
     <div id="jump-war" class="section-title" style="margin-top:32px;">${iconSvg('power')}Player WAR <span class="sub">wins above replacement by player season</span></div>
     ${renderWarPlayersHtml()}
 
@@ -8985,6 +9189,75 @@ function analyticsProjectionsHtml(){
   return projAccuracyHtml(y) + projBeatersHtml(y);
 }
 // Home page: a short recap of the latest scored week.
+// ===================== QUEUE PACK 3: anomaly and storyline detector =====================
+function storylinesData(){
+  const years = Object.keys(MATCHUPS).map(Number);
+  const year = currentSeasonInProgressYear() || Math.max(...years);
+  const wks = (MATCHUPS[year]||[]).filter(w=>!w.playoff).slice().sort((a,b)=>a.w-b.w);
+  if(wks.length<3) return {year, items:[]};
+  const nm = id=>currentTeamName(id), f1 = v=>v.toFixed(1);
+  const res = {}, items = [];
+  const push = (tag, text, weight)=>items.push({tag, text, weight});
+  wks.forEach(wk=>wk.g.forEach(([tA,sA,tB,sB])=>{
+    const a = ownerForTeam(year,tA), b = ownerForTeam(year,tB);
+    if(!a||!b||a==='rm2'||b==='rm2'||typeof sA!=='number'||typeof sB!=='number') return;
+    (res[a]=res[a]||[]).push({w:wk.w, s:sA, opp:sB, ob:b, win:sA>sB?1:sA<sB?0:0.5});
+    (res[b]=res[b]||[]).push({w:wk.w, s:sB, opp:sA, ob:a, win:sB>sA?1:sB<sA?0:0.5});
+  }));
+  const owners = Object.keys(res);
+  const lastW = wks[wks.length-1].w;
+  // streaks
+  owners.forEach(o=>{
+    const a = res[o].slice().sort((x,y)=>x.w-y.w); let n = 0; const last = a[a.length-1];
+    if(last.win===0.5) return;
+    for(let i=a.length-1;i>=0 && a[i].win===last.win;i--) n++;
+    if(n>=3) push(last.win?'Streak':'Skid', last.win ? `${nm(o)} has won ${n} straight.` : `${nm(o)} has lost ${n} in a row.`, n);
+  });
+  // last week's extremes
+  const lastG = wks[wks.length-1].g.filter(([tA,sA,tB,sB])=>{ const a=ownerForTeam(year,tA), b=ownerForTeam(year,tB); return a&&b&&a!=='rm2'&&b!=='rm2'&&typeof sA==='number'; });
+  if(lastG.length){
+    const mar = g=>Math.abs(g[1]-g[3]);
+    const close = lastG.slice().sort((x,y)=>mar(x)-mar(y))[0], blow = lastG.slice().sort((x,y)=>mar(y)-mar(x))[0];
+    const wn = g=>g[1]>g[3]?g[0]:g[2], ln = g=>g[1]>g[3]?g[2]:g[0];
+    if(mar(close)<3) push('Nail-biter', `${nm(ownerForTeam(year,wn(close)))} edged ${nm(ownerForTeam(year,ln(close)))} by ${f1(mar(close))} in week ${lastW}.`, 3);
+    if(mar(blow)>=45) push('Blowout', `${nm(ownerForTeam(year,wn(blow)))} beat ${nm(ownerForTeam(year,ln(blow)))} by ${f1(mar(blow))} in week ${lastW}.`, 3);
+  }
+  // all-time score watch
+  const all = allGamesForLow().filter(g=>g.oA&&g.oB&&typeof g.sA==='number').flatMap(g=>[g.sA,g.sB]).sort((x,y)=>y-x);
+  const wkScores = []; wks[wks.length-1].g.forEach(([tA,sA,tB,sB])=>{ const a=ownerForTeam(year,tA), b=ownerForTeam(year,tB); if(a&&a!=='rm2') wkScores.push([a,sA]); if(b&&b!=='rm2') wkScores.push([b,sB]); });
+  wkScores.forEach(([o,s])=>{ const rk = all.filter(x=>x>s).length+1; if(rk<=10) push('Record watch', `${nm(o)} scored ${f1(s)} in week ${lastW}, the ${rk===1?'highest':'No. '+rk+' score'} in league history.`, 6-rk*0.2); });
+  // luck vs record
+  const wkAll = {}; wks.forEach(wk=>{ wkAll[wk.w] = []; wk.g.forEach(([tA,sA,tB,sB])=>{ const a=ownerForTeam(year,tA), b=ownerForTeam(year,tB); if(a&&b&&a!=='rm2'&&b!=='rm2'){ wkAll[wk.w].push(sA,sB); } }); });
+  owners.forEach(o=>{
+    let act=0, exp=0; res[o].forEach(r=>{ const all2 = wkAll[r.w]; if(!all2||all2.length<4) return; act+=r.win; exp+= all2.filter(x=>x<r.s).length/(all2.length-1); });
+    const d = act-exp, g = res[o].length;
+    if(g>=6 && Math.abs(d)>=1.8) push(d>0?'Lucky':'Unlucky', d>0 ? `${nm(o)} has ${act} wins, but its scoring says about ${exp.toFixed(1)}. The schedule has been kind.` : `${nm(o)} has ${act} wins and scoring worth about ${exp.toFixed(1)}. The schedule has not helped.`, Math.abs(d));
+  });
+  // standings movers
+  const rankAt = w=>{ const t = {}; owners.forEach(o=>{ t[o]={w:0,pf:0}; res[o].filter(r=>r.w<=w).forEach(r=>{ t[o].w+=r.win; t[o].pf+=r.s; }); }); return owners.slice().sort((a,b)=>t[b].w-t[a].w||t[b].pf-t[a].pf); };
+  if(wks.length>=2){ const before = rankAt(wks[wks.length-2].w), after = rankAt(lastW);
+    owners.forEach(o=>{ const d = before.indexOf(o)-after.indexOf(o); if(Math.abs(d)>=3) push(d>0?'Mover':'Slider', `${nm(o)} ${d>0?'climbed':'fell'} ${Math.abs(d)} spots to ${after.indexOf(o)+1}${[,'st','nd','rd'][(after.indexOf(o)+1)%10]&&![11,12,13].includes(after.indexOf(o)+1)?[,'st','nd','rd'][(after.indexOf(o)+1)%10]:'th'} after week ${lastW}.`, Math.abs(d)*0.8); }); }
+  // outlier score
+  owners.forEach(o=>{ const a = res[o]; if(a.length<6) return; const m = a.reduce((x,r)=>x+r.s,0)/a.length, sd = Math.sqrt(a.reduce((x,r)=>x+(r.s-m)*(r.s-m),0)/a.length)||1; const r = a.find(x=>x.w===lastW); if(!r) return; const z = (r.s-m)/sd; if(Math.abs(z)>=2) push(z>0?'Outlier high':'Outlier low', `${nm(o)} scored ${f1(r.s)} in week ${lastW}, ${Math.abs(z).toFixed(1)} standard deviations ${z>0?'above':'below'} its season average of ${f1(m)}.`, Math.abs(z)); });
+  // head-to-head streak going into next week
+  const next = simRemaining(year)[0];
+  if(next){
+    const gs = allGames().filter(g=>g.oA&&g.oB&&typeof g.sA==='number'&&g.sA!==g.sB).sort((x,y)=>x.year-y.year||x.week-y.week);
+    next.g.forEach(([tA,tB])=>{ const a=ownerForTeam(year,tA), b=ownerForTeam(year,tB); if(!a||!b||a==='rm2'||b==='rm2') return;
+      const h = gs.filter(g=>(g.oA===a&&g.oB===b)||(g.oA===b&&g.oB===a)); if(h.length<3) return;
+      let n=0, who=null; for(let i=h.length-1;i>=0;i--){ const g=h[i], wo = g.sA>g.sB?g.oA:g.oB; if(who==null) who=wo; if(wo===who) n++; else break; }
+      if(n>=3) push('Rivalry', `${nm(who)} has beaten ${nm(who===a?b:a)} ${n} straight times and they meet in week ${next.w}.`, n*0.9);
+    });
+  }
+  items.sort((a,b)=>b.weight-a.weight);
+  return {year, week:lastW, items};
+}
+function storylinesCardHtml(limit){
+  let d; try{ d = storylinesData(); }catch(e){ return ''; }
+  if(!d.items.length) return '';
+  return `<div class="card sl-card"><h3 style="margin:0 0 6px">Storylines <span class="note">${d.year} through week ${d.week}</span></h3>${d.items.slice(0,limit||6).map(i=>`<div class="sl-it"><span class="sl-tag">${i.tag}</span> ${i.text}</div>`).join('')}</div>`;
+}
+
 function homeRecapCardHtml(){
   const rs = homeRecentScores(); if(!rs) return '';
   const gs = rs.games.filter(g=>g.oA&&g.oB); if(!gs.length) return '';
@@ -9172,6 +9445,7 @@ function pageWaivers(){
   return `${wireDigestHtml()}${faWireHtml()}<div class="section-title">${iconSvg('trade')}Waivers <span class="sub">${rows.length} moves${yr?' in '+yr:' across '+years.length+' seasons'}</span></div>
     <div style="margin:0 0 8px"><select onchange="_wvYear=this.value?+this.value:null;renderPage()"><option value="">All seasons</option>${years.map(y=>`<option value="${y}"${y===yr?' selected':''}>${y}</option>`).join('')}</select></div>
     ${typeof _unmappedTx!=='undefined' && _unmappedTx ? `<p class="note" style="margin:0 0 8px">${_unmappedTx} ESPN moves or trades were skipped because their team could not be matched to an owner.</p>` : ''}
+    ${waiverValueHtml(yr)}
     <div class="section-title minor">By team</div>
     <div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Moves</th><th class="num-cell">Players added</th>${hasBids?'<th class="num-cell">FAAB spent</th><th class="num-cell">Avg bid</th>':''}</tr></thead><tbody>${sum}</tbody></table></div>
     ${big?`<div class="section-title minor" style="margin-top:18px">Biggest bids</div><div class="table-wrap"><table class="table-compact"><thead><tr><th>When</th><th>Team</th><th>Added</th><th>Dropped</th><th class="num-cell">Bid</th></tr></thead><tbody>${big}</tbody></table></div>`:''}
@@ -12414,6 +12688,77 @@ function seedHistoryHtml(){
   </div>`;
 }
 
+// ===================== QUEUE PACK 2: season simulator =====================
+let _simForced = {}, _simBase = null, _simBusy = false;
+function simYear(){ return currentSeasonInProgressYear(); }
+function simRemaining(year){
+  const played = new Set((MATCHUPS[year]||[]).filter(w=>!w.playoff).map(w=>w.w));
+  return (FULL_SCHEDULE[year]||[]).filter(fw=>!fw.playoff && !played.has(fw.w)).sort((a,b)=>a.w-b.w);
+}
+function simRun(year, forced, sims){
+  const owners = allOwnerIdsSorted().filter(id=>id!=='rm2');
+  const spots = Math.min(CURRENT_SEASON_PLAYOFF_SPOTS, owners.length);
+  const size = Math.pow(2, Math.ceil(Math.log2(spots))), byes = size - spots;
+  const rem = simRemaining(year), sd = leagueScoreStdDev(year);
+  const mean = {}, sds = {};
+  owners.forEach(id=>{ mean[id] = teamBaseMean(id, year); sds[id] = teamScoreStdDev(id, year); });
+  const base = {}; computeCurrentStandings(year).forEach(r=>{ base[r.owner] = {w:r.w, l:r.l, pf:r.pf}; });
+  owners.forEach(id=>{ if(!base[id]) base[id] = {w:0,l:0,pf:0}; });
+  const seed = {}, champ = {}, wins = {}, last = {};
+  owners.forEach(id=>{ seed[id] = new Array(spots).fill(0); champ[id]=0; wins[id]=0; last[id]=0; });
+  for(let s=0;s<sims;s++){
+    const rec = {}; owners.forEach(id=>{ rec[id] = {w:base[id].w, l:base[id].l, pf:base[id].pf}; });
+    rem.forEach(fw=>fw.g.forEach(([tA,tB],gi)=>{
+      const a = ownerForTeam(year,tA), b = ownerForTeam(year,tB); if(!a||!b||!rec[a]||!rec[b]) return;
+      const f = forced[fw.w+'-'+gi];
+      let sA = Math.max(30, randNormal(mean[a]||110, sds[a]||sd)), sB = Math.max(30, randNormal(mean[b]||110, sds[b]||sd));
+      if(f==='A' && sA<=sB){ const t=sA; sA=sB+0.1; sB=t; } else if(f==='B' && sB<=sA){ const t=sB; sB=sA+0.1; sA=t; }
+      rec[a].pf += sA; rec[b].pf += sB;
+      if(sA>sB){ rec[a].w++; rec[b].l++; } else { rec[b].w++; rec[a].l++; }
+    }));
+    const q = selectPlayoffQualifiers(rec, spots);
+    q.forEach((id,i)=>{ seed[id][i]++; });
+    owners.forEach(id=>{ wins[id] += rec[id].w; });
+    const c = simulateBracket(q, mean, sds, sd); if(c) champ[c]++;
+  }
+  return {sims, byes, rows: owners.map(id=>({owner:id, playoff: seed[id].reduce((a,b)=>a+b,0)/sims, bye: seed[id].slice(0,byes).reduce((a,b)=>a+b,0)/sims, top: seed[id][0]/sims, title: champ[id]/sims, wins: wins[id]/sims, seeds: seed[id].map(v=>v/sims)})).sort((a,b)=>b.title-a.title||b.playoff-a.playoff)};
+}
+function seasonSimulatorHtml(){
+  const year = simYear(); if(!year) return '';
+  const rem = simRemaining(year);
+  const games = rem.map(fw=>`<div class="sim-wk"><div class="sim-wkh">Week ${fw.w}</div>${fw.g.map(([tA,tB],gi)=>{ const a=ownerForTeam(year,tA), b=ownerForTeam(year,tB); if(!a||!b) return ''; return `<label class="sim-g"><span>${currentTeamName(a)} vs ${currentTeamName(b)}</span><select onchange="simSet('${fw.w}-${gi}',this.value)"><option value="">Simulate</option><option value="A">${currentTeamName(a)} win</option><option value="B">${currentTeamName(b)} win</option></select></label>`; }).join('')}</div>`).join('');
+  return `<div id="jump-simulator" class="section-title" style="margin-top:24px">Season Simulator <span class="sub">${year} &middot; play out the rest of the schedule thousands of times</span></div>
+  <div class="card" style="padding:12px 16px">
+    ${rem.length ? `<p style="margin:0 0 8px">${rem.length} regular-season week${rem.length>1?'s remain':' remains'}. Leave a game on Simulate to let the model play it, or force a winner to see how odds move.</p>
+    <details class="sim-det"${rem.length<=2?' open':''}><summary>Pick outcomes (${rem.reduce((a,w)=>a+w.g.length,0)} games)</summary><div class="sim-games">${games}</div></details>
+    <div style="margin:10px 0"><button type="button" class="toggle-btn active" onclick="simGo()">Run 10,000 seasons</button> <button type="button" class="toggle-btn" onclick="simReset()">Reset picks</button> <span id="simStatus" class="note"></span></div>` : `<p style="margin:0">No regular-season games remain in ${year}. The odds below come from the playoff bracket model.</p><div style="margin:10px 0"><button type="button" class="toggle-btn active" onclick="simGo()">Run 10,000 seasons</button> <span id="simStatus" class="note"></span></div>`}
+    <div id="simOut"></div>
+    <p class="note" style="margin:8px 0 0">Each team scores a random game around its blended average (this season's pace and roster strength) with its own volatility, the same model behind Championship Odds. Seed grid shows the chance of finishing in each playoff seed. Team Methot is left out.</p>
+  </div>`;
+}
+function simSet(k,v){ if(v) _simForced[k]=v; else delete _simForced[k]; }
+function simReset(){ _simForced = {}; document.querySelectorAll('.sim-g select').forEach(s=>{ s.value=''; }); simGo(); }
+function simGo(){
+  const year = simYear(); if(!year || _simBusy) return;
+  _simBusy = true; const st = document.getElementById('simStatus'); if(st) st.textContent = 'Running...';
+  setTimeout(()=>{
+    try{
+      const hasPicks = Object.keys(_simForced).length>0;
+      if(!_simBase) _simBase = simRun(year, {}, 10000);
+      const res = hasPicks ? simRun(year, _simForced, 10000) : _simBase;
+      const baseBy = {}; _simBase.rows.forEach(r=>{ baseBy[r.owner]=r; });
+      const pc = v=>v>=0.995?'>99%':v<0.005?(v===0?'0%':'<1%'):Math.round(v*100)+'%';
+      const dl = (v,b)=>{ if(!hasPicks) return ''; const d = Math.round((v-b)*100); return d===0?'':` <span class="note" style="color:${d>0?'#2e7d32':'#b23b3b'}">${d>0?'+':''}${d}</span>`; };
+      const spots = res.rows[0].seeds.length;
+      const heat = v=>`background:rgba(46,125,50,${(Math.min(1,v*1.4)).toFixed(2)});color:${v>0.45?'#fff':'inherit'}`;
+      const rows = res.rows.map(r=>{ const b = baseBy[r.owner]; return `<tr><td class="team-name">${currentTeamName(r.owner)}</td><td class="num-cell">${pc(r.playoff)}${dl(r.playoff,b.playoff)}</td><td class="num-cell">${pc(r.bye)}${dl(r.bye,b.bye)}</td><td class="num-cell">${pc(r.title)}${dl(r.title,b.title)}</td><td class="num-cell">${r.wins.toFixed(1)}</td>${r.seeds.map(v=>`<td class="num-cell sim-cell" style="${heat(v)}">${v>=0.005?Math.round(v*100):''}</td>`).join('')}</tr>`; }).join('');
+      document.getElementById('simOut').innerHTML = `<div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Playoffs</th><th class="num-cell">${res.byes>0?'Bye':'#1 seed'}</th><th class="num-cell">Title</th><th class="num-cell">Proj. W</th>${Array.from({length:spots},(_,i)=>`<th class="num-cell">#${i+1}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>${hasPicks?'<p class="note" style="margin:6px 0 0">Small numbers show the change from the no-picks baseline, in points.</p>':''}`;
+      if(st) st.textContent = hasPicks ? `${Object.keys(_simForced).length} forced result${Object.keys(_simForced).length>1?'s':''}, 10,000 runs` : '10,000 runs, no forced results';
+    }catch(e){ if(st) st.textContent = 'Simulation failed: '+e.message; }
+    _simBusy = false;
+  }, 30);
+}
+
 function pagePlayoffs(){
   const years = Object.keys(MATCHUPS).map(Number);
   const year = Math.max(...years);
@@ -12421,6 +12766,7 @@ function pagePlayoffs(){
   const spots = CURRENT_SEASON_PLAYOFF_SPOTS;
   return `
   <div class="section-title" style="margin-top:6px">Playoffs <span class="sub">${year} &middot; ${spots} of ${allOwnerIdsSorted().filter(i=>i!=='rm2').length} teams qualify</span></div>
+  ${seasonSimulatorHtml()}
   <div class="section-title minor" style="margin-top:14px">Clinching Picture</div>
   <div class="card" style="padding:10px 14px">${renderClinchTableHtml(year)}</div>
   <div class="section-title" style="margin-top:24px">Bracket <span class="sub">${hasReal?'as it has played out':'projected from the standings today'}</span></div>
@@ -21106,6 +21452,12 @@ function goToPage(pageName, anchorId, subTab){
 }
 
 const FEATURE_INDEX = [
+  {label:"Storylines", page:"Home", keywords:["storylines","storyline","streaks","what is happening"]},
+  {label:"Season Simulator", page:"Playoffs", keywords:["simulator","simulate","season simulator","what if","playoff odds"]},
+  {label:"Franchise Grades", page:"History", keywords:["franchise grades","team grades","grade breakdown"]},
+  {label:"Dynasty Tracker", page:"History", keywords:["dynasty","playoff streak","title drought"]},
+  {label:"Waiver Value", page:"Transactions", subTab:"Waivers", keywords:["waiver value","best pickups","waiver skill"]},
+  {label:"Worst Beats & Best Steals", page:"Analytics", keywords:["worst beat","best steal","unlucky loss"]},
   {label:"Player Hall of Fame", page:"History", subTab:"Hall of Fame", keywords:["hall of fame","hof","inducted","ballot"]},
   {label:"Season Awards", page:"History", subTab:"Season Awards", keywords:["awards","player of the year","all-league"]},
   {label:"Trades", page:"Transactions", keywords:["trade","trades","trade partner map"]},
@@ -21464,6 +21816,7 @@ const AH_FEATURES = [
   {key:'odds',    icon:'odds',     title:'Playoff Odds by Start', blurb:'Enter a record after any number of weeks, like 1-0 or 0-2, and see how often teams that started that way made the playoffs.',               years:false, secs:[['jump-oddscalc','Playoff Odds by Start']]},
   {key:'whatif',  icon:'trade',    title:'Schedule What-If',  blurb:'Replay a season on any other team\'s schedule and see which records came from the schedule and which from the team.', years:false, secs:[['jump-whatif','Schedule What-If']]},
   {key:'slotcurve', icon:'draft',  title:'Draft Position Curve', blurb:'Where each draft slot finished: every team-season as a dot, the average by slot, and how strongly slot predicts the standings.', years:false, secs:[['jump-slotcurve','Draft Position Curve']]},
+  {key:'luckgames', icon:'target', title:'Worst Beats & Best Steals', blurb:'The highest scores that still lost and the lowest scores that still won, with where each score ranked that week.', years:false, secs:[['jump-luckgames','Worst Beats & Best Steals']]},
   {key:'halves',  icon:'timeline', title:'First Half vs Second Half', blurb:'Which owners surge after the midpoint and which fade, by win percentage and points per game across every season.', years:false, secs:[['jump-halves','First Half vs Second Half']]},
   {key:'war',     icon:'power',    title:'WAR',               blurb:'Wins above replacement for every starter and every roster, on a baseball-style scale, with team totals built up week by week.', years:false, secs:[['jump-war','Player WAR'],['jump-warteam','Team WAR']]},
   {key:'proj',    icon:'target',   title:'Projections',       blurb:"How each lineup scored against ESPN's projection, with the biggest single-game beats and misses of the season.", years:false, secs:[['jump-cs-proj','Projection Accuracy'],['jump-cs-beaters','Projection Beaters']]}
