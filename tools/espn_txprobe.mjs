@@ -37,12 +37,13 @@ for (const y of SEASONS) {
   const seen = new Map(); const bad = [];
   for (let wk = 0; wk <= 18; wk++) { const q = await call(a, `${base}?view=mTransactions2&scoringPeriodId=${wk}`); if (q.json) (q.json.transactions || []).forEach(t => { if (!seen.has(t.id)) seen.set(t.id, { ...t, _wk: wk }); }); else bad.push(wk + ':' + q.note); await sleep(250); }
   out.push(`- C per week 0-18, no filter: ${seen.size} txns; ${tally([...seen.values()])}${bad.length ? '; failed ' + bad.join(' ') : ''}`);
-  // D: activity feed (the page ESPN shows as Recent Activity)
-  const filt = { topics: { filterType: { value: ['ACTIVITY_TRANSACTIONS'] }, limit: 1000, limitPerMessageSet: { value: 1000 }, offset: 0, sortMessageDate: { sortPriority: 1, sortAsc: false }, sortFor: { sortPriority: 2, sortAsc: false }, filterIncludeMessageTypeIds: { value: [178, 180, 179, 239, 181, 244] } } };
-  r = await call(a, `${base}?view=kona_league_communication`, { 'x-fantasy-filter': JSON.stringify(filt) });
+  // D: activity feed (Recent Activity) lives under /communication/
+  const filt = { topics: { filterType: { value: ['ACTIVITY_TRANSACTIONS'] }, limit: 2000, limitPerMessageSet: { value: 2000 }, offset: 0, sortMessageDate: { sortPriority: 1, sortAsc: false }, sortFor: { sortPriority: 2, sortAsc: false } } };
+  r = await call(a, `${base}/communication/?view=kona_league_communication`, { 'x-fantasy-filter': JSON.stringify(filt) });
   const topics = r.json && r.json.topics || [];
-  const mt = {}; topics.forEach(t => (t.messages || []).forEach(m => { mt[m.messageTypeId] = (mt[m.messageTypeId] || 0) + 1; }));
+  const mt = {}, sample = {}; topics.forEach(t => (t.messages || []).forEach(m => { mt[m.messageTypeId] = (mt[m.messageTypeId] || 0) + 1; if (!sample[m.messageTypeId]) sample[m.messageTypeId] = { ...m, _topicDate: t.date }; }));
   out.push(`- D activity feed: ${r.json ? topics.length + ' topics; message types ' + JSON.stringify(mt) : r.note}`);
+  Object.entries(sample).forEach(([k, m]) => out.push(`  - D sample type ${k}: ${JSON.stringify(m).slice(0, 330)}`));
   // trade-looking samples from A/C
   const trade = [...seen.values()].filter(t => /TRADE/.test(t.type || '')).slice(0, 3);
   out.push(`- Trade-type records in C: ${[...seen.values()].filter(t => /TRADE/.test(t.type || '')).length}`);
@@ -54,7 +55,7 @@ for (const y of SEASONS) {
   tr.slice(0, 0).forEach(t => out.push(`  - ${t.type}/${t.status} id=${short(t.id)} rel=${short(t.relatedTransactionId)} sp=${t.scoringPeriodId} prop=${t.proposedDate ? new Date(t.proposedDate).toISOString().slice(0, 10) : '-'} proc=${t.processDate ? new Date(t.processDate).toISOString().slice(0, 10) : '-'} items=${(t.items || []).length} team=${t.teamId} ${(t.items || []).slice(0, 2).map(i => i.fromTeamId + '>' + i.toTeamId + ':' + i.playerId).join(' ')}`));
   // F: each TRADE_ACCEPT and the proposal it points at (any status); G: item types per record type
   const byId = new Map([...seen.values()].map(t => [t.id, t]));
-  [...seen.values()].filter(t => t.type === 'TRADE_ACCEPT').forEach(t => { const pr = byId.get(t.relatedTransactionId);
+  [...seen.values()].filter(t => t.type === 'TRADE_ACCEPT').slice(0, 0).forEach(t => { const pr = byId.get(t.relatedTransactionId);
     out.push(`  - F accept ${short(t.id)} ${t.status} sp=${t.scoringPeriodId} date=${t.proposedDate ? new Date(t.proposedDate).toISOString().slice(0, 10) : '-'} -> proposal ${pr ? pr.type + '/' + pr.status + ' items=' + (pr.items || []).length + ' teams=' + [...new Set((pr.items || []).flatMap(i => [i.fromTeamId, i.toTeamId]))].join(',') : 'NOT FOUND'}`); });
   const it = {}; [...seen.values()].forEach(t => { const k = t.type; (t.items || []).forEach(i => { it[k] = it[k] || {}; it[k][i.type] = (it[k][i.type] || 0) + 1; }); });
   out.push(`- G item types per record type: ${JSON.stringify(it)}`);
