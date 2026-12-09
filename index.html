@@ -10934,6 +10934,35 @@ function askEntities(q){
   const ids = []; found.forEach(f=>{ if(!ids.includes(f.id)) ids.push(f.id); });
   return ids;
 }
+
+// ---- Ask the League: extra data sources (player scoring, projections, odds, bench, injuries, acquisition) ----
+let _askPlayerIdx = null;
+function askPlayerRows(){
+  if(_askPlayerIdx) return _askPlayerIdx;
+  const rows = [];
+  Object.keys(PLAYER_SCORES).map(Number).sort((a,b)=>a-b).forEach(y=>{
+    const wks = PLAYER_SCORES[y];
+    Object.keys(wks).map(Number).sort((a,b)=>a-b).forEach(w=>Object.keys(wks[w]).forEach(team=>{
+      const o = ownerForTeam(y,team); if(!o || o==='rm2') return;
+      wks[w][team].forEach(p=>{ if(p.pts==null) return; rows.push({y,w,o,n:p.name,k:_askNorm(p.name),pos:p.pos,pts:p.pts,bench:!!p.bench}); });
+    }));
+  });
+  return (_askPlayerIdx = rows);
+}
+let _askPlayerNames = null;
+function askFindPlayer(q){
+  if(!_askPlayerNames){ const m = new Map(); askPlayerRows().forEach(r=>{ if(!m.has(r.k)) m.set(r.k,r.n); }); _askPlayerNames = [...m.entries()].filter(([k])=>k.length>=7).sort((a,b)=>b[0].length-a[0].length); }
+  const nq = ' '+_askNorm(q)+' ';
+  for(const [k,n] of _askPlayerNames){ if(nq.includes(' '+k+' ')) return {k,n}; }
+  return null;
+}
+function askLatestOdds(){
+  if(typeof ODX==="undefined" || !ODX) return null;
+  const ys = Object.keys(ODX).map(Number).sort((a,b)=>b-a); if(!ys.length) return null;
+  const wk = Object.keys(ODX[ys[0]]).map(Number).sort((a,b)=>b-a); if(!wk.length) return null;
+  return {year:ys[0], week:wk[0], data:ODX[ys[0]][wk[0]]};
+}
+
 function askRunQuestion(q){
   const raw = String(q||'').trim();
   const t = ' '+raw.toLowerCase().replace(/[?!.]+$/,'')+' ';
@@ -10960,6 +10989,103 @@ function askRunQuestion(q){
   const nM = t.match(/(?:top|bottom|lowest|highest|best|worst|fewest)\s*(\d{1,2})\b|\b(\d{1,2})\s+(?:lowest|highest|best|worst|fewest|top)/);
   const listN = nM ? Math.min(25, +(nM[1]||nM[2])) : 5;
   const allPlayYear = y=>{ const rec = {}; (MATCHUPS[y]||[]).filter(w=>!w.playoff).forEach(wk=>{ const sc = []; wk.g.forEach(([a,sa,b,sb])=>{ const oa = ownerForTeam(y,a), ob = ownerForTeam(y,b); if(oa&&sa!=null) sc.push([oa,sa]); if(ob&&sb!=null) sc.push([ob,sb]); }); sc.forEach(([o,s])=>{ const r = rec[o] = rec[o]||{w:0,l:0,t:0}; sc.forEach(([o2,s2])=>{ if(o2===o) return; if(s>s2) r.w++; else if(s<s2) r.l++; else r.t++; }); }); }); return rec; };
+
+  // ================= third expansion: players, projections, odds, bench, sources, injuries =================
+  const _lgY = (typeof LGX!=="undefined" && LGX) ? Object.keys(LGX).map(Number).sort((a,b)=>b-a)[0] : null;
+  const _posM = t.match(/\b(qbs?|rbs?|wrs?|tes?|ks|kickers?|quarterbacks?|running backs?|wide receivers?|tight ends?|d\/st|defenses?)\b/);
+  const _posKey = _posM ? ({qb:'QB',qbs:'QB',quarterback:'QB',quarterbacks:'QB',rb:'RB',rbs:'RB','running back':'RB','running backs':'RB',wr:'WR',wrs:'WR','wide receiver':'WR','wide receivers':'WR',te:'TE',tes:'TE','tight end':'TE','tight ends':'TE',k:'K',ks:'K',kicker:'K',kickers:'K','d/st':'D/ST',defense:'D/ST',defenses:'D/ST'})[_posM[1]] : null;
+  // a named player: points scored for each owner
+  { const pl = askFindPlayer(raw);
+    if(pl && /(points|scored|score|how (many|much)|stats|production|best game|started|owned|had him|rostered)/.test(t) && !/(draft|traded|trade)/.test(t)){
+      const rs = askPlayerRows().filter(r=>r.k===pl.k && (!year||r.y===year));
+      if(rs.length){
+        const by = {}; rs.forEach(r=>{ const b = by[r.o] = by[r.o]||{st:0,g:0,bp:0,best:null}; if(r.bench){ b.bp+=r.pts; } else { b.st+=r.pts; b.g++; if(!b.best||r.pts>b.best.pts) b.best=r; } });
+        const list = Object.keys(by).sort((a,b)=>by[b].st-by[a].st);
+        const tot = list.reduce((a,o)=>a+by[o].st,0), gm = list.reduce((a,o)=>a+by[o].g,0);
+        return out(`<b>${pl.n}</b> has scored <b>${f1(tot)}</b> points in starting slots across ${gm} starts${year?' in '+year:''}.`, table(['Owner','Started pts','Starts','Best start','Bench pts'], list.map(o=>[nm(o),f1(by[o].st),by[o].g,by[o].best?`${f1(by[o].best.pts)} (${by[o].best.y} wk ${by[o].best.w})`:'&mdash;',f1(by[o].bp)])), 'Counts weeks with box-score data. Team Methot is left out.');
+      }
+    } }
+  // top scorers (players), optionally by owner, year, position
+  if(/(top|best|leading|highest|most).*(scorer|scorers|player|players|starter|starters|rb|wr|qb|te|kicker|defense)|which player.*(most|scored)|player.*(most points|scored the most)/.test(t) && !/(single|game|week|performance)/.test(t) && !/(draft|pick|trade|team|owner|season record|win)/.test(t.replace(/\bplayers? on\b/,'')) || (/(who is|who was|who has).*(best|top).*(player|scorer)/.test(t))){
+    const rs = askPlayerRows().filter(r=>!r.bench && (!year||r.y===year) && (!oneEnt||r.o===oneEnt) && (!_posKey||r.pos===_posKey));
+    if(rs.length){
+      const m = {}; rs.forEach(r=>{ const k = r.k+'|'+r.y; const e = m[k] = m[k]||{n:r.n,y:r.y,pos:r.pos,pts:0,g:0,owners:new Set()}; e.pts+=r.pts; e.g++; e.owners.add(r.o); });
+      const list = Object.values(m).sort((a,b)=>b.pts-a.pts).slice(0,listN);
+      return out(`Top started-points ${year?'in '+year+' ':''}${_posKey?'at '+_posKey+' ':''}${oneEnt?'for '+nm(oneEnt)+' ':''}: <b>${list[0].n}</b> with <b>${f1(list[0].pts)}</b> (${list[0].y}).`, table(['Player','Pos','Season','Started pts','Starts','Owner(s)'], list.map(e=>[e.n,e.pos,e.y,f1(e.pts),e.g,[...e.owners].map(nm).join(', ')])), 'Points a player scored while in a starting slot. Team Methot is left out.');
+    }
+  }
+  // best single player game
+  if(/(best|highest|biggest|top|most).*(player|individual).*(game|week|performance|score)|(best|highest|biggest).*(game|week|performance) by a (player|rb|wr|qb|te)/.test(t)){
+    const rs = askPlayerRows().filter(r=>!r.bench && (!year||r.y===year) && (!oneEnt||r.o===oneEnt) && (!_posKey||r.pos===_posKey)).sort((a,b)=>b.pts-a.pts).slice(0,listN);
+    if(rs.length) return out(`Best single game by a started player${year?' in '+year:''}: <b>${rs[0].n}</b> with <b>${f1(rs[0].pts)}</b> for ${nm(rs[0].o)} (${rs[0].y} week ${rs[0].w}).`, table(['Player','Pos','Points','Owner','Game'], rs.map(r=>[r.n,r.pos,f1(r.pts),nm(r.o),`${r.y} wk ${r.w}`])));
+  }
+  // projections vs actual
+  if(/\b(project|projected|projection|projections)\b|beat (the )?(espn|projection)|espn.?s? (forecast|number)/.test(t) && _lgY && typeof projAccuracyData==='function'){
+    const d = projAccuracyData(year && LGX[year] ? year : _lgY); const rows = Object.keys(d).filter(ex).map(o=>{ const a = d[o]; if(!a.length) return null; const diff = a.reduce((s,r)=>s+(r.act-r.proj),0);
+      return {o,n:a.length,diff,per:diff/a.length,beat:a.filter(r=>r.act>r.proj).length}; }).filter(Boolean);
+    if(rows.length){
+      const y0 = year && LGX[year] ? year : _lgY;
+      if(oneEnt){ const r = rows.find(x=>x.o===oneEnt); if(r) return out(`${nm(oneEnt)} has beaten ESPN's projection in <b>${r.beat} of ${r.n}</b> games in ${y0}, averaging <b>${r.per>=0?'+':''}${f1(r.per)}</b> points a game against the projection.`); }
+      const worst = /(worst|miss|under|below|disappoint|fall short|least)/.test(t) && !/(best|most|beat)/.test(t);
+      rows.sort((a,b)=>worst?a.per-b.per:b.per-a.per);
+      return out(`${worst?'Furthest below':'Most above'} ESPN's projection in ${y0}: <b>${nm(rows[0].o)}</b>, averaging ${rows[0].per>=0?'+':''}${f1(rows[0].per)} a game.`, table(['Team','Avg vs proj','Total vs proj','Games beat','Games'], rows.map(r=>[nm(r.o),(r.per>=0?'+':'')+f1(r.per),(r.diff>=0?'+':'')+f1(r.diff),r.beat,r.n])), `Uses ESPN's team projection for each week it was recorded (${y0}).`);
+    }
+  }
+  // playoff, bye and title odds
+  if(/\b(odds|chances?|probability|probabilities|clinch|projected wins|bye|first.?round bye|favorite to win|favourite)\b/.test(t) && !/(upset|beaten|bye week of)/.test(t)){
+    const od = askLatestOdds();
+    if(od){
+      const pc = v=>(v>=0.995?'>99%':v<0.005?(v>0?'<1%':'0%'):Math.round(v*100)+'%');
+      const keys = Object.keys(od.data).filter(ex);
+      if(oneEnt && od.data[oneEnt]){ const r = od.data[oneEnt]; return out(`After week ${od.week} of ${od.year}, ${nm(oneEnt)} has a <b>${pc(r.p)}</b> chance to make the playoffs, <b>${pc(r.b)}</b> for a first-round bye and <b>${pc(r.t)}</b> to win the title, with ${f1(r.w)} projected wins.`, '', 'From the weekly season simulation (thousands of simulated finishes).'); }
+      const sortKey = /\bbye\b/.test(t) ? 'b' : /(playoff|make|clinch)/.test(t) && !/(title|champion|win it all|favorite|favourite)/.test(t) ? 'p' : 't';
+      keys.sort((a,b)=>od.data[b][sortKey]-od.data[a][sortKey]);
+      const lab = {t:'title',b:'first-round bye',p:'playoff'}[sortKey];
+      return out(`Best ${lab} odds after week ${od.week} of ${od.year}: <b>${nm(keys[0])}</b> at ${pc(od.data[keys[0]][sortKey])}.`, table(['Team','Playoffs','Bye','Title','Proj. wins'], keys.map(o=>[nm(o),pc(od.data[o].p),pc(od.data[o].b),pc(od.data[o].t),f1(od.data[o].w)])), 'From the weekly season simulation (thousands of simulated finishes).');
+    }
+  }
+  // bench points and lineup efficiency
+  if(/\b(bench|benched|optimal|efficien\w*|best possible lineup|perfect lineup|lineup (mistakes?|decisions?)|left on the bench|set(ting)? (their|the) lineup)\b/.test(t) && !/(bench).*(player|who)/.test(t)){
+    const yrs = year ? [year] : undefined; const be = benchPointsLeftByOwner(yrs).filter(r=>ex(r.owner));
+    if(be.length){
+      const pct = r=>(100*r.actual/r.optimal);
+      if(oneEnt){ const r = be.find(x=>x.owner===oneEnt); if(r) return out(`${nm(oneEnt)} started <b>${f1(pct(r))}%</b> of its best possible points${year?' in '+year:''}, leaving <b>${f1(r.leftPerWeek)}</b> points a week on the bench (rank ${be.findIndex(x=>x.owner===oneEnt)+1} of ${be.length} by total points left).`); }
+      const best = !/(worst|most|bad|terrible|costly|waste)/.test(t);
+      const rows = be.slice().sort((a,b)=>best?a.leftPerWeek-b.leftPerWeek:b.leftPerWeek-a.leftPerWeek);
+      return out(`${best?'Most efficient lineups':'Most points left on the bench'}${year?' in '+year:''}: <b>${nm(rows[0].owner)}</b>, ${f1(rows[0].leftPerWeek)} a week.`, table(['Team','Started %','Left per week','Total left','Weeks'], rows.map(r=>[nm(r.owner),f1(pct(r))+'%',f1(r.leftPerWeek),f1(r.left),r.weeks])), 'Compares started points with the best lineup possible from the same roster, position by position.');
+    }
+  }
+  // where points came from: draft, waiver, trade
+  if(/(points|production|scoring).*(from|via|by).*(draft|waiver|free agent|trade|pickups?)|(draft|waiver|trade).*(points|production)|who (relies|relied|depends) on (the )?(draft|waiver|trade)|(best|most).*(waiver|pickups?).*(points|production)/.test(t) && _lgY && typeof pointsBySourceData==='function'){
+    const y0 = year && PLAYER_SCORES[year] ? year : _lgY; const d = pointsBySourceData(y0);
+    if(d){ const rows = Object.keys(d.owners).filter(ex).map(o=>{ const r = d.owners[o]; return {o,...r,tot:r.draft+r.add+r.trade+r.other}; }).filter(r=>r.tot>0);
+      const key = /(trade)/.test(t) ? 'trade' : /(draft)/.test(t) ? 'draft' : 'add'; const lab = {trade:'trades',draft:'the draft',add:'waivers and free agents'}[key];
+      rows.sort((a,b)=>b[key]-a[key]);
+      if(oneEnt){ const r = rows.find(x=>x.o===oneEnt); if(r) return out(`${nm(oneEnt)}'s starters in ${y0}: <b>${Math.round(100*r.draft/r.tot)}%</b> of points from the draft, <b>${Math.round(100*r.add/r.tot)}%</b> from waivers and free agents, <b>${Math.round(100*r.trade/r.tot)}%</b> from trades.`); }
+      return out(`Most started points from ${lab} in ${y0}: <b>${nm(rows[0].o)}</b> with ${Math.round(rows[0][key])}.`, table(['Team','Draft','Waiver / FA','Trade'], rows.map(r=>[nm(r.o),Math.round(r.draft),Math.round(r.add),Math.round(r.trade)])), 'Started points only, grouped by how the owner last acquired each player.'); }
+  }
+  // roster construction: position shares
+  if(/(position (share|breakdown|mix|split)|roster (build|construction)|rely|relies|reliant|depend|heavy|(share|percent|percentage) of (their |its )?points)/.test(t) && _lgY && typeof rosterConstructionData==='function'){
+    const y0 = year && PLAYER_SCORES[year] ? year : _lgY; const d = rosterConstructionData(y0);
+    if(d){ const owners = Object.keys(d.by).filter(ex);
+      if(oneEnt && d.by[oneEnt]){ const b = d.by[oneEnt]; const rows = d.poss.map(p=>[p,f1(b.pos[p]||0),f1(100*(b.pos[p]||0)/b.tot)+'%']); return out(`${nm(oneEnt)}'s ${y0} starting points by position:`, table(['Position','Points','Share'], rows)); }
+      if(_posKey && d.poss.includes(_posKey)){ const rows = owners.map(o=>({o,sh:(d.by[o].pos[_posKey]||0)/d.by[o].tot,pts:d.by[o].pos[_posKey]||0})).sort((a,b)=>b.sh-a.sh);
+        return out(`Biggest ${_posKey} share of starting points in ${y0}: <b>${nm(rows[0].o)}</b> at ${f1(100*rows[0].sh)}%.`, table(['Team','Share','Points'], rows.map(r=>[nm(r.o),f1(100*r.sh)+'%',f1(r.pts)]))); }
+    }
+  }
+  // injuries and byes on the latest roster snapshot
+  if(/\b(injur\w*|hurt|questionable|doubtful|out for|on ir|injured reserve|bye week|byes?)\b/.test(t) && _lgY && LGX[_lgY] && LGX[_lgY].rosters){
+    const b = LGX[_lgY]; const w = Object.keys(b.rosters).map(Number).sort((x,y)=>y-x)[0]; const snap = b.rosters[w]; const byes = b.byes||{};
+    if(!(MATCHUPS[_lgY]||[]).some(x=>x.w===w)){
+      const SEV = {OUT:3,INJURY_RESERVE:3,SUSPENSION:3,DOUBTFUL:2,QUESTIONABLE:1};
+      const rows = Object.keys(snap).map(id=>{ const o = lgxOwner(_lgY,id); const st = snap[id].filter(p=>!p.bench); const hurt = st.filter(p=>p.inj&&SEV[p.inj]); const onBye = st.filter(p=>byes[p.pro]===w);
+        return {o,hurt,onBye,score:hurt.reduce((s,p)=>s+SEV[p.inj],0)+3*onBye.length}; }).filter(r=>r.o&&ex(r.o));
+      const line = r=>[...r.hurt.map(p=>`${p.n} (${p.pos}, ${String(p.inj).replace('INJURY_RESERVE','IR').toLowerCase()})`),...r.onBye.map(p=>`${p.n} (${p.pos}, bye)`)].join('; ')||'none';
+      if(oneEnt){ const r = rows.find(x=>x.o===oneEnt); if(r) return out(`Starters for ${nm(oneEnt)} in week ${w} with an injury tag or a bye: ${line(r)}.`); }
+      rows.sort((a,b)=>b.score-a.score);
+      return out(`Most injury and bye trouble in week ${w}: <b>${nm(rows[0].o)}</b>.`, table(['Team','Starters affected'], rows.filter(r=>r.score>0).map(r=>[nm(r.o),line(r)])), 'From the latest ESPN roster snapshot, starters only.');
+    }
+  }
   // luck
   if(/\b(luck|lucky|unlucky|luckiest|unluckiest|fluke|robbed|got screwed|screwed)\b/.test(t) && !/(loss|lost|win|won)\b.*\b(points|score)/.test(t)){
     const rows = []; years.filter(y=>!year||y===year).forEach(y=>allOwners.forEach(id=>{ if(oneEnt&&id!==oneEnt) return; const r = luckRating(id,y); if(r.actualW==null) return; rows.push({y,id,luck:r.luck,w:r.actualW,xw:r.xW,g:r.xW+r.xL}); }));
@@ -11114,7 +11240,7 @@ function askRunQuestion(q){
   }
   // what can you do
   if(/(what can (you|i)|help|what do you know|what (kind|type) of|capabilit)/.test(t) && !oneEnt){
-    return out('Here is what I can answer from the league data:', `<ul class="ask-caps"><li>Records, titles, finishes, droughts and team names for any team</li><li>Head-to-head series and side-by-side comparisons ("Team Tully vs Team Moore", "compare Keim and Campbell")</li><li>Streaks, blowouts, close games, high and low scores, by league, team, year or week</li><li>Drafts: who held a pick, what a team took, who drafted a player, and where a player went in trades</li><li>Best and worst seasons, average finish, last-place finishes, playoff appearances</li><li>Luck ("unluckiest season"), all-play records, point differential, consistency, close games and upsets</li><li>Top-N lists of scores with team, year, week and playoff filters ("10 lowest scores in 2024"), and combined-score games</li><li>Playoff fields and seeds, runner-ups, current streaks, schedules, last week's scores and league scoring by year</li><li>Team and draft grades, draft picks by position, trades, hometowns and who lives where</li></ul>`);
+    return out('Here is what I can answer from the league data:', `<ul class="ask-caps"><li>Records, titles, finishes, droughts and team names for any team</li><li>Players: how many points a named player scored and for whom, top scorers by position, best single games</li><li>ESPN projections, playoff, bye and title odds, injuries and byes, bench points and lineup efficiency</li><li>Where a team's points came from (draft, waivers, trades) and its position mix</li><li>Head-to-head series and side-by-side comparisons ("Team Tully vs Team Moore", "compare Keim and Campbell")</li><li>Streaks, blowouts, close games, high and low scores, by league, team, year or week</li><li>Drafts: who held a pick, what a team took, who drafted a player, and where a player went in trades</li><li>Best and worst seasons, average finish, last-place finishes, playoff appearances</li><li>Luck ("unluckiest season"), all-play records, point differential, consistency, close games and upsets</li><li>Top-N lists of scores with team, year, week and playoff filters ("10 lowest scores in 2024"), and combined-score games</li><li>Playoff fields and seeds, runner-ups, current streaks, schedules, last week's scores and league scoring by year</li><li>Team and draft grades, draft picks by position, trades, hometowns and who lives where</li></ul>`);
   }
   // player lookups: drafts and trades
   if(!/(trade)/.test(t) || true){
@@ -11412,7 +11538,7 @@ function askRunQuestion(q){
   }
   return {html:`<p class="ask-lead">I could not match that to a question the data can answer.</p><p class="note">Name a team or owner and ask about its record, titles, trades, streaks, or when it last scored over or under a number. Or ask about league-wide highs and lows, blowouts, close games, titles by year, or head-to-head series. Ask "what can you ask" for the full list, or use the Finder for exact filters.</p>`};
 }
-const ASK_EXAMPLES = ["When did Team Keim last score under 90?","Who has the most titles?","Highest score ever","Team Tully vs Team Moore","Longest win streak","Who finished last in 2025?","Who had the first pick in 2025?","Who has beaten Team Campbell the most?","Best season ever","Unluckiest season ever","10 lowest scores","Who has the best all-play record?","What can you ask?"];
+const ASK_EXAMPLES = ["When did Team Keim last score under 90?","Who has the most titles?","Highest score ever","Team Tully vs Team Moore","Longest win streak","Who finished last in 2025?","Who had the first pick in 2025?","Who has beaten Team Campbell the most?","Best season ever","Unluckiest season ever","10 lowest scores","Who has the best all-play record?","Who has the best title odds?","Top scorer at RB in 2026","Who leaves the most points on the bench?","Who beats ESPN's projection most?","What can you ask?"];
 function askLeagueRun(q){
   const inp = document.getElementById('askInput'), log = document.getElementById('askLog'); if(!inp||!log) return;
   const v = (q!=null ? q : inp.value).trim(); if(!v) return;
