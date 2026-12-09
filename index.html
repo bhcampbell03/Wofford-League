@@ -8300,42 +8300,44 @@ function computeTeamTradeLeaderboard(){
   return owners.map(id=>teamTradeSummary(id, null)).filter(r=>r.trades>0).sort((a,b)=>b.netValue-a.netValue);
 }
 
-// Parses "Player Name (TEAM POS)" trade-sheet labels into {name,pos} for
-// the Site Model -- returns null for anything the model can't price (a
-// draft pick, a K/D-ST, or a label that doesn't match the pattern), which
-// the grader below simply leaves out of both sides' totals rather than
-// treating as a zero.
-function parseTradeAssetLabel(raw){
-  const m = String(raw).match(/^(.+?)\s\([A-Z]{2,4}\s([A-Z\/]+)\)$/);
-  if(!m) return null;
-  const pos = m[2];
-  if(pos!=="QB" && pos!=="RB" && pos!=="WR" && pos!=="TE") return null;
-  return {name: m[1].trim(), pos};
-}
-
-// Grades a trade by TODAY's Site Model dynasty value rather than points
-// scored since the trade -- "if we valued this deal using what we know
-// now, who got the better return." Draft picks and anything the model
-// can't price are left out of both totals, so a pick-heavy trade isn't
-// penalized just for including picks the model has no way to value.
-function gradeTradeByValue(t){
-  function sideValue(names){
-    let total = 0, priced = 0;
-    (names||[]).forEach(raw=>{
-      const parsed = parseTradeAssetLabel(raw);
-      if(!parsed) return;
-      total += tradeCalcSiteValue(parsed.name, parsed.pos);
-      priced++;
-    });
-    return {total, priced};
+// Trade Grades: points since the trade, with each traded player's production
+// BEFORE the trade counted as part of what he was worth at the time. This is a
+// redraft league, so no dynasty value is involved -- only started points above
+// replacement (PAR) from gradeTrade().
+//   An asset's worth = PAR he scored for the team that got him after the trade
+//   (while that team kept him, started weeks only) + TRADE_PRE_WEIGHT x the PAR
+//   he had already scored that same season before the trade.
+//   GAVE UP = worth of the players a team sent away. A star who had been
+//   carrying a roster costs more to give away than one who was already cold,
+//   and a player who was cold before and booms after the deal shows up on the
+//   "after" side.
+//   GOT = worth of the players a team received, same formula.
+//   NET = GOT - GAVE UP, so one side's Net is the other's with the sign flipped.
+// Pre-trade weeks are the same season's started weeks before the week the
+// trade took effect (earlier seasons don't count in redraft). Picks are ignored.
+const TRADE_PRE_WEIGHT = 0.5;
+function tradePrePar(raw, year, startWk){
+  const r = tradeRowsFor(raw); if(!r) return 0;
+  let par = 0;
+  for(const x of r.rows){
+    if(x.year<year) continue;
+    if(x.year>year || x.wk>=startWk) break;
+    if(x.bench || x.pts==null) continue;
+    const line = tradeWeekRepl(x.year, x.wk)[x.pos]; if(line==null) continue;
+    par += x.pts - line;
   }
-  const aGave = sideValue(t.sentA);
-  const bGave = sideValue(t.sentB);
-  if(aGave.priced + bGave.priced === 0) return null; // nothing in this trade the model can price
+  return par;
+}
+function gradeTradeByPoints(t){
+  const g = gradeTrade(t); if(!g) return null;
+  const preA = (t.sentA||[]).reduce((n,raw)=>n+tradePrePar(raw,t.year,g.startWeek),0);
+  const preB = (t.sentB||[]).reduce((n,raw)=>n+tradePrePar(raw,t.year,g.startWeek),0);
+  // A sent sentA (now producing bRecvPar for B) and got sentB (producing aRecvPar for A)
+  const aGave = g.bRecvPar + TRADE_PRE_WEIGHT*preA, aGot = g.aRecvPar + TRADE_PRE_WEIGHT*preB;
   return {
-    aReceivedValue: bGave.total, aPriced: bGave.priced,
-    bReceivedValue: aGave.total, bPriced: aGave.priced,
-    aDiff: bGave.total - aGave.total, bDiff: aGave.total - bGave.total
+    aGot, aGave, aNet:aGot - aGave,
+    bGot:aGave, bGave:aGot, bNet:aGave - aGot,
+    startWeek:g.startWeek, inProgress:g.inProgress
   };
 }
 
@@ -8408,27 +8410,35 @@ function renderGMRiskArchetypeHtml(){
 
 function renderTradeValueGradeHtml(){
   const graded = TRADES.map(t=>{
-    const grade = gradeTradeByValue(t);
-    if(!grade) return null;
-    const aWon = grade.aDiff >= grade.bDiff;
-    return {
-      t, margin: Math.abs(grade.aDiff),
-      winner: aWon ? t.teamA : t.teamB, winnerValue: aWon ? grade.aReceivedValue : grade.bReceivedValue,
-      loser: aWon ? t.teamB : t.teamA, loserValue: aWon ? grade.bReceivedValue : grade.aReceivedValue
-    };
+    const g = gradeTradeByPoints(t);
+    if(!g) return null;
+    const aWon = g.aNet >= g.bNet;
+    const w = aWon ? {o:t.teamA, recv:g.aGot, gave:g.aGave, net:g.aNet} : {o:t.teamB, recv:g.bGot, gave:g.bGave, net:g.bNet};
+    const l = aWon ? {o:t.teamB, recv:g.bGot, gave:g.bGave, net:g.bNet} : {o:t.teamA, recv:g.aGot, gave:g.aGave, net:g.aNet};
+    return {t, w, l, margin:Math.abs(g.aNet-g.bNet), inProgress:g.inProgress};
   }).filter(Boolean).sort((a,b)=>b.margin-a.margin);
-  if(!graded.length) return `<p class="note">No trades the Site Model can price yet.</p>`;
+  if(!graded.length) return `<p class="note">No trades with weekly scoring on file yet.</p>`;
+  const sg = v=>(v>0?'+':v<0?'\u2212':'')+Math.abs(v).toFixed(1);
+  const cell = (v,cls)=>`<td class="num-cell ${cls||''}">${v.toFixed(1)}</td>`;
   return `
     <div class="table-wrap">
-    <table class="sortable">
-      <thead><tr><th>Date</th><th>Winner</th><th class="num-cell">Received (today's value)</th><th>Other Side</th><th class="num-cell">Received (today's value)</th><th class="num-cell">Margin</th></tr></thead>
+    <table class="sortable table-compact">
+      <thead><tr>
+        <th>Date</th><th>Winner</th>
+        <th class="num-cell" data-tip="Worth of the players the winner received: started points above replacement they scored for it after the trade, plus ${TRADE_PRE_WEIGHT} x what they had scored that season before the trade.">Got</th>
+        <th class="num-cell" data-tip="Worth of the players the winner sent away: started points above replacement they scored for their new team after the trade, plus ${TRADE_PRE_WEIGHT} x what they had scored that season before the trade.">Gave Up</th>
+        <th class="num-cell">Net</th>
+        <th>Other Side</th>
+        <th class="num-cell">Got</th><th class="num-cell">Gave Up</th><th class="num-cell">Net</th>
+        <th class="num-cell" data-tip="Winner's Net minus the other side's Net.">Margin</th>
+      </tr></thead>
       <tbody>
         ${graded.map(g=>`<tr>
-          <td>${g.t.date}</td>
-          <td class="team-name">${currentTeamName(g.winner)}</td>
-          <td class="num-cell luck-pos">${g.winnerValue.toFixed(1)}</td>
-          <td class="team-name">${currentTeamName(g.loser)}</td>
-          <td class="num-cell luck-neg">${g.loserValue.toFixed(1)}</td>
+          <td>${g.t.date||g.t.year}${g.inProgress?' <span class="note" data-tip="This trade happened this season and is still being graded.">*</span>':''}</td>
+          <td class="team-name">${currentTeamName(g.w.o)}</td>
+          ${cell(g.w.recv)}${cell(g.w.gave)}<td class="num-cell ${g.w.net>0?'luck-pos':g.w.net<0?'luck-neg':''}" style="font-weight:700">${sg(g.w.net)}</td>
+          <td class="team-name">${currentTeamName(g.l.o)}</td>
+          ${cell(g.l.recv)}${cell(g.l.gave)}<td class="num-cell ${g.l.net>0?'luck-pos':g.l.net<0?'luck-neg':''}">${sg(g.l.net)}</td>
           <td class="num-cell">${g.margin.toFixed(1)}</td>
         </tr>`).join("")}
       </tbody>
@@ -10822,9 +10832,9 @@ function pageTrades(){
     <div class="section-title">${iconSvg('trade')}Best &amp; Worst Trades <span class="sub">every side of every trade, ranked on Net Value</span></div>
     <div style="margin-bottom:24px">${renderBestWorstTradesHtml()}</div>
 
-    <div class="section-title">${iconSvg('trade')}Trade Grades (Today's Value) <span class="sub">every trade, re-priced with current Site Model dynasty value -- hindsight, not production since the deal</span></div>
+    <div class="section-title">${iconSvg('trade')}Trade Grades <span class="sub">points since the deal, with what the traded players had already done that season counted as part of the price</span></div>
     <div style="margin-bottom:8px">${renderTradeValueGradeHtml()}</div>
-    <p class="note" style="margin:0 0 24px">Different from the leaderboard above: that one tracks actual started points produced since each trade. This one re-runs every trade through today's Site Model values, as if grading it right now. Draft picks and anything the model can't price are left out of both sides rather than counted as zero.</p>
+    <p class="note" style="margin:0 0 24px">Each player is worth the started points above replacement he scored for his new team after the trade, plus half of what he had scored earlier that same season. Got = worth of the players a team received; Gave Up = worth of the players it sent away; Net = Got minus Gave Up, so the two sides always mirror each other. Giving away a player who had been carrying a roster costs more than giving away one who was already cold. Draft picks are ignored. The leaderboard above counts after-trade points only.</p>
 
     <div class="section-title">Trade Network <span class="sub">line thickness = how often that pair has traded</span></div>
     <div class="card" style="margin-bottom:24px">${renderTradeNetworkSvg()}</div>
