@@ -11041,6 +11041,55 @@ function askRunQuestion(q){
   const listN = nM ? Math.min(25, +(nM[1]||nM[2])) : 5;
   const allPlayYear = y=>{ const rec = {}; (MATCHUPS[y]||[]).filter(w=>!w.playoff).forEach(wk=>{ const sc = []; wk.g.forEach(([a,sa,b,sb])=>{ const oa = ownerForTeam(y,a), ob = ownerForTeam(y,b); if(oa&&sa!=null) sc.push([oa,sa]); if(ob&&sb!=null) sc.push([ob,sb]); }); sc.forEach(([o,s])=>{ const r = rec[o] = rec[o]||{w:0,l:0,t:0}; sc.forEach(([o2,s2])=>{ if(o2===o) return; if(s>s2) r.w++; else if(s<s2) r.l++; else r.t++; }); }); }); return rec; };
 
+  // ================= "where is ..." : a player's roster, a team's home and standing, or a page on the site =================
+  if(/\bwhere\b/.test(t) && /\bwhere\s+(is|are|was|were|can i|do i|would i|did|does|do|am i|to find|might)\b|^\s*where\b/.test(t)){
+    // a named player: which roster he is on
+    { const pl = askFindPlayer(raw);
+      if(pl){
+        const rs = askPlayerRows().filter(r=>r.k===pl.k && ex(r.o)); 
+        if(rs.length){
+          const last = rs.reduce((a,r)=>(r.y>a.y||(r.y===a.y&&r.w>a.w))?r:a, rs[0]);
+          const latestRows = askPlayerRows().reduce((a,r)=>(r.y>a.y||(r.y===a.y&&r.w>a.w))?r:a, {y:0,w:0});
+          const here = (last.y===latestRows.y && last.w===latestRows.w);
+          const slot = last.bench ? 'on the bench' : 'in the starting lineup';
+          const hist = {}; rs.forEach(r=>{ hist[r.o]=(hist[r.o]||0)+1; });
+          const histList = Object.keys(hist).sort((a,b)=>hist[b]-hist[a]).map(o=>`${nm(o)} (${hist[o]} wk)`).join(', ');
+          return out(here
+            ? `<b>${pl.n}</b> is on <b>${nm(last.o)}</b>'s roster as of ${last.y} week ${last.w}, ${slot}.`
+            : `<b>${pl.n}</b> is not on any roster in the latest data. The last team to carry him was <b>${nm(last.o)}</b> (${last.y} week ${last.w}).`,
+            '', `Teams that have rostered him: ${histList}. Box-score data only, so a player added after the latest scored week will not show yet.`);
+        }
+      }
+    }
+    // a team or owner: home city and where the team stands
+    if(oneEnt){
+      const wantsRank = /(rank|ranked|standing|standings|place|placed|stand|stands|sit|sits|seed|seeded|finish|finished)/.test(t);
+      const y0 = latestY; const tot = seasonTotalsFromGames(oneEnt,y0);
+      let stand = '';
+      if(tot){
+        const order = allOwners.filter(o=>seasonTotalsFromGames(o,y0)).sort((a,b)=>{ const A=seasonTotalsFromGames(a,y0), B=seasonTotalsFromGames(b,y0); return (B.w-A.w)||(B.pf-A.pf); });
+        const k = order.indexOf(oneEnt)+1; if(k) stand = `${nm(oneEnt)} sits <b>${ordn(k)}</b> of ${order.length} in ${y0} at ${tot.w}-${tot.l}${tot.t?'-'+tot.t:''}, with ${f1(tot.pf)} points for.`;
+      }
+      const home = (typeof TEAM_LOCATIONS!=='undefined' && TEAM_LOCATIONS[oneEnt]) ? `${ownerName(oneEnt)} (${nm(oneEnt)}) is from <b>${TEAM_LOCATIONS[oneEnt].label}</b>.` : '';
+      if(wantsRank && stand) return out(stand);
+      if(home || stand) return out([home, stand].filter(Boolean).join(' '));
+    }
+    // a page or section of the site
+    { const words = t.replace(/\bwhere\s+(is|are|can i find|can i see|do i find|do i see|would i find|would i see|to find)\b/g,' ').replace(/\b(the|a|an|my|our|section|page|tab|on|site|website)\b/g,' ').replace(/[^a-z0-9&\/ ]/g,' ').replace(/\s+/g,' ').trim();
+      if(words.length>=3 && typeof FEATURE_INDEX!=='undefined'){
+        let best = null, bestScore = 0;
+        FEATURE_INDEX.forEach(f=>{
+          const cands = [f.label.toLowerCase(), ...(f.keywords||[]).map(k=>k.toLowerCase())];
+          cands.forEach(c=>{ if(c.length<3) return; const hit = words.includes(c) || (c.split(' ').length>1 && c.split(' ').every(w=>words.includes(w))); if(hit && c.length>bestScore){ best = f; bestScore = c.length; } });
+        });
+        if(best){
+          const where = `${best.page}${best.subTab?' &rsaquo; '+best.subTab:''}`;
+          const btn = `<button type="button" class="toggle-btn" style="margin-top:6px" onclick='goToPage(${JSON.stringify(best.page)},null,${JSON.stringify(best.subTab||null)})'>Open ${best.label}</button>`;
+          return out(`<b>${best.label}</b> is on the <b>${where}</b> page.`, btn);
+        }
+      }
+    }
+  }
   // ================= third expansion: players, projections, odds, bench, sources, injuries =================
   const _lgY = (typeof LGX!=="undefined" && LGX) ? Object.keys(LGX).map(Number).sort((a,b)=>b-a)[0] : null;
   const _posM = t.match(/\b(qbs?|rbs?|wrs?|tes?|ks|kickers?|quarterbacks?|running backs?|wide receivers?|tight ends?|d\/st|defenses?)\b/);
@@ -11291,7 +11340,7 @@ function askRunQuestion(q){
   }
   // what can you do
   if(/(what can (you|i)|help|what do you know|what (kind|type) of|capabilit)/.test(t) && !oneEnt){
-    return out('Here is what I can answer from the league data:', `<ul class="ask-caps"><li>Records, titles, finishes, droughts and team names for any team</li><li>Players: how many points a named player scored and for whom, top scorers by position, best single games</li><li>ESPN projections, playoff, bye and title odds, injuries and byes, bench points and lineup efficiency</li><li>Where a team's points came from (draft, waivers, trades) and its position mix</li><li>Head-to-head series and side-by-side comparisons ("Team Tully vs Team Moore", "compare Keim and Campbell")</li><li>Streaks, blowouts, close games, high and low scores, by league, team, year or week</li><li>Drafts: who held a pick, what a team took, who drafted a player, and where a player went in trades</li><li>Best and worst seasons, average finish, last-place finishes, playoff appearances</li><li>Luck ("unluckiest season"), all-play records, point differential, consistency, close games and upsets</li><li>Top-N lists of scores with team, year, week and playoff filters ("10 lowest scores in 2024"), and combined-score games</li><li>Playoff fields and seeds, runner-ups, current streaks, schedules, last week's scores and league scoring by year</li><li>Team and draft grades, draft picks by position, trades, hometowns and who lives where</li></ul>`);
+    return out('Here is what I can answer from the league data:', `<ul class="ask-caps"><li>Records, titles, finishes, droughts and team names for any team</li><li>Where things are: a player's roster, a team's hometown and standing, or which page holds a feature</li><li>Players: how many points a named player scored and for whom, top scorers by position, best single games</li><li>ESPN projections, playoff, bye and title odds, injuries and byes, bench points and lineup efficiency</li><li>Where a team's points came from (draft, waivers, trades) and its position mix</li><li>Head-to-head series and side-by-side comparisons ("Team Tully vs Team Moore", "compare Keim and Campbell")</li><li>Streaks, blowouts, close games, high and low scores, by league, team, year or week</li><li>Drafts: who held a pick, what a team took, who drafted a player, and where a player went in trades</li><li>Best and worst seasons, average finish, last-place finishes, playoff appearances</li><li>Luck ("unluckiest season"), all-play records, point differential, consistency, close games and upsets</li><li>Top-N lists of scores with team, year, week and playoff filters ("10 lowest scores in 2024"), and combined-score games</li><li>Playoff fields and seeds, runner-ups, current streaks, schedules, last week's scores and league scoring by year</li><li>Team and draft grades, draft picks by position, trades, hometowns and who lives where</li></ul>`);
   }
   // player lookups: drafts and trades
   if(!/(trade)/.test(t) || true){
@@ -11589,7 +11638,7 @@ function askRunQuestion(q){
   }
   return {html:`<p class="ask-lead">I could not match that to a question the data can answer.</p><p class="note">Name a team or owner and ask about its record, titles, trades, streaks, or when it last scored over or under a number. Or ask about league-wide highs and lows, blowouts, close games, titles by year, or head-to-head series. Ask "what can you ask" for the full list, or use the Finder for exact filters.</p>`};
 }
-const ASK_EXAMPLES = ["When did Team Keim last score under 90?","Who has the most titles?","Highest score ever","Team Tully vs Team Moore","Longest win streak","Who finished last in 2025?","Who had the first pick in 2025?","Who has beaten Team Campbell the most?","Best season ever","Unluckiest season ever","10 lowest scores","Who has the best all-play record?","Who has the best title odds?","Top scorer at RB in 2026","Who leaves the most points on the bench?","Who beats ESPN's projection most?","What can you ask?"];
+const ASK_EXAMPLES = ["When did Team Keim last score under 90?","Who has the most titles?","Highest score ever","Team Tully vs Team Moore","Longest win streak","Who finished last in 2025?","Who had the first pick in 2025?","Who has beaten Team Campbell the most?","Best season ever","Unluckiest season ever","10 lowest scores","Who has the best all-play record?","Who has the best title odds?","Where is the Hall of Fame?","Where is Team Tully from?","Top scorer at RB in 2026","Who leaves the most points on the bench?","Who beats ESPN's projection most?","What can you ask?"];
 function askLeagueRun(q){
   const inp = document.getElementById('askInput'), log = document.getElementById('askLog'); if(!inp||!log) return;
   const v = (q!=null ? q : inp.value).trim(); if(!v) return;
@@ -21057,6 +21106,13 @@ function goToPage(pageName, anchorId, subTab){
 }
 
 const FEATURE_INDEX = [
+  {label:"Player Hall of Fame", page:"History", subTab:"Hall of Fame", keywords:["hall of fame","hof","inducted","ballot"]},
+  {label:"Season Awards", page:"History", subTab:"Season Awards", keywords:["awards","player of the year","all-league"]},
+  {label:"Trades", page:"Transactions", keywords:["trade","trades","trade partner map"]},
+  {label:"Waivers", page:"Transactions", keywords:["waiver","waivers","free agents","pickups"]},
+  {label:"Projections", page:"Analytics", keywords:["projection accuracy","projections","beat espn"]},
+  {label:"Roster Construction", page:"Current Season", keywords:["roster construction","position share","points by source"]},
+  {label:"Owner Map", page:"Franchise", keywords:["owner map","hometowns","map"]},
   {label:"Champions & Recent Winners", page:"Home", keywords:["banner","champion","winners"]},
   {label:"Wall of Shame", page:"Home", keywords:["wall of shame","last place"]},
   {label:"Season Recaps", page:"History", keywords:["recap","season by season"]},
