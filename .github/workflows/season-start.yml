@@ -1,0 +1,38 @@
+name: Season start checklist
+
+# Sept 1 to 10, every morning (about 10am ET): opens "Season YYYY start checklist" as a GitHub issue and keeps
+# the checkable items current. Items it can read from the repo tick themselves; the rest are yours. When all
+# are ticked it closes the issue. Run it by hand any time from the Actions tab.
+on:
+  schedule:
+    - cron: '41 14 1-10 9 *'
+  workflow_dispatch:
+    inputs:
+      season:
+        description: 'Season year to check (blank = this year)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: season-start
+  cancel-in-progress: false
+
+jobs:
+  checklist:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Open or update the checklist
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          FORCE: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+          SEASON: ${{ github.event.inputs.season }}
+        run: node tools/season_start.mjs

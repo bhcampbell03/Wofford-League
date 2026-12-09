@@ -1,0 +1,56 @@
+name: Gazette package
+
+# Builds gazette.md and gazette.json (standings, storylines, playoff odds, last week's results, this week's
+# matchups, the Around the Wire digest) so the weekly newsletter reads one file that is always current.
+#   Tuesday   about 7am ET, after the data refresh: recap mode, leads with last week
+#   Thursday  about 9am ET, after the data refresh: preview mode, leads with this week's matchups
+# Run it by hand from the Actions tab and pick a mode.
+on:
+  schedule:
+    - cron: '7 11 * * 2'
+    - cron: '7 13 * * 4'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'recap or preview (blank = by weekday)'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: gazette
+  cancel-in-progress: false
+
+jobs:
+  gazette:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install a headless browser
+        run: |
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Around the wire digest
+        run: node tools/make_digest.mjs
+      - name: Build the Gazette package
+        env:
+          INPUT_MODE: ${{ github.event.inputs.mode }}
+        run: |
+          MODE="$INPUT_MODE"
+          if [ -z "$MODE" ]; then if [ "$(date -u +%u)" = "2" ]; then MODE=recap; else MODE=preview; fi; fi
+          MODE="$MODE" node tools/make_gazette.mjs
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for f in gazette.md gazette.json digest.md digest.json; do [ -f "$f" ] && git add "$f"; done
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git commit -m "Gazette package"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push

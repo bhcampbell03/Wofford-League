@@ -1,0 +1,357 @@
+{
+ "mode": "recap",
+ "at": "2026-12-09T17:10:52.160Z",
+ "phase": {
+  "key": "regular",
+  "label": "Week 14 of 14",
+  "year": 2026,
+  "sentence": "The 2026 regular season has 1 week left."
+ },
+ "year": 2026,
+ "events": [
+  {
+   "title": "Week 14: lineups lock",
+   "when": "Thu, Dec 10, 8:15 PM ET"
+  },
+  {
+   "title": "Week 14: scores final",
+   "when": "Tue, Dec 15, 9:00 AM ET"
+  },
+  {
+   "title": "Playoff round 1: lineups lock",
+   "when": "Thu, Dec 17, 8:15 PM ET"
+  },
+  {
+   "title": "Playoffs begin",
+   "when": "Thu, Dec 17, 8:15 PM ET"
+  },
+  {
+   "title": "Playoff round 1: scores final",
+   "when": "Tue, Dec 22, 9:00 AM ET"
+  },
+  {
+   "title": "Playoff round 2: lineups lock",
+   "when": "Thu, Dec 24, 8:15 PM ET"
+  }
+ ],
+ "standings": [
+  {
+   "rank": 1,
+   "team": "Team Keim",
+   "w": 8,
+   "l": 5,
+   "pf": 1617.7
+  },
+  {
+   "rank": 2,
+   "team": "#TeamBen",
+   "w": 8,
+   "l": 5,
+   "pf": 1497.7
+  },
+  {
+   "rank": 3,
+   "team": "Team Tully",
+   "w": 8,
+   "l": 5,
+   "pf": 1489.6
+  },
+  {
+   "rank": 4,
+   "team": "Two-Phone Baby Him",
+   "w": 7,
+   "l": 6,
+   "pf": 1509.5
+  },
+  {
+   "rank": 5,
+   "team": "Wide Receiver U",
+   "w": 7,
+   "l": 6,
+   "pf": 1470.6
+  },
+  {
+   "rank": 6,
+   "team": "Bed Bath and Bijan",
+   "w": 7,
+   "l": 6,
+   "pf": 1437.1
+  },
+  {
+   "rank": 7,
+   "team": "Drunk Sentinel",
+   "w": 6,
+   "l": 7,
+   "pf": 1510.2
+  },
+  {
+   "rank": 8,
+   "team": "Team Moore",
+   "w": 6,
+   "l": 7,
+   "pf": 1479
+  },
+  {
+   "rank": 9,
+   "team": "Bottom Dwellers",
+   "w": 6,
+   "l": 7,
+   "pf": 1449.9
+  },
+  {
+   "rank": 10,
+   "team": "Azz n TDs",
+   "w": 6,
+   "l": 7,
+   "pf": 1441.3
+  },
+  {
+   "rank": 11,
+   "team": "OJ Simpson Fanclub",
+   "w": 5,
+   "l": 8,
+   "pf": 1597.7
+  },
+  {
+   "rank": 12,
+   "team": "Team Campbell",
+   "w": 4,
+   "l": 9,
+   "pf": 1485.6
+  }
+ ],
+ "storylines": [
+  {
+   "tag": "Skid",
+   "text": "OJ Simpson Fanclub has lost 4 in a row."
+  },
+  {
+   "tag": "Mover",
+   "text": "Drunk Sentinel climbed 4 spots to 7th after week 13."
+  },
+  {
+   "tag": "Mover",
+   "text": "Wide Receiver U climbed 4 spots to 5th after week 13."
+  },
+  {
+   "tag": "Nail-biter",
+   "text": "Two-Phone Baby Him edged Bed Bath and Bijan by 1.4 in week 13."
+  },
+  {
+   "tag": "Blowout",
+   "text": "Wide Receiver U beat Team Keim by 84.1 in week 13."
+  },
+  {
+   "tag": "Unlucky",
+   "text": "OJ Simpson Fanclub has 5 wins and scoring worth about 8.0. The schedule has not helped."
+  },
+  {
+   "tag": "Unlucky",
+   "text": "Team Campbell has 4 wins and scoring worth about 6.5. The schedule has not helped."
+  },
+  {
+   "tag": "Slider",
+   "text": "Bed Bath and Bijan fell 3 spots to 6th after week 13."
+  }
+ ],
+ "lastWeek": {
+  "week": 13,
+  "playoff": false,
+  "games": [
+   {
+    "winner": "Team Tully",
+    "loser": "Team Moore",
+    "winScore": 100.4,
+    "loseScore": 75.9
+   },
+   {
+    "winner": "Team Campbell",
+    "loser": "OJ Simpson Fanclub",
+    "winScore": 109.6,
+    "loseScore": 105.5
+   },
+   {
+    "winner": "Two-Phone Baby Him",
+    "loser": "Bed Bath and Bijan",
+    "winScore": 86.2,
+    "loseScore": 84.8
+   },
+   {
+    "winner": "Wide Receiver U",
+    "loser": "Team Keim",
+    "winScore": 170.6,
+    "loseScore": 86.4
+   },
+   {
+    "winner": "Drunk Sentinel",
+    "loser": "Azz n TDs",
+    "winScore": 134.9,
+    "loseScore": 83.1
+   },
+   {
+    "winner": "#TeamBen",
+    "loser": "Bottom Dwellers",
+    "winScore": 148.5,
+    "loseScore": 78.8
+   }
+  ],
+  "high": {
+   "team": "Wide Receiver U",
+   "score": 170.6
+  },
+  "low": {
+   "team": "Team Moore",
+   "score": 75.9
+  },
+  "closest": {
+   "winner": "Two-Phone Baby Him",
+   "loser": "Bed Bath and Bijan",
+   "margin": 1.4
+  },
+  "blowout": {
+   "winner": "Wide Receiver U",
+   "loser": "Team Keim",
+   "margin": 84.1
+  }
+ },
+ "odds": [
+  {
+   "team": "Team Keim",
+   "playoffs": 100,
+   "bye": 70.2,
+   "title": 37.6,
+   "projWins": 8.6
+  },
+  {
+   "team": "#TeamBen",
+   "playoffs": 100,
+   "bye": 17.9,
+   "title": 18.8,
+   "projWins": 8.6
+  },
+  {
+   "team": "Team Tully",
+   "playoffs": 100,
+   "bye": 11.9,
+   "title": 13,
+   "projWins": 8.5
+  },
+  {
+   "team": "Wide Receiver U",
+   "playoffs": 86.7,
+   "bye": 0,
+   "title": 8.4,
+   "projWins": 7.5
+  },
+  {
+   "team": "Two-Phone Baby Him",
+   "playoffs": 98.4,
+   "bye": 0,
+   "title": 8.1,
+   "projWins": 7.4
+  },
+  {
+   "team": "Bed Bath and Bijan",
+   "playoffs": 70.3,
+   "bye": 0,
+   "title": 5.3,
+   "projWins": 7.5
+  },
+  {
+   "team": "Drunk Sentinel",
+   "playoffs": 37.5,
+   "bye": 0,
+   "title": 2.6,
+   "projWins": 6.4
+  },
+  {
+   "team": "Team Moore",
+   "playoffs": 39,
+   "bye": 0,
+   "title": 2.5,
+   "projWins": 6.4
+  },
+  {
+   "team": "Bottom Dwellers",
+   "playoffs": 37.5,
+   "bye": 0,
+   "title": 2.1,
+   "projWins": 6.5
+  },
+  {
+   "team": "Azz n TDs",
+   "playoffs": 30.6,
+   "bye": 0,
+   "title": 1.5,
+   "projWins": 6.5
+  },
+  {
+   "team": "OJ Simpson Fanclub",
+   "playoffs": 0,
+   "bye": 0,
+   "title": 0,
+   "projWins": 5.6
+  },
+  {
+   "team": "Team Campbell",
+   "playoffs": 0,
+   "bye": 0,
+   "title": 0,
+   "projWins": 4.5
+  }
+ ],
+ "nextWeek": {
+  "week": 14,
+  "games": [
+   {
+    "a": "#TeamBen",
+    "b": "Team Moore",
+    "aWinPct": 56,
+    "aProj": 125.3,
+    "bProj": 120.1
+   },
+   {
+    "a": "Two-Phone Baby Him",
+    "b": "OJ Simpson Fanclub",
+    "aWinPct": 36.7,
+    "aProj": 120,
+    "bProj": 130.5
+   },
+   {
+    "a": "Azz n TDs",
+    "b": "Bottom Dwellers",
+    "aWinPct": 49.2,
+    "aProj": 118.3,
+    "bProj": 118.9
+   },
+   {
+    "a": "Team Campbell",
+    "b": "Wide Receiver U",
+    "aWinPct": 50.8,
+    "aProj": 123.1,
+    "bProj": 122.4
+   },
+   {
+    "a": "Team Keim",
+    "b": "Drunk Sentinel",
+    "aWinPct": 62.2,
+    "aProj": 132,
+    "bProj": 119.8
+   },
+   {
+    "a": "Team Tully",
+    "b": "Bed Bath and Bijan",
+    "aWinPct": 51.8,
+    "aProj": 121.7,
+    "bProj": 120.1
+   }
+  ]
+ },
+ "worstBeat": {
+  "team": "OJ Simpson Fanclub",
+  "score": 148.4,
+  "year": 2026,
+  "week": 4
+ },
+ "wire": "- Trade: Team Campbell sent Davante Adams, Adonai Mitchell to BED BATH AND BIJAN for DK Metcalf, Dak Prescott.\n- 11 waiver and free-agent moves; busiest was Drunk Sentinel with 2."
+}
