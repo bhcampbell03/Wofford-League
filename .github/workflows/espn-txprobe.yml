@@ -1,0 +1,47 @@
+name: ESPN transaction probe
+
+# Manual diagnostic. Asks ESPN for each season's transactions several different ways and saves the counts to txprobe.md.
+on:
+  workflow_dispatch:
+    inputs:
+      seasons:
+        description: 'Seasons to probe'
+        required: false
+        default: '2022,2023,2024'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Probe
+        env:
+          ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
+          ESPN_S2: ${{ secrets.ESPN_S2 }}
+          ESPN_SWID: ${{ secrets.ESPN_SWID }}
+          ESPN_S2_ALT: ${{ secrets.ESPN_S2_ALT }}
+          ESPN_SWID_ALT: ${{ secrets.ESPN_SWID_ALT }}
+          ESPN_S2_ALT2: ${{ secrets.ESPN_S2_ALT2 }}
+          ESPN_SWID_ALT2: ${{ secrets.ESPN_SWID_ALT2 }}
+          SEASONS: ${{ github.event.inputs.seasons }}
+        run: node tools/espn_txprobe.mjs
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add txprobe.md
+          git diff --cached --quiet && exit 0
+          git commit -m "ESPN transaction probe results"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push

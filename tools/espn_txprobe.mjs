@@ -1,0 +1,53 @@
+// Diagnostic: asks ESPN for a season's transactions several different ways and writes what came back
+// (counts by type/status, plus a few trade-looking samples) to txprobe.md. Used to find out why old seasons show too few trades.
+// Env: ESPN_LEAGUE_ID, ESPN_S2, ESPN_SWID, optional _ALT / _ALT2 pairs, SEASONS (default 2022,2023,2024), ESPN_HOST (tests only)
+import { writeFileSync } from 'node:fs';
+const env = process.env, LEAGUE = env.ESPN_LEAGUE_ID;
+const accts = [['primary', env.ESPN_S2, env.ESPN_SWID], ['alt', env.ESPN_S2_ALT, env.ESPN_SWID_ALT], ['alt2', env.ESPN_S2_ALT2, env.ESPN_SWID_ALT2]].filter(a => a[1] && a[2]);
+const SEASONS = (env.SEASONS || '2022,2023,2024').split(',').map(Number).filter(Boolean);
+const HOSTS = env.ESPN_HOST ? [env.ESPN_HOST] : ['https://lm-api-reads.fantasy.espn.com', 'https://fantasy.espn.com'];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function call(a, path, headers = {}) {
+  let note = '';
+  for (const host of HOSTS) for (let t = 1; t <= 2; t++) {
+    try {
+      const res = await fetch(host + path, { signal: AbortSignal.timeout(25000), headers: { Cookie: `espn_s2=${a[1]}; SWID=${a[2]}`, Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (wofford-league-probe)', ...headers } });
+      if (!res.ok) { note = 'HTTP ' + res.status; if (res.status < 500) break; await sleep(800); continue; }
+      if (!(res.headers.get('content-type') || '').includes('json')) { note = 'non-JSON'; break; }
+      return { json: await res.json() };
+    } catch (e) { note = String(e.message).slice(0, 60); await sleep(600); }
+  }
+  return { note };
+}
+const out = ['# ESPN transaction probe', '', 'Run: ' + new Date().toISOString(), ''];
+const tally = list => { const c = {}; list.forEach(t => { const k = `${t.type}/${t.status}`; c[k] = (c[k] || 0) + 1; }); return Object.entries(c).map(([k, v]) => `${k}=${v}`).join(', ') || 'none'; };
+for (const y of SEASONS) {
+  out.push(`## ${y}`);
+  let a = null;
+  for (const c of accts) { const r = await call(c, `/apis/v3/games/ffl/seasons/${y}/segments/0/leagues/${LEAGUE}?view=mTeam`); if (r.json) { a = c; break; } }
+  if (!a) { out.push('No account can read this season.', ''); continue; }
+  out.push(`Account: ${a[0]}`);
+  const base = `/apis/v3/games/ffl/seasons/${y}/segments/0/leagues/${LEAGUE}`;
+  const ALLT = ['FREE_AGENT', 'WAIVER', 'WAIVER_ERROR', 'TRADE_ENDORSE', 'TRADE_ACCEPT', 'TRADE_PROPOSAL', 'TRADE_DECLINE', 'TRADE_VETO', 'TRADE_UPHOLD', 'TRADE_EXECUTE', 'ROSTER', 'DRAFT', 'LINEUP'];
+  // A: whole season, no filter
+  let r = await call(a, `${base}?view=mTransactions2`); out.push(`- A whole season, no filter: ${r.json ? (r.json.transactions || []).length + ' txns; ' + tally(r.json.transactions || []) : r.note}`);
+  // B: whole season, every type
+  r = await call(a, `${base}?view=mTransactions2`, { 'x-fantasy-filter': JSON.stringify({ transactions: { filterType: { value: ALLT } } }) }); out.push(`- B whole season, all types filter: ${r.json ? (r.json.transactions || []).length + ' txns; ' + tally(r.json.transactions || []) : r.note}`);
+  // C: per week, no filter (what the weekly tool does)
+  const seen = new Map(); const bad = [];
+  for (let wk = 0; wk <= 18; wk++) { const q = await call(a, `${base}?view=mTransactions2&scoringPeriodId=${wk}`); if (q.json) (q.json.transactions || []).forEach(t => { if (!seen.has(t.id)) seen.set(t.id, { ...t, _wk: wk }); }); else bad.push(wk + ':' + q.note); await sleep(250); }
+  out.push(`- C per week 0-18, no filter: ${seen.size} txns; ${tally([...seen.values()])}${bad.length ? '; failed ' + bad.join(' ') : ''}`);
+  // D: activity feed (the page ESPN shows as Recent Activity)
+  const filt = { topics: { filterType: { value: ['ACTIVITY_TRANSACTIONS'] }, limit: 1000, limitPerMessageSet: { value: 1000 }, offset: 0, sortMessageDate: { sortPriority: 1, sortAsc: false }, sortFor: { sortPriority: 2, sortAsc: false }, filterIncludeMessageTypeIds: { value: [178, 180, 179, 239, 181, 244] } } };
+  r = await call(a, `${base}?view=kona_league_communication`, { 'x-fantasy-filter': JSON.stringify(filt) });
+  const topics = r.json && r.json.topics || [];
+  const mt = {}; topics.forEach(t => (t.messages || []).forEach(m => { mt[m.messageTypeId] = (mt[m.messageTypeId] || 0) + 1; }));
+  out.push(`- D activity feed: ${r.json ? topics.length + ' topics; message types ' + JSON.stringify(mt) : r.note}`);
+  // trade-looking samples from A/C
+  const trade = [...seen.values()].filter(t => /TRADE/.test(t.type || '')).slice(0, 3);
+  out.push(`- Trade-type records in C: ${[...seen.values()].filter(t => /TRADE/.test(t.type || '')).length}`);
+  trade.forEach(t => out.push('  - sample: ' + JSON.stringify({ type: t.type, status: t.status, wk: t._wk, scoringPeriodId: t.scoringPeriodId, items: (t.items || []).slice(0, 4).map(i => ({ type: i.type, from: i.fromTeamId, to: i.toTeamId })) })));
+  out.push('');
+}
+writeFileSync('txprobe.md', out.join('\n') + '\n');
+console.log(out.join('\n'));
