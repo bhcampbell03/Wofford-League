@@ -744,6 +744,7 @@ function askRunQuestionCore(q){
     return out(`<b>${nm(rows[0])}</b> leads the ${y} season at ${rec[rows[0]].w}-${rec[rows[0]].l}.`, table(['#','Team','Record','PF'], rows.map((o,i)=>[i+1, nm(o), `${rec[o].w}-${rec[o].l}`, f1(rec[o].pf)])), 'Points for breaks ties, as in the league bylaws.');
   }
   { const al = almanacBotAnswer(raw, t, oneEnt); if(al) return out(al.lead, al.extra); }
+  { const fb = askFallbackV3(raw, t); if(fb) return out(fb.lead, fb.extra); }
   return {html:`<p class="ask-lead">I could not match that to a question the data can answer.</p><p class="note">Name a team or owner and ask about its record, titles, trades, streaks, or when it last scored over or under a number. Or ask about league-wide highs and lows, blowouts, close games, titles by year, or head-to-head series. Ask "what can you ask" for the full list, or use the Finder for exact filters.</p>`};
 }
 const ASK_EXAMPLES = ["When did Team Keim last score under 90?","Who has the most titles?","Highest score ever","Team Tully vs Team Moore","Longest win streak","Who finished last in 2025?","Who had the first pick in 2025?","Who has beaten Team Campbell the most?","Best season ever","Unluckiest season ever","10 lowest scores","Who has the best all-play record?","Who has the best title odds?","Where is the Hall of Fame?","Where is Team Tully from?","Top scorer at RB in 2026","Who leaves the most points on the bench?","Who beats ESPN's projection most?","What can you ask?"];

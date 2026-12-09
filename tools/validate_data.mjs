@@ -77,6 +77,20 @@ for (const [yr, y] of Object.entries(LG || {})) {
   if (n && n !== TEAMS) err(`ESPN_LEAGUE[${yr}] lists ${n} teams, expected ${TEAMS}`);
 }
 
+// ---- plausibility checks added after the ADP and box-score audit ----
+// 1. An ADP column where most players share one value is ESPN's placeholder, not a draft position.
+{ const share = rows => { const v = rows.map(r => r.adp).filter(x => x != null); if (v.length < 8) return 0; const c = {}; v.forEach(x => { c[x] = (c[x] || 0) + 1; }); return Math.max(...Object.values(c)) / v.length; };
+  for (const [yr, pre] of Object.entries((EX && EX.pre) || {})) if (share(pre.players || []) > 0.5) err(`ESPN_EXTRAS.pre[${yr}]: most players share one ADP value (ESPN's placeholder). Run tools/espn_extras.mjs again or clear the adp values.`);
+  for (const [yr, ws] of Object.entries((EX && EX.fa) || {})) for (const [w, o] of Object.entries(ws)) if (share(o.players || []) > 0.5) err(`ESPN_EXTRAS.fa[${yr}][${w}]: most players share one ADP value.`); }
+// 2. Box scores should add up to the recorded team score. The site leaves a season out when under 70% of team-weeks do.
+if (PS && MATCHUPS) for (const [yr, weeks] of Object.entries(PS)) { let ok = 0, n = 0;
+  for (const [w, teams] of Object.entries(weeks)) { const mu = (MATCHUPS[yr] || []).find(m => String(m.w) === String(w)); if (!mu) continue;
+    for (const [team, arr] of Object.entries(teams)) { let sc = null; mu.g.forEach(g => { if (g[0] === team) sc = g[1]; if (g[2] === team) sc = g[3]; }); if (!(sc > 0)) continue; n++;
+      if (Math.abs(arr.filter(x => !x.bench).reduce((a, x) => a + (x.pts || 0), 0) - sc) <= 2) ok++; } }
+  if (n >= 20 && ok / n < 0.7) warn(`PLAYER_SCORES[${yr}]: starters match the recorded score in only ${Math.round(100 * ok / n)}% of team-weeks, so the site leaves this season out of box-score views.`); }
+// 3. FantasyPros ADP file: every year has a believable spread.
+if (typeof get === 'function') { const A = get('ADP_FP'); if (A) for (const [yr, rows] of Object.entries(A)) { const v = rows.map(r => r[3]); if (rows.length < 100 || Math.min(...v) < 1 || new Set(v).size < 50) err(`ADP_FP[${yr}] looks wrong (${rows.length} rows, ${new Set(v).size} distinct values)`); } }
+
 warns.slice(0, 20).forEach(w => console.log('warning: ' + w));
 if (warns.length > 20) console.log(`... and ${warns.length - 20} more warnings`);
 if (errors.length) {

@@ -18,6 +18,19 @@ if(typeof MATCHUPS==="undefined"){
   });
   throw new Error("data.js not loaded");
 }
+// Box scores are only trusted for a season when the starters on each roster add up to the score ESPN recorded for that week.
+// The 2022 and 2023 box scores were rebuilt from end-of-season rosters, so who started (and who was on which team) is wrong for most
+// weeks: starters add up to the real score in about 16% of team-weeks, against 100% for 2024 and 2026. Wrong lineups would give wrong
+// bench points, lineup grades and player histories, so a season below LINEUP_MIN_MATCH is left out of every box-score view.
+// To bring a season back, fix its box scores (an ESPN re-scrape) or lower the number.
+const LINEUP_MIN_MATCH = 0.7, LINEUP_DROPPED = [];
+(function(){ try{
+  Object.keys(PLAYER_SCORES).forEach(y=>{ let ok = 0, n = 0;
+    Object.keys(PLAYER_SCORES[y]).forEach(w=>{ const mu = (MATCHUPS[y]||[]).find(m=>String(m.w)===String(w)); if(!mu) return;
+      Object.entries(PLAYER_SCORES[y][w]).forEach(([team, arr])=>{ let sc = null; mu.g.forEach(g=>{ if(g[0]===team) sc = g[1]; if(g[2]===team) sc = g[3]; }); if(!(sc>0)) return;
+        n++; const sum = arr.filter(x=>!x.bench).reduce((a,x)=>a+(x.pts||0),0); if(Math.abs(sum-sc) <= 2) ok++; }); });
+    if(n >= 20 && ok/n < LINEUP_MIN_MATCH){ delete PLAYER_SCORES[y]; LINEUP_DROPPED.push(+y); } });
+}catch(e){ console.warn("box-score check skipped", e); } })();
 /* ============ DATA ============ */
 
 const OWNERS = {

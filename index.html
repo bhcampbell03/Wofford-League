@@ -1223,6 +1223,19 @@ if(typeof MATCHUPS==="undefined"){
   });
   throw new Error("data.js not loaded");
 }
+// Box scores are only trusted for a season when the starters on each roster add up to the score ESPN recorded for that week.
+// The 2022 and 2023 box scores were rebuilt from end-of-season rosters, so who started (and who was on which team) is wrong for most
+// weeks: starters add up to the real score in about 16% of team-weeks, against 100% for 2024 and 2026. Wrong lineups would give wrong
+// bench points, lineup grades and player histories, so a season below LINEUP_MIN_MATCH is left out of every box-score view.
+// To bring a season back, fix its box scores (an ESPN re-scrape) or lower the number.
+const LINEUP_MIN_MATCH = 0.7, LINEUP_DROPPED = [];
+(function(){ try{
+  Object.keys(PLAYER_SCORES).forEach(y=>{ let ok = 0, n = 0;
+    Object.keys(PLAYER_SCORES[y]).forEach(w=>{ const mu = (MATCHUPS[y]||[]).find(m=>String(m.w)===String(w)); if(!mu) return;
+      Object.entries(PLAYER_SCORES[y][w]).forEach(([team, arr])=>{ let sc = null; mu.g.forEach(g=>{ if(g[0]===team) sc = g[1]; if(g[2]===team) sc = g[3]; }); if(!(sc>0)) return;
+        n++; const sum = arr.filter(x=>!x.bench).reduce((a,x)=>a+(x.pts||0),0); if(Math.abs(sum-sc) <= 2) ok++; }); });
+    if(n >= 20 && ok/n < LINEUP_MIN_MATCH){ delete PLAYER_SCORES[y]; LINEUP_DROPPED.push(+y); } });
+}catch(e){ console.warn("box-score check skipped", e); } })();
 /* ============ DATA ============ */
 
 const OWNERS = {
@@ -4925,7 +4938,7 @@ function pageHistory(){
       <p>The League History Timeline's Record entry is the current all-time highest single-game score, placed at the year it was set &mdash; not a full history of every time that record changed hands. See the Records &amp; Awards page for the complete Record Book.</p>
       <p>*Playoff W-L is real bracket games only, 2022&ndash;2025 (2022 and 2023 were 4-team brackets). PF and PA are all-time totals across every season with scoring on record, including the current season to date. Team Grade blends win%, average finish, rings, and scoring margin into one 0&ndash;100 number. Blowout W/L (30+ point margin), Weeks in 1st (weeks sitting in 1st place in the standings), and xW/xL cover every year with weekly matchup data on record, including the current season in progress. Team Methot (Ryan Methot, 2022&ndash;2023 only) isn't shown here, separate from Reid Mario's 2024&ndash;2025 tenure in the same roster slot.</p>
       <p>SOS Rank and SOS are Strength of Schedule &mdash; how well every other team would have done on that team's schedule, indexed to that season's league average (100). Available for every season with weekly matchup data (2022 onward).</p>
-      <p>Playoff Info (Bracket / Playoff Picture / Final Week Race) is available on any season card with real playoff qualifiers on record (2022&ndash;2025). Playoff Picture and Final Week Race reflect that season's actual result.</p>
+      <p>Playoff Info (Bracket / Playoff Picture / Final Week Race) is available on any season card with real playoff qualifiers on record (2022 onward). Playoff Picture and Final Week Race reflect that season's actual result.</p>
       <p>Final Week Race compares each team's cumulative rank right before the season's last regular-season week to the real playoff cutoff line. It's a straightforward positional read, not a full win-probability or tiebreaker simulation.</p>
       <p>Luckiest Win / Unluckiest Loss compare a team's score to others in the same result group that week (lowest-scoring winner, highest-scoring loser) &mdash; not a full win-probability model.</p>
       <p>Standings Boost/Drop compares each team's cumulative rank (regular season only) right before and right after that week, as a simple proxy for how much that week's results reshuffled the race. It isn't a true playoff-odds simulation.</p>
@@ -5970,7 +5983,7 @@ function renderPlayoffScoringTable(years){
   const hasAny = rows.some(r=>r.wbGames>0 || r.lbGames>0 || r.regGames>0);
   if(!hasAny) return `<p class="note">No weekly data tracked for this range.</p>`;
   return `
-    <p class="note" style="margin-bottom:10px">How each team's real scoring and results in the playoffs compare to their own regular season, this range -- split by bracket. Winners Bracket is the championship-elimination path (still alive, still playing for the title); Losers Bracket is placement/consolation games after elimination. Difference compares Winners Bracket to Regular Season, since that's the bracket that's actually still contending. Regular season excludes playoff weeks entirely; 2022&ndash;2023 have no weekly data on record, so they don't contribute to any side.</p>
+    <p class="note" style="margin-bottom:10px">How each team's real scoring and results in the playoffs compare to their own regular season, this range -- split by bracket. Winners Bracket is the championship-elimination path (still alive, still playing for the title); Losers Bracket is placement/consolation games after elimination. Difference compares Winners Bracket to Regular Season, since that's the bracket that's actually still contending. Regular season excludes playoff weeks entirely. Every season with a bracket on record (2022 onward) is included.</p>
     <div class="table-wrap">
     <table class="sortable table-compact">
       <thead>
@@ -6331,14 +6344,14 @@ function pageAnalytics(){
 
     <div class="footnotes">
       <p>Lowest single-game score excludes Week 18 &mdash; rosters sit starters that week, which skews low scores.</p>
-      <p>xW/xL is how many wins/losses a team "should" have had if every week it scored at or above that week's league average counted as a win, regardless of actual opponent. Luck is actual wins minus xW &mdash; positive means winning more than the scoring pace suggests. All-Play is a finer-grained version: each week, it's the record a team would have against all 11 other teams, not just their actual opponent &mdash; summed across the season. PF/PA/xW/xL/Luck/All-Play follow the season selector above (combined across a range, if one's picked); Career Team Grade (which also factors in rings and finishes) lives on the History and Franchise pages. 2022&ndash;2023 have no PF/PA or weekly data on record, so they're not selectable here.</p>
+      <p>xW/xL is how many wins/losses a team "should" have had if every week it scored at or above that week's league average counted as a win, regardless of actual opponent. Luck is actual wins minus xW &mdash; positive means winning more than the scoring pace suggests. All-Play is a finer-grained version: each week, it's the record a team would have against all 11 other teams, not just their actual opponent &mdash; summed across the season. PF/PA/xW/xL/Luck/All-Play follow the season selector above (combined across a range, if one's picked); Career Team Grade (which also factors in rings and finishes) lives on the History and Franchise pages. Every season from 2022 on is selectable.</p>
       <p><b>Points For vs. Points Against:</b> divided at that season's league-wide average PF and PA. Dot color marks the quadrant: green = high scoring &amp; lucky, red = low scoring &amp; unlucky, amber = high scoring but unlucky, blue = low scoring but lucky.</p>
       <p><b>Standings by Week:</b> cumulative rank after each regular-season week (ties broken by points for). Rank 1 is the top of the chart. The current top three teams are shown by default &mdash; click a name in the legend to add or hide a line.</p>
-      <p><b>Team Profile:</b> each axis is scaled 0&ndash;100 relative to the other 11 teams (100 = best in the league on that measure). Reg. Season W% covers all four seasons (2022&ndash;2025); Playoff W%, High Scoring, Luck, Consistency, and Record vs. Playoff Teams now cover all four seasons. Consistency rewards a lower week-to-week scoring swing, not higher scoring.</p>
-      <p><b>Draft Position, Skill &amp; Final Standing:</b> one point per team-season (2024&ndash;2025), not averaged by slot. Horizontal position is draft slot, vertical position is final standing, and color is that team's own average draft value-over-baseline that year (red=below the league baseline, green=above). Lets you compare draft position against draft skill as predictors of where a team actually finished.</p>
+      <p><b>Team Profile:</b> each axis is scaled 0&ndash;100 relative to the other 11 teams (100 = best in the league on that measure). Every axis covers each completed season from 2022 on. Consistency rewards a lower week-to-week scoring swing, not higher scoring.</p>
+      <p><b>Draft Position, Skill &amp; Final Standing:</b> one point per team-season (2024 onward), not averaged by slot. Horizontal position is draft slot, vertical position is final standing, and color is that team's own average draft value-over-baseline that year (red=below the league baseline, green=above). Lets you compare draft position against draft skill as predictors of where a team actually finished.</p>
       <p><b>Playoff Odds by Start:</b> checks every team, in every season with weekly data on record, that had exactly the picked record after that many games, and shows how many went on to make the playoffs. Small samples (especially past 2-3 games) can swing hard on just one or two teams &mdash; the sample size shown lets you judge how much to trust it.</p>
       <p><b>Leaderboards:</b> scope is Career, a single season, or a custom multi-season range. Team Grade, Draft Grade, and Manager Grade are career-spanning formulas with no multi-season-subset version, so they're Career-only.</p>
-      <p><b>Draft Value:</b> every stat is scored against the league's own draft history, not a national ranking or ADP service (no such data exists for this dataset) &mdash; a pick "wins" if it outperformed what picks at that same slot have actually returned in the Wofford League across 2024&ndash;2025. A player's PPG only counts weeks real scoring data exists for them, regardless of which team's roster they sat on that week. Where a pick's value comes from a small number of games (shown as "Xgm"), treat it with extra caution &mdash; it may reflect an injury or a short stint more than the pick itself.</p>
+      <p><b>Draft Value:</b> every stat is scored against the league's own draft history, not a national ranking &mdash; a pick "wins" if it outperformed what picks at that same slot have actually returned in the Wofford League across the drafts on record (2024 onward). The comparison with FantasyPros ADP is on the Draft page. A player's PPG only counts weeks real scoring data exists for them, regardless of which team's roster they sat on that week. Where a pick's value comes from a small number of games (shown as "Xgm"), treat it with extra caution &mdash; it may reflect an injury or a short stint more than the pick itself.</p>
       <p><b>League-Wide Draft Value Curve:</b> average points-per-game returned by picks at each draft slot, pooled across both drafts &mdash; the baseline every other number on this page is measured against. Color scales from red (lowest PPG) to green (highest).</p>
       <p><b>Draft Skill by Team:</b> Round 1 hit rate is whether a team's Round 1 pick(s) beat the Round 1 baseline (max 2 picks per team, both drafts combined), shown with their average value in PPG. Steal/bust rate and value gained are whole-draft measures &mdash; steal/bust uses a &plusmn;3 PPG threshold against that pick's round baseline; value gained is the average PPG-over-baseline across every pick a team made.</p>
       <p><b>Value by Draft Phase/Position:</b> average value-over-baseline (in PPG) for each team's picks within each stretch of the draft, or grouped by position instead of round. Top 3 and bottom 3 shown by default &mdash; expand for the full ranking.</p>
@@ -11958,6 +11971,7 @@ function askRunQuestionCore(q){
     return out(`<b>${nm(rows[0])}</b> leads the ${y} season at ${rec[rows[0]].w}-${rec[rows[0]].l}.`, table(['#','Team','Record','PF'], rows.map((o,i)=>[i+1, nm(o), `${rec[o].w}-${rec[o].l}`, f1(rec[o].pf)])), 'Points for breaks ties, as in the league bylaws.');
   }
   { const al = almanacBotAnswer(raw, t, oneEnt); if(al) return out(al.lead, al.extra); }
+  { const fb = askFallbackV3(raw, t); if(fb) return out(fb.lead, fb.extra); }
   return {html:`<p class="ask-lead">I could not match that to a question the data can answer.</p><p class="note">Name a team or owner and ask about its record, titles, trades, streaks, or when it last scored over or under a number. Or ask about league-wide highs and lows, blowouts, close games, titles by year, or head-to-head series. Ask "what can you ask" for the full list, or use the Finder for exact filters.</p>`};
 }
 const ASK_EXAMPLES = ["When did Team Keim last score under 90?","Who has the most titles?","Highest score ever","Team Tully vs Team Moore","Longest win streak","Who finished last in 2025?","Who had the first pick in 2025?","Who has beaten Team Campbell the most?","Best season ever","Unluckiest season ever","10 lowest scores","Who has the best all-play record?","Who has the best title odds?","Where is the Hall of Fame?","Where is Team Tully from?","Top scorer at RB in 2026","Who leaves the most points on the bench?","Who beats ESPN's projection most?","What can you ask?"];
@@ -13058,6 +13072,7 @@ function askLineChart(title, labels, series){
 }
 function askIntentsV2(raw, t, ctx){
   const {oneEnt, ents, year, listN, nm, out, table, f1, latestY, posKey} = ctx;
+  { const v3 = askIntentsV3(raw, t, ctx); if(v3) return v3; }
   const psYears = Object.keys(PLAYER_SCORES).map(Number).sort((a,b)=>b-a), psLatestY = psYears[0];
   const psLatestW = Math.max(...Object.keys(PLAYER_SCORES[psLatestY]||{}).map(Number));
   // week range: a player's points, or a leaderboard
@@ -13351,6 +13366,129 @@ function pagePlayoffs(){
   ${homeFieldEdgeHtml()}`;
 }
 
+//@@ src/34-bot-v3.js
+// ===================== Ask the League, third round: season records, ties, medians, league loser, managers,
+// draft steals against ADP, FAAB honesty, eliminations, league facts, bylaw and glossary lookups =====================
+function askAllGames(){
+  const out = [];
+  Object.keys(MATCHUPS).map(Number).sort((a,b)=>a-b).forEach(y=>(MATCHUPS[y]||[]).forEach(w=>w.g.forEach(([a,sa,b,sb])=>{
+    if(!(sa>0||sb>0)) return; out.push({y, w:w.w, po:!!w.playoff, oA:ownerForTeam(y,a), sA:sa, oB:ownerForTeam(y,b), sB:sb}); })));
+  return out;
+}
+// Every drafted player with a preseason ADP loaded, as overall pick minus ADP (positive = lasted longer than expected).
+function askDraftAdpRows(year){
+  const rows = [];
+  Object.keys(DRAFTS).map(Number).filter(y=>!year||y===year).forEach(y=>{
+    const pre = EXTRAS.pre[y], d = DRAFTS[y]; if(!pre || !pre.adpSource || !d || !d.picks || !d.order) return;
+    const n = d.order.length, idx = {}; pre.players.forEach(p=>{ if(p.adp!=null) idx[_exNorm(p.n)] = p; });
+    d.picks.forEach(pk=>{ const p = idx[_exNorm(pk.player)]; if(!p || !pk.teamOwner || pk.teamOwner==='rm2') return;
+      const overall = (pk.round-1)*n + pk.pick; rows.push({y, overall, name:pk.player, pos:pk.position||p.pos, owner:pk.teamOwner, adp:p.adp, diff:overall-p.adp}); });
+  });
+  return rows;
+}
+function askIntentsV3(raw, t, ctx){
+  const {oneEnt, year, nm, out, table, f1, listN} = ctx;
+  const ex = id=>id!=='rm2';
+  const done = Object.keys(SEASONS).map(Number).sort((a,b)=>a-b);
+  const lastDone = done[done.length-1];
+  // FAAB: this league's transaction log records no amounts, so say so instead of ranking $0 bids
+  if(/(bid|faab|claim)/.test(t) && /(biggest|most|highest|largest|spent|spend|expensive)/.test(t) && !WAIVER_MOVES.some(m=>m.bid>0))
+    return out('This league\'s ESPN transaction log does not record FAAB amounts (every claim shows $0), so there is no bid ranking to give.', '', 'Waiver activity by team, pickup value and adds and drops are all available: ask "who has made the most waiver moves" or "who has the best waiver pickups".');
+  // season totals: most or fewest points in a season
+  if(/(points|pf|scoring)/.test(t) && /(most|highest|fewest|lowest|least|best|worst)/.test(t) && /(in a (single )?season|in one season|single season|season total|per season|in a year)/.test(t)){
+    const hi = /(most|highest|best)/.test(t); const rows = [];
+    done.forEach(y=>SEASONS[y].forEach(x=>{ const o = ownerForTeam(y, x.team); if(o && ex(o) && x.pf!=null) rows.push({y, o, team:x.team, pf:x.pf}); }));
+    rows.sort((a,b)=>hi?b.pf-a.pf:a.pf-b.pf); const r = rows[0];
+    return out(`${hi?'Most':'Fewest'} regular-season points in a season: <b>${nm(r.o)}</b> with <b>${f1(r.pf)}</b> in ${r.y}.`, table(['Team','Season','Points'], rows.slice(0,listN).map(x=>[nm(x.o), x.y, f1(x.pf)])), 'Completed seasons only.');
+  }
+  // single-game scores for a season: "highest score this season", "lowest score in 2025"
+  if(/(highest|top|best|lowest|worst|fewest)/.test(t) && /\bscores?\b/.test(t) && /(this season|this year|current season|in 20\d\d|20\d\d season)/.test(t) && !/(player|quarterback|running|receiver|\bqb\b|\brb\b|\bwr\b|\bte\b)/.test(t)){
+    const y = year || currentSeasonInProgressYear() || lastDone; const hi = /(highest|top|best)/.test(t);
+    const g = []; askAllGames().filter(x=>x.y===y && x.w<18 && (!oneEnt || x.oA===oneEnt || x.oB===oneEnt)).forEach(x=>{ if(ex(x.oA)) g.push({o:x.oA, s:x.sA, opp:x.oB, os:x.sB, w:x.w, po:x.po}); if(ex(x.oB)) g.push({o:x.oB, s:x.sB, opp:x.oA, os:x.sA, w:x.w, po:x.po}); });
+    const rows = (oneEnt ? g.filter(x=>x.o===oneEnt) : g).sort((a,b)=>hi?b.s-a.s:a.s-b.s); if(!rows.length) return null;
+    return out(`${hi?'Highest':'Lowest'} score of ${y}: <b>${nm(rows[0].o)}</b> with <b>${f1(rows[0].s)}</b> in week ${rows[0].w} (${rows[0].s>rows[0].os?'beat':'lost to'} ${nm(rows[0].opp)} ${f1(rows[0].os)}).`, table(['Team','Score','Week','Opponent'], rows.slice(0,listN).map(x=>[nm(x.o), f1(x.s), x.w, `${nm(x.opp)} (${f1(x.os)})`])), `${y} games through the latest completed week; week 18 is ignored.`);
+  }
+  // ties and medians
+  if(/\bties\b|\btied\b|\bdraws?\b/.test(t) && /(how many|most|number of|count|ever)/.test(t) && !/(tiebreak|tie.?break)/.test(t)){
+    const ties = askAllGames().filter(g=>g.sA===g.sB);
+    return out(ties.length ? `There ${ties.length===1?'has been':'have been'} <b>${ties.length}</b> tied game${ties.length===1?'':'s'} in league history.` : 'There has never been a tied game in league history.', ties.length ? table(['Season','Week','Teams','Score'], ties.map(g=>[g.y, g.w, `${nm(g.oA)} vs ${nm(g.oB)}`, f1(g.sA)])) : '');
+  }
+  if(/\bmedian\b/.test(t) && /(score|points)/.test(t)){
+    const v = askAllGames().filter(g=>g.w<18 && ex(g.oA) && ex(g.oB)).flatMap(g=>[g.sA,g.sB]).sort((a,b)=>a-b); const m = v.length%2 ? v[(v.length-1)/2] : (v[v.length/2-1]+v[v.length/2])/2;
+    const mean = v.reduce((a,b)=>a+b,0)/v.length;
+    return out(`The median team score is <b>${f1(m)}</b> across ${v.length} team-games (the average is ${f1(mean)}).`, '', 'All completed weeks since 2022 except week 18, without Team Methot.');
+  }
+  // league loser / wall of shame
+  if(/(league loser|loser of the league|wall of shame|last place finishers|every last place|all the losers)/.test(t) || (/who (is|was) the (league )?loser/.test(t))){
+    const rows = done.filter(y=>seasonLoser(y)).map(y=>{ const l = seasonLoser(y); return [y, nm(l.owner), `${l.w}-${l.l}`]; });
+    const last = seasonLoser(lastDone);
+    return out(`The ${lastDone} league loser is <b>${nm(last.owner)}</b> (${last.w}-${last.l}).`, table(['Season','League loser','Record'], rows.reverse()), 'League loser is the worst regular-season record, with ties settled as the bylaws say.');
+  }
+  // best and worst manager / franchise overall (the Franchise Grade)
+  if(/(best|worst|top|greatest|strongest|weakest)/.test(t) && /(manager|owner|gm\b|general manager|franchise overall|team overall|overall team)/.test(t) && !/(draft|waiver|trade)/.test(t)){
+    const hi = !/(worst|weakest)/.test(t);
+    const rows = allOwnerIdsSorted().filter(ex).map(id=>({id, g:teamGrade(id)})).filter(r=>typeof r.g==='number'&&isFinite(r.g)).sort((a,b)=>hi?b.g-a.g:a.g-b.g);
+    return out(`${hi?'Best':'Weakest'} franchise by overall grade: <b>${nm(rows[0].id)}</b> (${letterGrade(rows[0].g)}, ${Math.round(rows[0].g)}).`, table(['Team','Grade','Score'], rows.map(r=>[nm(r.id), letterGrade(r.g), Math.round(r.g)])), 'Eight categories graded against the rest of the league; see Franchise Grades on the History page.');
+  }
+  // who drafts best or worst
+  if(/(best|worst|top|strongest|weakest)/.test(t) && /(drafter|drafting|at drafting|drafts best|drafts worst|draft grade|draft class)/.test(t)){
+    const hi = !/(worst|weakest)/.test(t);
+    const rows = allOwnerIdsSorted().filter(ex).map(id=>{ const d = franchiseDraftGradeFor(id); return {id, s:d&&d.score, l:d&&d.letter}; }).filter(r=>typeof r.s==='number'&&isFinite(r.s)).sort((a,b)=>hi?b.s-a.s:a.s-b.s);
+    if(rows.length) return out(`${hi?'Best':'Weakest'} drafter: <b>${nm(rows[0].id)}</b> (${rows[0].l}, ${Math.round(rows[0].s)}).`, table(['Team','Draft grade','Score'], rows.map(r=>[nm(r.id), r.l, Math.round(r.s)])));
+  }
+  // draft steals and reaches against preseason ADP
+  if(/(draft|pick|adp|reach)/.test(t) && /(best|worst|biggest|steal|reach|value|bust|vs adp|against adp)/.test(t) && !/(trade|waiver|bench|player of|grade)/.test(t)){
+    const rows = askDraftAdpRows(year); if(rows.length){
+      const reach = /(worst|reach|bust)/.test(t) && !/(steal|best|value)/.test(t);
+      const sorted = rows.slice().sort((a,b)=>reach?a.diff-b.diff:b.diff-a.diff), r = sorted[0];
+      return out(reach ? `Biggest reach${year?' of '+year:' on record'}: <b>${r.name}</b>, taken by ${nm(r.owner)} at pick ${r.overall} in ${r.y} against an ADP of ${f1(r.adp)} (${Math.round(-r.diff)} picks early).` : `Biggest steal${year?' of '+year:' on record'}: <b>${r.name}</b>, taken by ${nm(r.owner)} at pick ${r.overall} in ${r.y} against an ADP of ${f1(r.adp)} (${Math.round(r.diff)} picks late).`,
+        table(['Pick','Player','Team','Season','ADP','Diff'], sorted.slice(0,listN).map(x=>[x.overall, x.name, nm(x.owner), x.y, f1(x.adp), (x.diff>0?'+':'')+f1(x.diff)])), 'ADP is FantasyPros\' preseason average draft position. "Early" and "late" compare this league\'s pick number with it, not how the player performed.');
+    }
+  }
+  // how many teams make the playoffs
+  if(/how many (teams|owners|organizations).*(make|qualify|get in|are in|reach).*(playoff|postseason)|how many (make|qualify for) the (playoffs|postseason)|playoff spots|how many playoff/.test(t))
+    return out(`<b>${CURRENT_SEASON_PLAYOFF_SPOTS}</b> of the 12 teams make the playoffs.`, '', 'Article V of the bylaws. Seeding and tiebreakers are explained on the Playoffs page.');
+  // eliminated and clinched, from the same magic-number logic as the Playoffs page
+  if(/(eliminated|mathematically out|out of the playoff|out of playoff|no chance|clinch|clinched)/.test(t) && simYear()){
+    const y = simYear(), mg = computeMagicNumbers(y), ids = Object.keys(mg).filter(ex);
+    const cl = ids.filter(i=>mg[i].status==='in' && mg[i].clinched), el = ids.filter(i=>mg[i].status!=='in' && mg[i].eliminated), alive = ids.filter(i=>!cl.includes(i) && !el.includes(i));
+    if(oneEnt && mg[oneEnt]){ const m = mg[oneEnt];
+      return out(cl.includes(oneEnt) ? `${nm(oneEnt)} has clinched a ${y} playoff spot.` : el.includes(oneEnt) ? `${nm(oneEnt)} is eliminated from the ${y} playoffs.` : m.status==='in' ? `${nm(oneEnt)} holds a playoff spot but has not clinched (magic number ${m.value}).` : `${nm(oneEnt)} is outside the field but not eliminated.`, '', 'Same logic as the Clinching Picture on the Playoffs page.'); }
+    const list = a=>a.length ? a.map(nm).join(', ') : 'none yet';
+    return out(`${y} playoff picture: clinched <b>${list(cl)}</b>; eliminated <b>${list(el)}</b>.`, `<p class="note" style="margin:6px 0 0">Still in play: ${list(alive)}.</p>`, 'Same logic as the Clinching Picture on the Playoffs page.');
+  }
+  // league facts
+  if(/(how many (people|owners|teams|members|managers)|league size|how big is the league)/.test(t) && /(league|in the|are there)/.test(t)){
+    return out('The league has <b>12</b> teams.', '', 'Team Methot also ran a team in 2022 and 2023 before the franchise changed hands.');
+  }
+  if(/(when|what year).*(league|it).*(found|start|began|begin|created|established)|league (was )?(founded|started|established)/.test(t)){
+    const ys = Object.keys(MATCHUPS).map(Number).sort((a,b)=>a-b);
+    return out(`The league started in <b>${ys[0]}</b>, and ${done.length} season${done.length===1?'':'s'} (${done[0]}–${lastDone}) are complete.`);
+  }
+  return null;
+}
+// Fallback just before "could not match": a bylaws lookup and glossary definitions.
+function askFallbackV3(raw, t){
+  const strip = s=>String(s).replace(/<[^>]+>/g,'').replace(/&ndash;/g,'-').replace(/&times;/g,'x').replace(/&divide;/g,'/').replace(/&sup2;/g,'2').replace(/&amp;/g,'&').replace(/&[a-z]+;/g,' ');
+  const clean = t.trim();
+  // glossary: "what does X mean", "define X", "what is X"
+  const gm = clean.match(/(?:what does|what is|what's|define|meaning of|explain)\s+(?:an?\s+|the\s+)?(.+?)(?:\s+mean)?$/);
+  if(gm){ const q = gm[1].trim().replace(/[^a-z0-9% /&+-]/g,''); if(q.length>=2){
+    const hit = GLOSSARY.find(g=>{ const term = strip(g.term).toLowerCase(); return term===q || term.startsWith(q+' ') || term.startsWith(q+' (') || term.split(/[ (]/)[0]===q; });
+    if(hit) return {lead:`<b>${strip(hit.term)}</b>: ${hit.def}`, extra:''}; } }
+  // bylaws: keyword search on rule-style questions
+  if(/(\brules?\b|bylaw|format|how does|how do|how is|how are|when is|when are|when do|scoring|commissioner|deadline|payout|buy.?in|tiebreak|tie break|keeper|draft order|who is the committee)/.test(clean)){
+    const stop = new Set('the a an of is are do does how what when who which in on for to and or my our league this that it be can will with by at as from about'.split(' '));
+    const toks = clean.replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(w=>w.length>2 && !stop.has(w)).map(w=>w.replace(/(ing|es|s)$/,''));
+    if(toks.length){ const hits = [];
+      BYLAWS.forEach(a=>a.items.forEach(it=>{ const txt = almRuleTxt(it), low = txt.toLowerCase(); let sc = 0; toks.forEach(w=>{ if(low.includes(w)) sc++; if(a.title.toLowerCase().includes(w)) sc += 0.5; });
+        if(sc>0) hits.push({sc, art:a.title.replace(/–/g,'-'), txt}); }));
+      hits.sort((a,b)=>b.sc-a.sc);
+      if(hits.length && hits[0].sc>=1){ const top = hits.filter(h=>h.sc>=Math.max(1, hits[0].sc-0.5)).slice(0,4);
+        return {lead:`From the league bylaws (${top[0].art}):`, extra:`<ul class="alm-facts">${top.map(h=>`<li>${h.txt}${h.art!==top[0].art?` <span class="note">(${h.art})</span>`:''}</li>`).join('')}</ul>`}; } }
+  }
+  return null;
+}
 //@@ src/40-weekly-report.js
 /* ============ PAGE: WEEKLY REPORT (+ playoff bracket) ============ */
 
@@ -15025,7 +15163,7 @@ function simulateChampionshipOdds(year, playoffSpots, sims){
     const qualifiers = selectPlayoffQualifiers(rec, Math.min(playoffSpots, owners.length));
     qualifiers.forEach(id=>{ playoffCount[id]++; });
     if(qualifiers[0]) oneSeedCount[qualifiers[0]]++;
-    qualifiers.slice(0,4).forEach(id=>{ byeCount[id]++; });
+    if(qualifiers[0]) byeCount[qualifiers[0]]++;   // 7-team bracket: only the 1 seed skips round 1
     owners.forEach(id=>{ winsSum[id] += rec[id].w; });
     const champ = simulateBracket(qualifiers, baseMean, sdByOwner, sd);
     if(champ) champCount[champ]++;
@@ -17470,7 +17608,7 @@ function renderPlayoffRaceStripHtml(year){
       <span style="font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums">${rec?rec.w+'-'+rec.l:''}</span>
       <span style="height:10px;background:var(--line);border-radius:5px;overflow:hidden;display:block"><span style="display:block;height:100%;width:${(p*100).toFixed(1)}%;background:${col(p)};border-radius:5px"></span></span>
       <span style="font-size:12px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums">${pctTxt(r.playoffPct, st)} ${chip(st)}</span>
-      <span style="font-size:11px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums" title="Chance of finishing as one of the top 4 seeds">${st==='out'?'0%':pctTxt(r.byePct, null)}</span>
+      <span style="font-size:11px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums" title="Chance of finishing as the 1 seed, the only team that skips the first playoff round">${st==='out'?'0%':pctTxt(r.byePct, null)}</span>
     </div>`;
   }).join('');
 }
@@ -18855,16 +18993,17 @@ function applyGlossaryTips(root){
 }
 
 const GLOSSARY = [
+  {term:"ADP (Average Draft Position)", def:"The average pick number at which a player is taken across a large set of drafts, measured before the season. Here it is FantasyPros' preseason ADP for 2024\u20132026. A player taken after his ADP was a value; taken before it, a reach. The Draft page compares each pick in this league with it."},
   {term:"WAR (Wins Above Replacement)", def:"Wins a player added over a replacement-level starter at his position, summed over the weeks he started. Used in Player WAR, Season Awards and the Hall of Fame (career total WAR)."},
   {term:"Replacement level", def:"The scoring of the best freely available player at a position in a given week. Anything above it counts as value."},
   {term:"Pythagorean win%", def:"Expected win percentage from points scored and allowed (PF&sup2; &divide; (PF&sup2; + PA&sup2;)). A team far above its actual record has been unlucky."},
   {term:"Magic number", def:"Combined wins by a team and losses by the team on the bubble needed to clinch a playoff spot, or to stay alive when currently out."},
-  {term:"Bye odds", def:"Chance of finishing in the top 4 of the regular-season standings and skipping the first playoff round, from the same simulation as Playoff Odds."},
+  {term:"Bye odds", def:"Chance of finishing as the 1 seed, the only team in the 7-team bracket that skips the first playoff round, from the same simulation as Playoff Odds."},
   {term:"Home-field advantage", def:"The higher seed gets +5 points in every playoff round (Bylaws). Seeding ties break on total points scored."},
   {term:"Consolation ladder", def:"The bracket for teams that missed the playoffs. Its results place teams 8&ndash;12, and the worst regular-season finisher is decided through the losers bracket."},
   {term:"Hall of Fame", def:"Players are judged against their own position on points scored, titles for the owners who started them, career total WAR and years as a league starter. Top 3 per year, with a 3-year wait after a player's last season."},
   {term:"Coverage pill", def:"The small tag on a section title (like &ldquo;2024&ndash;26 only&rdquo;) showing which seasons have the data behind that section. Hover it for the missing years."},
-  {term:"Team Grade", def:"A single 0&ndash;100 composite score, school-letter scale. Blends career win%, average finish, top-3 finishes, bottom-3 finishes, titles, playoff appearance rate, semifinal appearance rate, and points scored. Win%, finish, top-3s, bottom-3s, and titles cover the full 2022&ndash;2025 history; playoff/semifinal rate and points scored are limited to 2024&ndash;2025, the only seasons with bracket and weekly-scoring data. Formula: 55 + 0.5935&times;[0.20&times;win% + 0.15&times;finish-rank score + top-3 bonus (capped) + title bonus (capped) &minus; bottom-3 penalty + 0.08&times;playoff rate + 0.10&times;semifinal rate + 0.10&times;points-scored score]. Calibrated so an exactly-average hypothetical team lands near a C."},
+  {term:"Team Grade", def:"A single 0&ndash;100 score on a school-letter scale, shown on the History page with a short reason. Eight categories are each scored against the rest of the league and weighted: Results 22, Playoffs 20, Scoring 14, Lineup 10, Drafting 10, Consistency 6, Waivers 6, Trades 6. A category with no data for a team (for example, no trades) is left out and the other weights are scaled up. The result is stretched around the league average so the grades spread from A to F. Luck is shown next to the grade but is not part of it."},
   {term:"Win% format", def:'Shown as ".643" style, no leading zero &mdash; a common shorthand for a decimal win percentage.'},
   {term:"Luck / xW / xL", def:"xW (expected wins) counts a week as a win if the team scored at or above that week's league average, regardless of who they actually played. Luck is actual wins minus xW &mdash; positive means winning more than the scoring pace suggests."},
   {term:"All-Play record", def:"A finer-grained version of xW/xL: each week, the record a team would have if they'd played all 11 other teams instead of just their actual opponent, summed across the season."},
@@ -18872,20 +19011,20 @@ const GLOSSARY = [
   {term:"Playoff Qualifiers", def:"The teams that actually made the real playoff bracket that year (4 teams in 2022 and 2023, 6 in 2024, 7 in 2025) &mdash; separate from the consolation/placement ladder played by everyone else."},
   {term:"Playoff Odds / Title Odds (Current Season Standings)", def:`Come from a 5,000-simulation Monte Carlo projection of the rest of the season, blending each team's own PPG with their current roster's Site Model-implied scoring and each team's own week-to-week volatility, and a ${CURRENT_SEASON_PLAYOFF_SPOTS}-team playoff bracket: both division winners auto-qualify and get the top two seeds, and the rest of the field is filled by record league-wide.`},
   {term:"Power Score (Current Season Power Rankings)", def:"A composite index blending actual win% (40%), last-3 average points (25%), Pythagorean win% (20%) and all-play win% (15%) into one base-100 number."},
-  {term:"Team Profile radar axes", def:"Every axis covers all four seasons (2022&ndash;2025). Each axis is scaled 0&ndash;100 relative to the rest of the league. Consistency rewards a smaller week-to-week scoring swing, not higher scoring."},
+  {term:"Team Profile radar axes", def:"Every axis covers each completed season from 2022 on. Each axis is scaled 0&ndash;100 relative to the rest of the league. Consistency rewards a smaller week-to-week scoring swing, not higher scoring."},
   {term:"Draft Phase buckets", def:"Draft Tendencies groups picks into R1, R2-4, R5-8, R9-12, and R13-16 to show which positions a manager prioritizes at each stretch of the draft."},
   {term:"Standings Boost/Drop", def:"Compares a team's cumulative regular-season rank right before and right after a given week &mdash; a simple proxy for how much that week's results reshuffled the race. Not a true playoff-odds simulation."},
   {term:"Luckiest Win / Unluckiest Loss", def:"Within a single week, the lowest-scoring team that still won (Luckiest Win) and the highest-scoring team that still lost (Unluckiest Loss)."},
   {term:"Blowout margin", def:"Any game decided by 30 or more points, used for the Draft Pick Value and blowout-related stats."},
   {term:"Box-and-whisker (scoring range)", def:"The gold box spans a team's 25th&ndash;75th percentile weekly score (the typical week); the red line is the median; the whiskers reach out to the lowest and highest score that season."},
-  {term:"Draft Position, Skill & Final Standing", def:"One point per team-season (2024&ndash;2025), not averaged by slot. X is draft slot, Y is final standing, and dot color is that team's own average draft value-over-baseline that year (red=below the league baseline, green=above) &mdash; a way to compare draft position against draft skill as predictors of where a team finished."},
+  {term:"Draft Position, Skill & Final Standing", def:"One point per team-season (2024 onward), not averaged by slot. X is draft slot, Y is final standing, and dot color is that team's own average draft value-over-baseline that year (red=below the league baseline, green=above) &mdash; a way to compare draft position against draft skill as predictors of where a team finished."},
   {term:"Week 18 exclusions", def:"Rosters often sit starters in Week 18 once playoff seeding is set, which skews low-score stats. It's excluded from lowest-score calculations for that reason."},
   {term:"Franchise vs. owner", def:"A \"team\" tracks a roster slot across name changes (e.g. Wide Receiver U was once Columbia P00P). Ryan Methot (2022&ndash;2023) and Reid Mario (2024&ndash;2025) held the same slot but are tracked as separate franchises, since they're different people."}
 ];
 
 const FAQS = [
   {q:"How is Team Grade calculated?", a:"See the Team Grade entry in the Stats Glossary above for the exact formula. In short: win%, average finish, top-3 and bottom-3 finish rates, titles, playoff/semifinal appearance rate, and points scored, blended into one 0&ndash;100 number on a school-letter scale."},
-  {q:"Do 2022 and 2023 have weekly stats, charts, and box scores?", a:"They do now. ESPN hid those seasons, but their week-by-week scores were recovered with the history scrape, so head-to-head, records, charts, and box scores cover 2022 onward. Draft-based tools (draft value, pick grades) still cover 2024&ndash;2025 only because the 2022 and 2023 drafts weren't recovered."},
+  {q:"Do 2022 and 2023 have weekly stats, charts, and box scores?", a:"Weekly scores do. ESPN hid those seasons, but their week-by-week scores were recovered, so head-to-head, records and score charts cover 2022 onward. Box scores (who started, player points, bench points, lineup grades) cover 2024 onward: the recovered 2022 and 2023 lineups came from end-of-season rosters and do not add up to the real scores, so they are left out rather than shown wrong. Draft tools and the trade log cover 2024 onward because the 2022 and 2023 drafts and trades were not recovered."},
   {q:"Why does a chart look like it's just a dot or a flat line early in the season?", a:"A handful of Analytics charts (like the Team Scoring Range box-and-whisker) need several weeks of scores to show real spread. With only 1&ndash;2 games played, a team's low/typical/high score are nearly identical, so there's nothing to draw a box or whiskers around yet &mdash; those charts show a single dot and a note instead, and fill back in normally as more weeks are played. Pick a completed season from the year dropdown for the full picture in the meantime."},
   {q:"Does the site update itself automatically?", a:"No &mdash; this is a static file with no backend. Updates happen by generating a new version and re-uploading it wherever the site is hosted (see the GitHub Pages instructions if you're hosting it there)."},
   {q:"What's the difference between the Rivalries and Records & Awards pages?", a:"Rivalries covers head-to-head history, flagged rivalries with milestones, and notable games between teams. Records & Awards covers season-driven superlatives (most championships, best win%, etc.) and the all-time Record Book of single-game/season bests."},
@@ -20492,7 +20631,7 @@ function renderDraftValueHtml(){
       <div class="card">
         <div class="note" style="font-weight:700;margin-bottom:6px;color:var(--green)">League's Best Pick</div>
         <div style="font-size:14px">${bw.leagueBest.player} (${bw.leagueBest.position}) &mdash; ${currentTeamName(bw.leagueBest.teamOwner)}</div>
-        <div class="note">${bw.leagueBest.year} Rd ${bw.leagueBest.round}, ${bw.leagueBest.ppg.toFixed(1)} PPG (+${bw.leagueBest.value.toFixed(1)} vs. baseline)${durabilityNote(bw.leagueBest.games)}</div>
+        <div class="note">${bw.leagueBest.year} Rd ${bw.leagueBest.round}, ${bw.leagueBest.ppg.toFixed(1)} PPG (${bw.leagueBest.value>=0?'+':''}${bw.leagueBest.value.toFixed(1)} vs. baseline)${durabilityNote(bw.leagueBest.games)}</div>
       </div>
       <div class="card">
         <div class="note" style="font-weight:700;margin-bottom:6px;color:var(--red)">League's Worst Pick</div>
@@ -20823,7 +20962,7 @@ function pageTeamHub(selectedId){
       </div>
       <div class="grade-facts">
         <div><b>Steal/Bust:</b> ${sbRow ? `${(sbRow.stealRate*100).toFixed(0)}% / ${(sbRow.bustRate*100).toFixed(0)}%` : 'n/a'}</div>
-        <div><b>Best phase:</b> ${bestPhase ? `${bestPhase.label} <span class="luck-pos">+${bestPhase.row.avgValue.toFixed(1)}</span>` : 'n/a'}</div>
+        <div><b>Best phase:</b> ${bestPhase ? `${bestPhase.label} <span class="${bestPhase.row.avgValue>=0?'luck-pos':'luck-neg'}">${bestPhase.row.avgValue>=0?'+':''}${bestPhase.row.avgValue.toFixed(1)}</span>` : 'n/a'}</div>
         <div><b>Worst phase:</b> ${worstPhase ? `${worstPhase.label} <span class="luck-neg">${worstPhase.row.avgValue.toFixed(1)}</span>` : 'n/a'}</div>
       </div>
       

@@ -527,6 +527,7 @@ function askLineChart(title, labels, series){
 }
 function askIntentsV2(raw, t, ctx){
   const {oneEnt, ents, year, listN, nm, out, table, f1, latestY, posKey} = ctx;
+  { const v3 = askIntentsV3(raw, t, ctx); if(v3) return v3; }
   const psYears = Object.keys(PLAYER_SCORES).map(Number).sort((a,b)=>b-a), psLatestY = psYears[0];
   const psLatestW = Math.max(...Object.keys(PLAYER_SCORES[psLatestY]||{}).map(Number));
   // week range: a player's points, or a leaderboard

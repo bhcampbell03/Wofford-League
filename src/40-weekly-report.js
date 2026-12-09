@@ -1671,7 +1671,7 @@ function simulateChampionshipOdds(year, playoffSpots, sims){
     const qualifiers = selectPlayoffQualifiers(rec, Math.min(playoffSpots, owners.length));
     qualifiers.forEach(id=>{ playoffCount[id]++; });
     if(qualifiers[0]) oneSeedCount[qualifiers[0]]++;
-    qualifiers.slice(0,4).forEach(id=>{ byeCount[id]++; });
+    if(qualifiers[0]) byeCount[qualifiers[0]]++;   // 7-team bracket: only the 1 seed skips round 1
     owners.forEach(id=>{ winsSum[id] += rec[id].w; });
     const champ = simulateBracket(qualifiers, baseMean, sdByOwner, sd);
     if(champ) champCount[champ]++;

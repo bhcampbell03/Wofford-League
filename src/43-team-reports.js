@@ -244,7 +244,7 @@ function pageTeamHub(selectedId){
       </div>
       <div class="grade-facts">
         <div><b>Steal/Bust:</b> ${sbRow ? `${(sbRow.stealRate*100).toFixed(0)}% / ${(sbRow.bustRate*100).toFixed(0)}%` : 'n/a'}</div>
-        <div><b>Best phase:</b> ${bestPhase ? `${bestPhase.label} <span class="luck-pos">+${bestPhase.row.avgValue.toFixed(1)}</span>` : 'n/a'}</div>
+        <div><b>Best phase:</b> ${bestPhase ? `${bestPhase.label} <span class="${bestPhase.row.avgValue>=0?'luck-pos':'luck-neg'}">${bestPhase.row.avgValue>=0?'+':''}${bestPhase.row.avgValue.toFixed(1)}</span>` : 'n/a'}</div>
         <div><b>Worst phase:</b> ${worstPhase ? `${worstPhase.label} <span class="luck-neg">${worstPhase.row.avgValue.toFixed(1)}</span>` : 'n/a'}</div>
       </div>
       

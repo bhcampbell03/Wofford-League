@@ -39,6 +39,8 @@ if (errors.length) { console.error('Page errors while loading index.html:\n  ' +
 if (res.skip) { console.log('Skipped: ' + res.skip + '. odds_history.js left as is.'); process.exit(0); }
 const r3 = n => Math.round(n * 1000) / 1000;
 const snap = {}; res.rows.forEach(r => { snap[r.o] = { p: r3(r.p), b: r3(r.b), t: r3(r.t), w: Math.round(r.w * 10) / 10 }; });
+const byes = Object.values(snap).reduce((a, x) => a + x.b, 0);
+if (byes < 0.97 || byes > 1.03) { console.error(`Simulation looks wrong: bye odds sum to ${byes.toFixed(2)} but only the 1 seed gets a bye, so they should sum to 1.`); process.exit(1); }
 const sum = Object.values(snap).reduce((a, x) => a + x.p, 0), titles = Object.values(snap).reduce((a, x) => a + x.t, 0);
 if (Object.keys(snap).length < 6 || titles < 0.97 || titles > 1.03) { console.error(`Simulation looks wrong (${Object.keys(snap).length} teams, title odds sum to ${titles.toFixed(3)}); nothing written.`); process.exit(1); }
 (hist[res.year] = hist[res.year] || {})[res.week] = snap;

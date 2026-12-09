@@ -1405,7 +1405,7 @@ function renderPlayoffRaceStripHtml(year){
       <span style="font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums">${rec?rec.w+'-'+rec.l:''}</span>
       <span style="height:10px;background:var(--line);border-radius:5px;overflow:hidden;display:block"><span style="display:block;height:100%;width:${(p*100).toFixed(1)}%;background:${col(p)};border-radius:5px"></span></span>
       <span style="font-size:12px;font-weight:700;text-align:right;font-variant-numeric:tabular-nums">${pctTxt(r.playoffPct, st)} ${chip(st)}</span>
-      <span style="font-size:11px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums" title="Chance of finishing as one of the top 4 seeds">${st==='out'?'0%':pctTxt(r.byePct, null)}</span>
+      <span style="font-size:11px;text-align:right;color:var(--muted);font-variant-numeric:tabular-nums" title="Chance of finishing as the 1 seed, the only team that skips the first playoff round">${st==='out'?'0%':pctTxt(r.byePct, null)}</span>
     </div>`;
   }).join('');
 }
@@ -2790,16 +2790,17 @@ function applyGlossaryTips(root){
 }
 
 const GLOSSARY = [
+  {term:"ADP (Average Draft Position)", def:"The average pick number at which a player is taken across a large set of drafts, measured before the season. Here it is FantasyPros' preseason ADP for 2024\u20132026. A player taken after his ADP was a value; taken before it, a reach. The Draft page compares each pick in this league with it."},
   {term:"WAR (Wins Above Replacement)", def:"Wins a player added over a replacement-level starter at his position, summed over the weeks he started. Used in Player WAR, Season Awards and the Hall of Fame (career total WAR)."},
   {term:"Replacement level", def:"The scoring of the best freely available player at a position in a given week. Anything above it counts as value."},
   {term:"Pythagorean win%", def:"Expected win percentage from points scored and allowed (PF&sup2; &divide; (PF&sup2; + PA&sup2;)). A team far above its actual record has been unlucky."},
   {term:"Magic number", def:"Combined wins by a team and losses by the team on the bubble needed to clinch a playoff spot, or to stay alive when currently out."},
-  {term:"Bye odds", def:"Chance of finishing in the top 4 of the regular-season standings and skipping the first playoff round, from the same simulation as Playoff Odds."},
+  {term:"Bye odds", def:"Chance of finishing as the 1 seed, the only team in the 7-team bracket that skips the first playoff round, from the same simulation as Playoff Odds."},
   {term:"Home-field advantage", def:"The higher seed gets +5 points in every playoff round (Bylaws). Seeding ties break on total points scored."},
   {term:"Consolation ladder", def:"The bracket for teams that missed the playoffs. Its results place teams 8&ndash;12, and the worst regular-season finisher is decided through the losers bracket."},
   {term:"Hall of Fame", def:"Players are judged against their own position on points scored, titles for the owners who started them, career total WAR and years as a league starter. Top 3 per year, with a 3-year wait after a player's last season."},
   {term:"Coverage pill", def:"The small tag on a section title (like &ldquo;2024&ndash;26 only&rdquo;) showing which seasons have the data behind that section. Hover it for the missing years."},
-  {term:"Team Grade", def:"A single 0&ndash;100 composite score, school-letter scale. Blends career win%, average finish, top-3 finishes, bottom-3 finishes, titles, playoff appearance rate, semifinal appearance rate, and points scored. Win%, finish, top-3s, bottom-3s, and titles cover the full 2022&ndash;2025 history; playoff/semifinal rate and points scored are limited to 2024&ndash;2025, the only seasons with bracket and weekly-scoring data. Formula: 55 + 0.5935&times;[0.20&times;win% + 0.15&times;finish-rank score + top-3 bonus (capped) + title bonus (capped) &minus; bottom-3 penalty + 0.08&times;playoff rate + 0.10&times;semifinal rate + 0.10&times;points-scored score]. Calibrated so an exactly-average hypothetical team lands near a C."},
+  {term:"Team Grade", def:"A single 0&ndash;100 score on a school-letter scale, shown on the History page with a short reason. Eight categories are each scored against the rest of the league and weighted: Results 22, Playoffs 20, Scoring 14, Lineup 10, Drafting 10, Consistency 6, Waivers 6, Trades 6. A category with no data for a team (for example, no trades) is left out and the other weights are scaled up. The result is stretched around the league average so the grades spread from A to F. Luck is shown next to the grade but is not part of it."},
   {term:"Win% format", def:'Shown as ".643" style, no leading zero &mdash; a common shorthand for a decimal win percentage.'},
   {term:"Luck / xW / xL", def:"xW (expected wins) counts a week as a win if the team scored at or above that week's league average, regardless of who they actually played. Luck is actual wins minus xW &mdash; positive means winning more than the scoring pace suggests."},
   {term:"All-Play record", def:"A finer-grained version of xW/xL: each week, the record a team would have if they'd played all 11 other teams instead of just their actual opponent, summed across the season."},
@@ -2807,20 +2808,20 @@ const GLOSSARY = [
   {term:"Playoff Qualifiers", def:"The teams that actually made the real playoff bracket that year (4 teams in 2022 and 2023, 6 in 2024, 7 in 2025) &mdash; separate from the consolation/placement ladder played by everyone else."},
   {term:"Playoff Odds / Title Odds (Current Season Standings)", def:`Come from a 5,000-simulation Monte Carlo projection of the rest of the season, blending each team's own PPG with their current roster's Site Model-implied scoring and each team's own week-to-week volatility, and a ${CURRENT_SEASON_PLAYOFF_SPOTS}-team playoff bracket: both division winners auto-qualify and get the top two seeds, and the rest of the field is filled by record league-wide.`},
   {term:"Power Score (Current Season Power Rankings)", def:"A composite index blending actual win% (40%), last-3 average points (25%), Pythagorean win% (20%) and all-play win% (15%) into one base-100 number."},
-  {term:"Team Profile radar axes", def:"Every axis covers all four seasons (2022&ndash;2025). Each axis is scaled 0&ndash;100 relative to the rest of the league. Consistency rewards a smaller week-to-week scoring swing, not higher scoring."},
+  {term:"Team Profile radar axes", def:"Every axis covers each completed season from 2022 on. Each axis is scaled 0&ndash;100 relative to the rest of the league. Consistency rewards a smaller week-to-week scoring swing, not higher scoring."},
   {term:"Draft Phase buckets", def:"Draft Tendencies groups picks into R1, R2-4, R5-8, R9-12, and R13-16 to show which positions a manager prioritizes at each stretch of the draft."},
   {term:"Standings Boost/Drop", def:"Compares a team's cumulative regular-season rank right before and right after a given week &mdash; a simple proxy for how much that week's results reshuffled the race. Not a true playoff-odds simulation."},
   {term:"Luckiest Win / Unluckiest Loss", def:"Within a single week, the lowest-scoring team that still won (Luckiest Win) and the highest-scoring team that still lost (Unluckiest Loss)."},
   {term:"Blowout margin", def:"Any game decided by 30 or more points, used for the Draft Pick Value and blowout-related stats."},
   {term:"Box-and-whisker (scoring range)", def:"The gold box spans a team's 25th&ndash;75th percentile weekly score (the typical week); the red line is the median; the whiskers reach out to the lowest and highest score that season."},
-  {term:"Draft Position, Skill & Final Standing", def:"One point per team-season (2024&ndash;2025), not averaged by slot. X is draft slot, Y is final standing, and dot color is that team's own average draft value-over-baseline that year (red=below the league baseline, green=above) &mdash; a way to compare draft position against draft skill as predictors of where a team finished."},
+  {term:"Draft Position, Skill & Final Standing", def:"One point per team-season (2024 onward), not averaged by slot. X is draft slot, Y is final standing, and dot color is that team's own average draft value-over-baseline that year (red=below the league baseline, green=above) &mdash; a way to compare draft position against draft skill as predictors of where a team finished."},
   {term:"Week 18 exclusions", def:"Rosters often sit starters in Week 18 once playoff seeding is set, which skews low-score stats. It's excluded from lowest-score calculations for that reason."},
   {term:"Franchise vs. owner", def:"A \"team\" tracks a roster slot across name changes (e.g. Wide Receiver U was once Columbia P00P). Ryan Methot (2022&ndash;2023) and Reid Mario (2024&ndash;2025) held the same slot but are tracked as separate franchises, since they're different people."}
 ];
 
 const FAQS = [
   {q:"How is Team Grade calculated?", a:"See the Team Grade entry in the Stats Glossary above for the exact formula. In short: win%, average finish, top-3 and bottom-3 finish rates, titles, playoff/semifinal appearance rate, and points scored, blended into one 0&ndash;100 number on a school-letter scale."},
-  {q:"Do 2022 and 2023 have weekly stats, charts, and box scores?", a:"They do now. ESPN hid those seasons, but their week-by-week scores were recovered with the history scrape, so head-to-head, records, charts, and box scores cover 2022 onward. Draft-based tools (draft value, pick grades) still cover 2024&ndash;2025 only because the 2022 and 2023 drafts weren't recovered."},
+  {q:"Do 2022 and 2023 have weekly stats, charts, and box scores?", a:"Weekly scores do. ESPN hid those seasons, but their week-by-week scores were recovered, so head-to-head, records and score charts cover 2022 onward. Box scores (who started, player points, bench points, lineup grades) cover 2024 onward: the recovered 2022 and 2023 lineups came from end-of-season rosters and do not add up to the real scores, so they are left out rather than shown wrong. Draft tools and the trade log cover 2024 onward because the 2022 and 2023 drafts and trades were not recovered."},
   {q:"Why does a chart look like it's just a dot or a flat line early in the season?", a:"A handful of Analytics charts (like the Team Scoring Range box-and-whisker) need several weeks of scores to show real spread. With only 1&ndash;2 games played, a team's low/typical/high score are nearly identical, so there's nothing to draw a box or whiskers around yet &mdash; those charts show a single dot and a note instead, and fill back in normally as more weeks are played. Pick a completed season from the year dropdown for the full picture in the meantime."},
   {q:"Does the site update itself automatically?", a:"No &mdash; this is a static file with no backend. Updates happen by generating a new version and re-uploading it wherever the site is hosted (see the GitHub Pages instructions if you're hosting it there)."},
   {q:"What's the difference between the Rivalries and Records & Awards pages?", a:"Rivalries covers head-to-head history, flagged rivalries with milestones, and notable games between teams. Records & Awards covers season-driven superlatives (most championships, best win%, etc.) and the all-time Record Book of single-game/season bests."},
@@ -4427,7 +4428,7 @@ function renderDraftValueHtml(){
       <div class="card">
         <div class="note" style="font-weight:700;margin-bottom:6px;color:var(--green)">League's Best Pick</div>
         <div style="font-size:14px">${bw.leagueBest.player} (${bw.leagueBest.position}) &mdash; ${currentTeamName(bw.leagueBest.teamOwner)}</div>
-        <div class="note">${bw.leagueBest.year} Rd ${bw.leagueBest.round}, ${bw.leagueBest.ppg.toFixed(1)} PPG (+${bw.leagueBest.value.toFixed(1)} vs. baseline)${durabilityNote(bw.leagueBest.games)}</div>
+        <div class="note">${bw.leagueBest.year} Rd ${bw.leagueBest.round}, ${bw.leagueBest.ppg.toFixed(1)} PPG (${bw.leagueBest.value>=0?'+':''}${bw.leagueBest.value.toFixed(1)} vs. baseline)${durabilityNote(bw.leagueBest.games)}</div>
       </div>
       <div class="card">
         <div class="note" style="font-weight:700;margin-bottom:6px;color:var(--red)">League's Worst Pick</div>
