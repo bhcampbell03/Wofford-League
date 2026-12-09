@@ -322,7 +322,6 @@ function pageHistory(){
   }).sort((a,b)=> b.grade-a.grade);
 
   return `
-    ${franchiseGradesHtml()}
     ${pointsSourceHtml()}
     <div class="section-title">${iconSvg('timeline')}League History Timeline <span class="sub">champions, franchise changes, and all-time records</span></div>
     ${renderTimelineHtml()}
@@ -385,6 +384,8 @@ function pageHistory(){
 
     <div class="section-title" style="margin-top:32px">Playoff Bracket Heat Map <span class="sub">how far each team advanced, by year</span></div>
     ${renderBracketHeatmapHtml()}
+
+    ${franchiseGradesHtml()}
 
     <div class="section-title" style="margin-top:32px">Best &amp; Worst Teams of All Time <span class="sub">every completed team-season, ${FINAL_YEARS}, ranked</span></div>
     ${renderSeasonGradesSection('history')}

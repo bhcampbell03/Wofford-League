@@ -167,7 +167,7 @@ function franchiseGradesHtml(){
   const years = fgYears(); if(!years.length) return '';
   const g = fgGrades('career'); if(!g.order.length) return '';
   const btn = (v,l)=>`<button type="button" class="toggle-btn${String(_fgView)===String(v)?' active':''}" onclick="fgSetView('${v}');document.querySelectorAll('#fgToggle .toggle-btn').forEach(b=>b.classList.toggle('active',b.dataset.v==='${v}'))" data-v="${v}">${l}</button>`;
-  return `<div id="jump-franchisegrades" class="section-title">${iconSvg('standings')}Franchise Grades <span class="sub">eight categories, graded against the rest of the league</span></div>
+  return `<div id="jump-franchisegrades" class="section-title" style="margin-top:32px">${iconSvg('standings')}Franchise Grades <span class="sub">eight categories, graded against the rest of the league</span></div>
   <div class="view-toggle" id="fgToggle" style="margin-bottom:10px">${btn('career','Career')}${years.slice().reverse().map(y=>btn(y,y)).join('')}</div>
   <div id="fgWrap">${fgInnerHtml()}</div>
   <p class="note" style="margin:6px 0 14px">Each category is scored against the other teams in the view (an average team lands near a C+), then weighted: Results 22, Playoffs 20, Scoring 14, Drafting 10, Lineup 10, Consistency 6, Waivers 6, Trades 6. Results blend win%, all-play win% (how often a team outscores the whole league each week) and average finish, so a lucky schedule counts for less. Scoring is measured against each season's league average. Waivers and Trades are pulled toward the league middle until a team has enough pickups or trades to judge (the number beside each is how many it is based on). A category with no data for a team is left out and the rest are re-weighted. The grade is not forced to a fixed spread: a close field gets close grades. Luck is shown, not graded. Team Methot is left out. The season in progress joins once it ends.</p>`;
@@ -336,7 +336,7 @@ function pointsSourceHtml(){
   const by = pointsSourceData(); const years = Object.keys(by).filter(k=>k!=='all').map(Number).sort((a,b)=>b-a);
   if(!years.length) return '';
   const live = typeof currentSeasonInProgressYear==='function' ? currentSeasonInProgressYear() : null;
-  return `<div id="jump-pointssource" class="section-title" style="margin-top:32px">${iconSvg('standings')}Where the Points Come From <span class="sub">started points by how the team got the player</span></div>
+  return `<div id="jump-pointssource" class="section-title">${iconSvg('standings')}Where the Points Come From <span class="sub">started points by how the team got the player</span></div>
   <div class="card" style="padding:12px 16px">
     <div style="margin:0 0 8px"><select onchange="psSet(this.value)"><option value="all"${_psYear==='all'?' selected':''}>All seasons</option>${years.map(y=>`<option value="${y}"${_psYear===y?' selected':''}>${y}${y===live?' (to date)':''}</option>`).join('')}</select></div>
     <div id="psWrap">${pointsSourceInner()}</div>
