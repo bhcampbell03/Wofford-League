@@ -5,7 +5,7 @@ name: ESPN drafts, trades and waivers
 # espn_extras.js, and a short Around the Wire digest (digest.md) for the Gazette. (Weekly projections
 # come from the weekly data refresh, not from here.)
 #
-# Schedule: every Thursday at 11:47 UTC (about 6:47am ET), after the week's waivers have run
+# Schedule: Tuesday, Wednesday and Thursday at 11:47 UTC (about 6:47am ET), after the week's waivers have run
 # and before the Gazette. Scheduled runs refresh only the season in progress and keep every
 # other season already saved in the two files.
 #
@@ -13,6 +13,8 @@ name: ESPN drafts, trades and waivers
 # 2022 through the current season, type "current" for just this season, or list years: 2023,2024.
 on:
   schedule:
+    - cron: '47 11 * * 2'   # Tuesday (trades and waivers from the weekend and Monday)
+    - cron: '47 11 * * 3'   # Wednesday (after waivers run)
     - cron: '47 11 * * 4'   # Thursday
   workflow_dispatch:
     inputs:
@@ -63,6 +65,17 @@ jobs:
         # Feeds the Gazette and the Waivers page. A problem here must not block the data files.
         continue-on-error: true
         run: node tools/make_digest.mjs
+      - name: Pull trades from Recent Activity
+        # The feed lists every executed trade with its players and exact time (current season only). A problem here must not block the other files.
+        continue-on-error: true
+        env:
+          ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
+          ESPN_S2: ${{ secrets.ESPN_S2 }}
+          ESPN_SWID: ${{ secrets.ESPN_SWID }}
+          ESPN_S2_ALT: ${{ secrets.ESPN_S2_ALT }}
+          ESPN_SWID_ALT: ${{ secrets.ESPN_SWID_ALT }}
+          SEASONS: current
+        run: node tools/espn_activity.mjs
       - name: Rebuild 2022-2024 trades from weekly rosters
         # ESPN drops the player lists of most executed trades; the weekly rosters still show who moved.
         continue-on-error: true
@@ -73,7 +86,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in drafts_extra.js transactions_extra.js trades_inferred.js espn_extras.js digest.md digest.json; do [ -f "$f" ] && git add "$f"; done
+          for f in drafts_extra.js transactions_extra.js trades_inferred.js activity_trades.js espn_extras.js digest.md digest.json; do [ -f "$f" ] && git add "$f"; done
           git diff --cached --quiet && echo "No changes" && exit 0
           git commit -m "Update league history from ESPN"
           git pull --rebase origin "${GITHUB_REF_NAME}"

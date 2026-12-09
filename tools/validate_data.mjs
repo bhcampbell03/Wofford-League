@@ -8,7 +8,7 @@ const errors = [], warns = [];
 const err = m => errors.push(m), warn = m => warns.push(m);
 
 // ---- every script is evaluated in one shared sandbox, in the same order index.html loads them ----
-const FILES = ['data.js', 'drafts_extra.js', 'transactions_extra.js', 'espn_extras.js', 'espn_league.js', 'odds_history.js', 'adp_fantasypros.js', 'history_lineups.js', 'trades_inferred.js'];
+const FILES = ['data.js', 'drafts_extra.js', 'transactions_extra.js', 'espn_extras.js', 'espn_league.js', 'odds_history.js', 'adp_fantasypros.js', 'history_lineups.js', 'trades_inferred.js', 'activity_trades.js'];
 const sandbox = {}; vm.createContext(sandbox);
 for (const f of FILES) {
   if (!existsSync(f)) { if (f === 'data.js') err('data.js is missing'); continue; }
@@ -30,6 +30,13 @@ if (!MATCHUPS) err('MATCHUPS is not defined in data.js');
     if (!mu) warn(`history_lineups ${yr} week ${w} has no matching week in MATCHUPS`);
     else names.forEach(t => { if (!mu.g.some(g => g[0] === t || g[2] === t)) err(`history_lineups ${yr} week ${w}: team "${t}" is not in that week's matchups`); });
   } }
+// activity_trades.js: every trade needs two different teams and players on both sides, and no unresolved player ids.
+{ const AT = get('ACTIVITY_TRADES') || {};
+  for (const [yr, list] of Object.entries(AT)) list.forEach(t => {
+    if (!t.teamA || !t.teamB || t.teamA === t.teamB) err(`activity_trades ${yr}: trade ${t.id} has bad teams`);
+    if (!(t.sentA || []).length || !(t.sentB || []).length) warn(`activity_trades ${yr}: trade ${t.id} (${t.date}) has an empty side`);
+    [...(t.sentA || []), ...(t.sentB || [])].forEach(n => { if (/^Player #/.test(n)) warn(`activity_trades ${yr}: trade ${t.id} has an unnamed player (${n})`); });
+  }); }
 const finite = n => typeof n === 'number' && Number.isFinite(n);
 const TEAMS = 12;
 

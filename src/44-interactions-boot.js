@@ -854,13 +854,26 @@ if(typeof TRANSACTIONS_EXTRA!=="undefined"){
     const e = TRANSACTIONS_EXTRA[y]||{};
     // 2024-2025 trades come only from the screenshots entered by hand in TRADES. ESPN's trade log is used for 2022-23 (nothing
     // entered by hand) and from 2026 on; a trade already in TRADES is skipped below.
-    (+y>=IMPORT_ESPN_TRADES_FROM || +y<=2023 ? (e.trades||[]) : []).forEach(t=>{
+    ((+y>=IMPORT_ESPN_TRADES_FROM || +y<=2023) && !(typeof ACTIVITY_TRADES!=="undefined" && ACTIVITY_TRADES[y]) ? (e.trades||[]) : []).forEach(t=>{
       const a = _own(+y,t.teamA,t.idA), b = _own(+y,t.teamB,t.idB); if(!a||!b) return;
       const names = new Set([...(t.sentA||[]),...(t.sentB||[])].map(_tn));
       const dup = TRADES.some(x=>x.year===+y && ((x.teamA===a&&x.teamB===b)||(x.teamA===b&&x.teamB===a)) && [...(x.sentA||[]),...(x.sentB||[])].some(n=>names.has(_tn(n))));
       if(!dup) TRADES.push({year:+y,date:t.date||String(y),teamA:a,teamB:b,sentA:t.sentA||[],sentB:t.sentB||[],note:"Imported from ESPN."});
     });
     (e.moves||[]).forEach(m=>{ const o = _own(+y,m.team,m.teamId); if(o) WAIVER_MOVES.push({year:+y,week:m.week,date:m.date,owner:o,type:m.type,add:m.add||[],drop:m.drop||[],bid:m.bid}); });
+  });
+}
+// Executed trades from ESPN's Recent Activity feed (activity_trades.js, tools/espn_activity.mjs): full player lists and exact dates.
+// For a season it covers, this replaces the (incomplete) trade log above. A trade already in TRADES (same owners, a shared player) is skipped.
+if(typeof ACTIVITY_TRADES!=="undefined"){
+  const _tn3 = n=>String(n).toLowerCase().replace(/\s*\(.*?\)\s*/g,'').replace(/[^a-z]/g,'');
+  Object.keys(ACTIVITY_TRADES).forEach(y=>{
+    (ACTIVITY_TRADES[y]||[]).forEach(t=>{
+      const a = _own(+y,t.teamA,t.idA), b = _own(+y,t.teamB,t.idB); if(!a||!b) return;
+      const names = new Set([...(t.sentA||[]),...(t.sentB||[])].map(_tn3));
+      const dup = TRADES.some(x=>x.year===+y && ((x.teamA===a&&x.teamB===b)||(x.teamA===b&&x.teamB===a)) && [...(x.sentA||[]),...(x.sentB||[])].some(n=>names.has(_tn3(n))));
+      if(!dup) TRADES.push({year:+y,date:t.date||String(y),teamA:a,teamB:b,sentA:t.sentA||[],sentB:t.sentB||[],note:(t.threeTeam?"Three-team trade. ":"")+"From ESPN Recent Activity."+((t.dropped||[]).length?" "+t.dropped.join("; ")+".":"")});
+    });
   });
 }
 // Trades rebuilt from week-to-week rosters (trades_inferred.js, tools/infer_trades.mjs) for seasons where ESPN no longer lists the
