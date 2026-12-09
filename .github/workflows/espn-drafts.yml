@@ -43,6 +43,10 @@ jobs:
           ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
           ESPN_S2: ${{ secrets.ESPN_S2 }}
           ESPN_SWID: ${{ secrets.ESPN_SWID }}
+          ESPN_S2_ALT: ${{ secrets.ESPN_S2_ALT }}
+          ESPN_SWID_ALT: ${{ secrets.ESPN_SWID_ALT }}
+          ESPN_S2_ALT2: ${{ secrets.ESPN_S2_ALT2 }}
+          ESPN_SWID_ALT2: ${{ secrets.ESPN_SWID_ALT2 }}
           SEASONS: ${{ github.event_name == 'schedule' && 'current' || github.event.inputs.seasons }}
           MAX_MINUTES: '12'   # stop pulling and save what was collected
         run: node tools/espn_drafts.mjs

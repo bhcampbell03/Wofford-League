@@ -10,6 +10,11 @@
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 
 const LEAGUE = process.env.ESPN_LEAGUE_ID, S2 = process.env.ESPN_S2, SWID = process.env.ESPN_SWID;
+// Extra ESPN logins (ESPN_S2_ALT/ESPN_SWID_ALT, _ALT2): ESPN lets a season be read only by an account that was in the league then.
+// Each season uses the first account that can read it (chosen below, before any data is pulled).
+const ACCOUNTS = [['primary', S2, SWID], ['alt', process.env.ESPN_S2_ALT, process.env.ESPN_SWID_ALT], ['alt2', process.env.ESPN_S2_ALT2, process.env.ESPN_SWID_ALT2]].filter(a => a[1] && a[2]);
+const pickAcct = {};                                           // season -> account index
+const acctFor = path => { const m = path.match(/seasons\/(\d+)/) || path.match(/seasonId=(\d+)/); return ACCOUNTS[(m && pickAcct[m[1]]) || 0] || ACCOUNTS[0]; };
 // NFL season year: Aug-Dec is this calendar year, Jan-Jul still belongs to last year's season.
 const _now = new Date();
 const thisYear = _now.getUTCMonth() >= 7 ? _now.getUTCFullYear() : _now.getUTCFullYear() - 1;
@@ -32,7 +37,7 @@ async function get(path, headers = {}, attempt = 1) {
   let last, retryable = false;
   for (const host of HOSTS) {
     try {
-      const res = await fetch(host + path, { signal: AbortSignal.timeout(25000), headers: { Cookie: `espn_s2=${S2}; SWID=${SWID}`, Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (wofford-league-history)', ...headers } });
+      const res = await fetch(host + path, { signal: AbortSignal.timeout(25000), headers: { Cookie: `espn_s2=${acctFor(path)[1]}; SWID=${acctFor(path)[2]}`, Accept: 'application/json', 'User-Agent': 'Mozilla/5.0 (wofford-league-history)', ...headers } });
       if (!res.ok) { const err = new Error(`HTTP ${res.status} from ${host}${path.split('?')[0].replace(/leagues\/\d+/,'leagues/<id>')} ?${path.split('?')[1]||''}`); err.status = res.status; err.auth = res.status === 401 || res.status === 403; err.final = res.status >= 400 && res.status < 500 && res.status !== 429; throw err; }
       const ct = res.headers.get('content-type') || '';
       if (!ct.includes('json')) throw new Error(`non-JSON response from ${host} (${ct}); ESPN may be sending a sign-in page`);
@@ -90,14 +95,22 @@ async function playerNames(season, ids) {
   return info;
 }
 
-// Check the cookies against the newest season first, so a bad secret is reported as a bad secret.
-{ const probe = SEASONS[SEASONS.length - 1];
-  try { await sget(probe, 'view=mTeam'); console.log(`Cookie check passed on ${probe}.`); }
-  catch (e) { die(`Cookie check failed on ${probe}: ${e.message}\nIf this says 401 or 403, the ESPN_S2 or ESPN_SWID secret is wrong or stale. SWID must keep its curly braces, and neither value should have quotes or trailing spaces.`); } }
+// Pick, for every season, the first account that can read it. A bad secret shows up here as "no account could read".
+for (const season of SEASONS) {
+  let why = '';
+  for (let i = 0; i < ACCOUNTS.length; i++) {
+    pickAcct[season] = i;
+    try { await sget(season, 'view=mTeam'); console.log(`${season}: reading with the ${ACCOUNTS[i][0]} account.`); why = ''; break; }
+    catch (e) { why = e.message; delete mode[season]; delete pickAcct[season]; if (!e.auth) { pickAcct[season] = i; break; } }
+  }
+  if (why) { pickAcct[season] = -1; console.warn(`${season}: no account could read it (${why}).`); }
+}
+if (SEASONS.every(y => pickAcct[y] === -1)) die(`No account could read any requested season. If this says 401 or 403, the ESPN_S2 or ESPN_SWID secret (or the _ALT pair) is wrong or stale. SWID must keep its curly braces, and neither value should have quotes or trailing spaces.`);
 const failures = [];
 for (const season of SEASONS) {
  if (overtime()) { failures.push(`${season}: skipped, time limit reached`); console.warn(`${stamp()} ${season}: skipped, time limit reached.`); continue; }
  try {
+  if (pickAcct[season] === -1) throw new Error('no ESPN account can read this season');
   console.log(`${stamp()} ${season}: starting`);
   const teamsRes = await sget(season, `view=mTeam`);
   const teamName = {};
