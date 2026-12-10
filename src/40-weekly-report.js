@@ -934,6 +934,26 @@ function renderTrophyCaseHtml(id){
 // compared against every OTHER team's score that same week, not just the
 // one they were paired against. A truer read on who's actually playing well
 // than the real (schedule-dependent) record, especially early in a season.
+// Median record: every regular-season week a team plays two games, its real matchup and one against that week's league
+// median score (the average of the 6th and 7th highest of 12). Same weeks as the all-play record above.
+function computeMedianRecord(year){
+  const owners = ownersForYears([year]);
+  const weeks = (MATCHUPS[year]||[]).filter(w=>!w.playoff);
+  const stats = {}; owners.forEach(id=>{ stats[id] = {w:0,l:0,t:0}; });
+  const tally = (id, my, th)=>{ const r = stats[id]; if(!r) return; if(my>th) r.w++; else if(my<th) r.l++; else r.t++; };
+  weeks.forEach(week=>{
+    const sc = []; week.g.forEach(g=>{ sc.push(g[1], g[3]); });
+    const s = sc.filter(v=>typeof v==='number').sort((a,b)=>a-b); if(s.length<2) return;
+    const n = s.length, med = n%2 ? s[(n-1)/2] : (s[n/2-1]+s[n/2])/2;
+    week.g.forEach(([tA,sA,tB,sB])=>{
+      if(typeof sA!=='number'||typeof sB!=='number') return;
+      const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
+      if(oA){ tally(oA,sA,sB); tally(oA,sA,med); }
+      if(oB){ tally(oB,sB,sA); tally(oB,sB,med); }
+    });
+  });
+  return owners.map(id=>({owner:id, w:stats[id].w, l:stats[id].l, t:stats[id].t}));
+}
 function computeAllPlayRecord(year){
   const owners = ownersForYears([year]);
   const weeks = (MATCHUPS[year]||[]).filter(w=>!w.playoff);

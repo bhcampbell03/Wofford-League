@@ -2246,6 +2246,7 @@ function pageLiveSeason(){
   // scheduled from attachPageHandlers) so the rest of Current Season renders
   // instantly and those two columns show a loading skeleton in the meantime.
   const allPlayById = {}; allPlay.forEach(r=>{ allPlayById[r.owner]=r; });
+  const medianById = {}; computeMedianRecord(year).forEach(r=>{ medianById[r.owner]=r; });
   const lastWeek = getLastWeekGames();
   const magicByOwner = computeMagicNumbers(year);
 
@@ -2291,7 +2292,7 @@ function pageLiveSeason(){
         })); }
       const prevPosById = {};
       if(prevStandings.length) playoffPictureFor(prevStandings).order.forEach((id,i)=>{ prevPosById[id] = i+1; });
-      const headRow = `<tr><th>#</th><th class="team-col">Team</th><th class="num-cell">W-L</th>${gbHeadHtml(gbs,true)}<th class="num-cell" data-tip="Points for.">PF</th><th class="num-cell" data-tip="Points against.">PA</th><th class="num-cell ext-col" data-tip="Points for per game.">PF/G</th><th class="num-cell ext-col" data-tip="Points against per game.">PA/G</th><th class="num-cell ext-col" data-tip="Rank in points for, 1 = most. Points for is the playoff tiebreaker after record.">PF Rk</th><th class="num-cell" data-tip="Strength of schedule: how well every other team would have done on this team's schedule so far. 100 = league-average schedule; above 100 is tougher, below is easier.">SOS</th><th class="num-cell" data-tip="All-play record: record if every team had played this team's exact schedule of weekly scores against all 11 opponents, not just their real one.">AP W-L</th><th class="num-cell" data-tip="Playoff odds from a 2,000-simulation Monte Carlo projection of the rest of the season.">Playoff%</th><th class="num-cell" data-tip="Title odds from a 2,000-simulation Monte Carlo projection of the rest of the season.">Title%</th><th class="num-cell ext-col" data-tip="Chance of finishing as the 1 seed (the first-round bye) in a 2,000-simulation Monte Carlo projection of the rest of the season.">1-Seed%</th><th class="num-cell ext-col" data-tip="Current streak: W = wins in a row, L = losses in a row.">Streak</th><th class="num-cell ext-col" data-tip="Record against teams in the same division.">Div Rec</th><th class="num-cell ext-col" data-tip="Weeks in 1st place: regular-season weeks this team sat first in the standings (record, then points for) after that week's games.">Weeks in 1st</th></tr>`;
+      const headRow = `<tr><th>#</th><th class="team-col">Team</th><th class="num-cell">W-L</th>${gbHeadHtml(gbs,true)}<th class="num-cell" data-tip="Points for.">PF</th><th class="num-cell" data-tip="Points against.">PA</th><th class="num-cell ext-col" data-tip="Points for per game.">PF/G</th><th class="num-cell ext-col" data-tip="Points against per game.">PA/G</th><th class="num-cell ext-col" data-tip="Rank in points for, 1 = most. Points for is the playoff tiebreaker after record.">PF Rk</th><th class="num-cell" data-tip="Strength of schedule: how well every other team would have done on this team's schedule so far. 100 = league-average schedule; above 100 is tougher, below is easier.">SOS</th><th class="num-cell" data-tip="Record counting two games a week: the real matchup plus a game against that week's league median score (the average of the 6th and 7th highest scores). Beat the median and you get an extra win.">Median W-L</th><th class="num-cell" data-tip="Playoff odds from a 2,000-simulation Monte Carlo projection of the rest of the season.">Playoff%</th><th class="num-cell" data-tip="Title odds from a 2,000-simulation Monte Carlo projection of the rest of the season.">Title%</th><th class="num-cell ext-col" data-tip="Chance of finishing as the 1 seed (the first-round bye) in a 2,000-simulation Monte Carlo projection of the rest of the season.">1-Seed%</th><th class="num-cell ext-col" data-tip="Current streak: W = wins in a row, L = losses in a row.">Streak</th><th class="num-cell ext-col" data-tip="Record against teams in the same division.">Div Rec</th><th class="num-cell ext-col" data-tip="Weeks in 1st place: regular-season weeks this team sat first in the standings (record, then points for) after that week's games.">Weeks in 1st</th></tr>`;
       function rowHtml(r, idSuffix='', pos=null, prevPos=null, lead=null){
         const ap = allPlayById[r.owner];
         const shownRank = pos!=null ? pos : r.rank;
@@ -2325,7 +2326,7 @@ function pageLiveSeason(){
           <td class="num-cell ext-col">${r.games ? (r.pa/r.games).toFixed(1) : '&mdash;'}</td>
           <td class="num-cell ext-col">${pfRankById[r.owner]!=null ? pfRankById[r.owner] : '&mdash;'}</td>
           <td class="num-cell">${sosById[r.owner] ? sosById[r.owner].index.toFixed(0) : '&mdash;'}</td>
-          <td class="num-cell">${ap ? `${ap.w}-${ap.l}` : '&mdash;'}</td>
+          <td class="num-cell">${medianById[r.owner] ? `${medianById[r.owner].w}-${medianById[r.owner].l}${medianById[r.owner].t?'-'+medianById[r.owner].t:''}` : '&mdash;'}</td>
           <td class="num-cell"><span id="mpCell${idSuffix}-${r.owner}"><span class="skeleton" style="width:24px">--</span></span></td>
           <td class="num-cell"><span id="wlCell${idSuffix}-${r.owner}"><span class="skeleton" style="width:24px">--</span></span></td>
           <td class="num-cell ext-col"><span id="osCell${idSuffix}-${r.owner}"><span class="skeleton" style="width:24px">--</span></span></td>
@@ -2734,6 +2735,7 @@ function buildScoutingReportHtml(year, idA, idB){
 // term inside a note or paragraph gets a dotted underline with the same definition.
 const GLOSS_TIPS = {
   "SOS": "Strength of schedule: how well every other team would have done on this team's schedule. 100 = a league-average schedule. Above 100 is tougher, below 100 is easier.",
+  "Median W-L": "Record counting two games a week: the real matchup plus a game against that week's league median score (the average of the 6th and 7th highest scores of the 12 teams). Beating the median adds a win, falling short adds a loss.",
   "AP W-L": "All-play record: the record a team would have if it played all 11 other teams every week, not just its real opponent.",
   "ALL-PLAY": "All-play record: the record a team would have if it played all 11 other teams every week, not just its real opponent.",
   "XW": "Expected wins: a week counts as an expected win when the team scores at or above that week's league average, whoever it played.",
