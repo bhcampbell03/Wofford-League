@@ -1,6 +1,6 @@
 {
- "mode": "recap",
- "at": "2026-12-09T17:10:52.160Z",
+ "mode": "preview",
+ "at": "2026-12-11T06:32:10.669Z",
  "phase": {
   "key": "regular",
   "label": "Week 14 of 14",
@@ -9,10 +9,6 @@
  },
  "year": 2026,
  "events": [
-  {
-   "title": "Week 14: lineups lock",
-   "when": "Thu, Dec 10, 8:15 PM ET"
-  },
   {
    "title": "Week 14: scores final",
    "when": "Tue, Dec 15, 9:00 AM ET"
@@ -32,6 +28,10 @@
   {
    "title": "Playoff round 2: lineups lock",
    "when": "Thu, Dec 24, 8:15 PM ET"
+  },
+  {
+   "title": "Playoff round 2: scores final",
+   "when": "Tue, Dec 29, 9:00 AM ET"
   }
  ],
  "standings": [
@@ -218,15 +218,15 @@
   {
    "team": "Team Keim",
    "playoffs": 100,
-   "bye": 70.2,
-   "title": 37.6,
+   "bye": 69.8,
+   "title": 38.3,
    "projWins": 8.6
   },
   {
    "team": "#TeamBen",
    "playoffs": 100,
-   "bye": 17.9,
-   "title": 18.8,
+   "bye": 18.3,
+   "title": 19,
    "projWins": 8.6
   },
   {
@@ -238,51 +238,51 @@
   },
   {
    "team": "Wide Receiver U",
-   "playoffs": 86.7,
+   "playoffs": 86.2,
    "bye": 0,
-   "title": 8.4,
+   "title": 8,
    "projWins": 7.5
   },
   {
    "team": "Two-Phone Baby Him",
-   "playoffs": 98.4,
+   "playoffs": 98.5,
    "bye": 0,
-   "title": 8.1,
+   "title": 7.9,
    "projWins": 7.4
   },
   {
    "team": "Bed Bath and Bijan",
-   "playoffs": 70.3,
+   "playoffs": 70.6,
    "bye": 0,
-   "title": 5.3,
+   "title": 5.1,
    "projWins": 7.5
   },
   {
    "team": "Drunk Sentinel",
-   "playoffs": 37.5,
+   "playoffs": 38.1,
    "bye": 0,
-   "title": 2.6,
+   "title": 2.8,
    "projWins": 6.4
   },
   {
    "team": "Team Moore",
-   "playoffs": 39,
+   "playoffs": 39.3,
    "bye": 0,
-   "title": 2.5,
+   "title": 2.4,
    "projWins": 6.4
   },
   {
    "team": "Bottom Dwellers",
-   "playoffs": 37.5,
+   "playoffs": 37.1,
    "bye": 0,
-   "title": 2.1,
+   "title": 2.3,
    "projWins": 6.5
   },
   {
    "team": "Azz n TDs",
-   "playoffs": 30.6,
+   "playoffs": 30.3,
    "bye": 0,
-   "title": 1.5,
+   "title": 1.2,
    "projWins": 6.5
   },
   {
@@ -306,44 +306,44 @@
    {
     "a": "#TeamBen",
     "b": "Team Moore",
-    "aWinPct": 56,
-    "aProj": 125.3,
-    "bProj": 120.1
+    "aWinPct": 55.9,
+    "aProj": 125.1,
+    "bProj": 120
    },
    {
     "a": "Two-Phone Baby Him",
     "b": "OJ Simpson Fanclub",
-    "aWinPct": 36.7,
-    "aProj": 120,
-    "bProj": 130.5
+    "aWinPct": 36.8,
+    "aProj": 119.9,
+    "bProj": 130.3
    },
    {
     "a": "Azz n TDs",
     "b": "Bottom Dwellers",
-    "aWinPct": 49.2,
-    "aProj": 118.3,
-    "bProj": 118.9
+    "aWinPct": 49.1,
+    "aProj": 118.2,
+    "bProj": 118.8
    },
    {
     "a": "Team Campbell",
     "b": "Wide Receiver U",
-    "aWinPct": 50.8,
-    "aProj": 123.1,
-    "bProj": 122.4
+    "aWinPct": 50.7,
+    "aProj": 123,
+    "bProj": 122.3
    },
    {
     "a": "Team Keim",
     "b": "Drunk Sentinel",
     "aWinPct": 62.2,
-    "aProj": 132,
-    "bProj": 119.8
+    "aProj": 131.9,
+    "bProj": 119.7
    },
    {
     "a": "Team Tully",
     "b": "Bed Bath and Bijan",
     "aWinPct": 51.8,
     "aProj": 121.7,
-    "bProj": 120.1
+    "bProj": 120
    }
   ]
  },
@@ -353,5 +353,5 @@
   "year": 2026,
   "week": 4
  },
- "wire": "- Trade: Team Campbell sent Davante Adams, Adonai Mitchell to BED BATH AND BIJAN for DK Metcalf, Dak Prescott.\n- 11 waiver and free-agent moves; busiest was Drunk Sentinel with 2."
+ "wire": "- 32 waiver and free-agent moves; busiest was Drunk Sentinel with 10."
 }
