@@ -634,9 +634,11 @@ function seasonTotalsFromGames(id, year){
 }
 
 // Luck: each regular-season score earns part of a win from where it falls on that season's bell curve
-// (normal curve with the season's average and standard deviation; an average score earns 0.5).
+// (normal curve on the season's average, narrowed to LUCK_CURVE_WIDTH standard deviations so strong and weak
+// scores count closer to a full win or loss; an average score earns 0.5).
 // Luck = actual wins - expected wins, so negative means bad luck. Playoffs are left out.
 const luckCache = {};
+const LUCK_CURVE_WIDTH = 0.5;
 function normalCdf(z){
   const t = 1/(1+.2316419*Math.abs(z)), d = .3989423*Math.exp(-z*z/2);
   const p = d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));
@@ -652,7 +654,7 @@ function luckWeeks(year){
   const rows = [];
   weeks.forEach(wk=>wk.g.forEach(([tA,sA,tB,sB])=>{
     [[tA,sA,sB],[tB,sB,sA]].forEach(([team,s,opp])=>rows.push({year:+year, w:wk.w, owner:ownerForTeam(+year,team),
-      win: s>opp?1:s===opp?0.5:0, exp: normalCdf((s-mean)/sd)}));
+      win: s>opp?1:s===opp?0.5:0, exp: normalCdf((s-mean)/(sd*LUCK_CURVE_WIDTH))}));
   }));
   return (luckCache[key] = rows);
 }
