@@ -98,3 +98,45 @@ function liveOddsPanelHtml(year){
     <div style="display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:10px">${scores}</div>
     <div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Playoffs</th><th class="num-cell">Title</th></tr></thead><tbody>${body.map(([id,p,c])=>`<tr><td>${currentTeamName(id)}</td><td class="num-cell">${livePctText(p)}</td><td class="num-cell">${livePctText(c)}</td></tr>`).join('')}</tbody></table></div>${scen}</div>`;
 }
+
+// Bracket at the top of the Playoffs page. Before any playoff week is on file it is projected from the
+// standings (with a live week counted as it is projected to finish); after that it shows real results.
+function playoffTopBracketHtml(year){
+  const L = liveState(year);
+  const real = PLAYOFF_QUALIFIERS[year] && (MATCHUPS[year]||[]).some(w=>w.playoff);
+  const head = `<div id="jump-bracket" class="section-title">Bracket <span class="sub">${real?'as it has played out':'projected'}</span></div>${asOfHtml()}`;
+  if(real || (L && L.playoff)) return head + (real ? renderBracketHtml(year) : '') + (L ? liveOddsPanelHtml(year) : '');
+  const rec = {}; computeCurrentStandings(year).forEach(r=>{ rec[r.owner] = {w:r.w,l:r.l,pf:r.pf}; });
+  if(L) L.games.forEach(g=>{
+    const a = ownerForTeam(year,g.a), b = ownerForTeam(year,g.b), sa = g.aPts+g.aRem, sb = g.bPts+g.bRem;
+    rec[a].pf += sa; rec[b].pf += sb;
+    if(sa>sb){ rec[a].w++; rec[b].l++; } else { rec[b].w++; rec[a].l++; }
+  });
+  const q = selectPlayoffQualifiers(rec, CURRENT_SEASON_PLAYOFF_SPOTS);
+  if(q.length!==7) return head + renderProjectedBracketHtml(year);
+  const odds = {};
+  if(L) liveRegularOdds(year, L).rows.forEach(r=>{ odds[r.owner] = r.p; });
+  else simulateChampionshipOdds(year).forEach(r=>{ odds[r.owner] = r.playoffPct; });
+  const row = (seed, note)=>{ const id = q[seed-1];
+    return `<div class="tr"><span class="sd">${seed}</span>${teamIcon(id,40)}<div><div class="nm">${currentTeamName(id)}</div><div class="rc">${rec[id].w}-${rec[id].l}${note||''}</div></div><span class="od" title="Playoff odds">${livePctText(odds[id]||0)}</span></div>`; };
+  const tbd = t=>`<div class="tr"><span class="tbd">${t}</span></div>`;
+  const bx = (x,y,h)=>`<div class="bx" style="left:${x}px;top:${y}px">${h}</div>`;
+  const join = (x1,y1,x2,y2)=>`<path d="M${x1} ${y1}H${(x1+x2)/2}V${y2}H${x2}" fill="none" style="stroke:var(--gold)" stroke-width="2"/>`;
+  const first = Math.max(...(FULL_SCHEDULE[year]||[]).filter(w=>!w.playoff).map(w=>w.w))+1;
+  const rounds = ['First Round','Semifinals','Championship'].map((t,i)=>`<div class="rh" style="left:${i*375}px"><b>${t}</b><span>Week ${first+i}</span></div>`).join('');
+  return head + `<style>
+    .bk-wrap{overflow-x:auto;padding-bottom:8px}.bk{position:relative;width:1080px;height:760px;margin:0 auto}.bk svg.l{position:absolute;inset:0}
+    .bk .bx{position:absolute;width:330px;background:linear-gradient(#fff,var(--panel2));border:1px solid var(--line);border-top:4px solid var(--gold);box-shadow:0 3px 10px rgba(0,0,0,.08)}
+    .bk .tr{height:66px;display:flex;align-items:center;gap:10px;padding:0 14px;border-top:1px solid var(--line)}.bk .tr:first-child{border-top:0}
+    .bk .sd{width:12px;font:700 14px var(--f-body);color:var(--gold-deep)}.bk .nm{font:italic 700 16px var(--f-title);line-height:1.2;white-space:nowrap}
+    .bk .rc{font-size:12px;color:#6B6B6B}.bk .od{margin-left:auto;font:700 18px var(--f-body);color:var(--gold)}.bk .tbd{font-size:14px;color:#6B6B6B;padding-left:22px}
+    .bk .rh{position:absolute;top:0;width:330px;text-align:center}.bk .rh b{display:block;font:italic 700 24px var(--f-title);color:var(--gold-deep)}
+    .bk .rh span{font:700 11px var(--f-body);letter-spacing:.14em;color:var(--gold);text-transform:uppercase}</style>
+  <div class="bk-wrap"><div class="bk">
+    <svg class="l" width="1080" height="760">${join(330,103,375,183)}${join(330,236,375,249)}${join(330,446,375,561)}${join(330,686,375,627)}${join(705,216,750,395)}${join(705,594,750,461)}</svg>
+    ${rounds}
+    ${bx(0,68,row(1,' · first-round bye'))}${bx(0,168,row(4)+row(5))}${bx(0,378,row(2)+row(7))}${bx(0,618,row(3)+row(6))}
+    ${bx(375,148,row(1)+tbd('Winner of 4 vs 5'))}${bx(375,526,tbd('Winner of 2 vs 7')+tbd('Winner of 3 vs 6'))}
+    ${bx(750,360,tbd('Semifinal winner, top half')+tbd('Semifinal winner, bottom half'))}
+  </div></div>` + (L ? liveOddsPanelHtml(year) : '');
+}

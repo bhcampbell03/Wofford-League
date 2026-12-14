@@ -794,16 +794,13 @@ function mockDraftRun(){
 function pagePlayoffs(){
   const years = Object.keys(MATCHUPS).map(Number);
   const year = Math.max(...years);
-  const hasReal = PLAYOFF_QUALIFIERS[year] && (MATCHUPS[year]||[]).some(w=>w.playoff);
   const spots = CURRENT_SEASON_PLAYOFF_SPOTS;
   return `
   <div class="section-title" style="margin-top:6px">Playoffs <span class="sub">${year} &middot; ${spots} of ${allOwnerIdsSorted().filter(i=>i!=='rm2').length} teams qualify</span></div>
-  ${liveOddsPanelHtml(year) || asOfHtml()}
+  ${playoffTopBracketHtml(year)}
   ${seasonSimulatorHtml()}
   <div class="section-title minor" style="margin-top:14px">Clinching Picture</div>
   <div class="card" style="padding:10px 14px">${renderClinchTableHtml(year)}</div>
-  <div class="section-title" style="margin-top:24px">Bracket <span class="sub">${hasReal?'as it has played out':'projected from the standings today'}</span></div>
-  ${hasReal ? renderBracketHtml(year) : renderProjectedBracketHtml(year)}
   <div id="jump-tiebreakers" class="section-title" style="margin-top:24px">How Seeding and Ties Work</div>
   <div class="card tb-card" style="padding:12px 16px">
     <ol class="tb-steps">
