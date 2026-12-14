@@ -49,7 +49,8 @@ function oddsOver(arr, line){ let n=0; for(let i=0;i<arr.length;i++) if(arr[i]>l
 function oddsWithDataBefore(year, week, fn){
   const saved = MATCHUPS[year];
   MATCHUPS[year] = (saved||[]).filter(w=>w.playoff || w.w < week);
-  try{ return fn(); } finally { MATCHUPS[year] = saved; }
+  const off = LIVE_OFF; LIVE_OFF = true;
+  try{ return fn(); } finally { MATCHUPS[year] = saved; LIVE_OFF = off; }
 }
 
 // One game's lines from two teams' projected mean/SD.
@@ -305,7 +306,8 @@ function oddsSimFutures(year, sims){
         const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
         if(!oA || !oB || !rec[oA] || !rec[oB]) return;
         const lA = (wl.loss[oA]||{})[fw.w]||0, lB = (wl.loss[oB]||{})[fw.w]||0;
-        const a = Math.max(30, randNormal(mean[oA]-lA, sdO[oA]||sdL)), b = Math.max(30, randNormal(mean[oB]-lB, sdO[oB]||sdL));
+        const lv = liveScores(year, fw.w, oA, oB);
+        const a = lv ? lv[0] : Math.max(30, randNormal(mean[oA]-lA, sdO[oA]||sdL)), b = lv ? lv[1] : Math.max(30, randNormal(mean[oB]-lB, sdO[oB]||sdL));
         rec[oA].pf += a; rec[oB].pf += b;
         if(a>b){ rec[oA].w++; rec[oB].l++; } else { rec[oB].w++; rec[oA].l++; }
       });

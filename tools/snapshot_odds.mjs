@@ -30,6 +30,7 @@ const res = await page.evaluate(sims => {
   const total = (FULL_SCHEDULE[year] || []).filter(w => !w.playoff).length;
   if (!played) return { skip: `no regular-season weeks played in ${year} yet` };
   if (total && played >= total) return { skip: `${year} regular season is complete (${played} of ${total} weeks)` };
+  LIVE_OFF = true;   // the saved history is for completed weeks only
   const rows = simulateChampionshipOdds(year, undefined, sims);
   return { year, week: played, rows: rows.map(r => ({ o: r.owner, p: r.playoffPct, b: r.byePct, t: r.champPct, w: r.projWins })) };
 }, SIMS);

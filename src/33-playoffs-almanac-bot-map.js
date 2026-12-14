@@ -229,7 +229,8 @@ function simRun(year, forced, sims){
     rem.forEach(fw=>fw.g.forEach(([tA,tB],gi)=>{
       const a = ownerForTeam(year,tA), b = ownerForTeam(year,tB); if(!a||!b||!rec[a]||!rec[b]) return;
       const f = forced[fw.w+'-'+gi];
-      let sA = Math.max(30, randNormal(mean[a]||110, sds[a]||sd)), sB = Math.max(30, randNormal(mean[b]||110, sds[b]||sd));
+      const lv = liveScores(year, fw.w, a, b);
+      let sA = lv ? lv[0] : Math.max(30, randNormal(mean[a]||110, sds[a]||sd)), sB = lv ? lv[1] : Math.max(30, randNormal(mean[b]||110, sds[b]||sd));
       if(f==='A' && sA<=sB){ const t=sA; sA=sB+0.1; sB=t; } else if(f==='B' && sB<=sA){ const t=sB; sB=sA+0.1; sA=t; }
       rec[a].pf += sA; rec[b].pf += sB;
       if(sA>sB){ rec[a].w++; rec[b].l++; } else { rec[b].w++; rec[a].l++; }
@@ -797,6 +798,7 @@ function pagePlayoffs(){
   const spots = CURRENT_SEASON_PLAYOFF_SPOTS;
   return `
   <div class="section-title" style="margin-top:6px">Playoffs <span class="sub">${year} &middot; ${spots} of ${allOwnerIdsSorted().filter(i=>i!=='rm2').length} teams qualify</span></div>
+  ${liveOddsPanelHtml(year) || asOfHtml()}
   ${seasonSimulatorHtml()}
   <div class="section-title minor" style="margin-top:14px">Clinching Picture</div>
   <div class="card" style="padding:10px 14px">${renderClinchTableHtml(year)}</div>

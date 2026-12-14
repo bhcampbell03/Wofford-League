@@ -1610,6 +1610,8 @@ function simulateBracket(qualifiers, baseMean, sdByOwner, fallbackSd){
       else {
         // League Bylaws Article V: the higher seed gets +5 points in every playoff round
         const aHigher = qualifiers.indexOf(a) < qualifiers.indexOf(b);
+        const real = livePlayoffWinner(aHigher?a:b, aHigher?b:a, Math.round(Math.log2(pow2/slots.length)));
+        if(real){ next.push(real); continue; }
         const sA = randNormal(baseMean[a]!=null?baseMean[a]:110, (sdByOwner&&sdByOwner[a])||fallbackSd) + (aHigher?5:0);
         const sB = randNormal(baseMean[b]!=null?baseMean[b]:110, (sdByOwner&&sdByOwner[b])||fallbackSd) + (aHigher?0:5);
         next.push(sA>=sB ? a : b);
@@ -1663,7 +1665,7 @@ function simulateChampionshipOdds(year, playoffSpots, sims){
   const owners = allOwnerIdsSorted().filter(id=>id!=="rm2");
   const played = new Set((MATCHUPS[year]||[]).filter(w=>!w.playoff).map(w=>w.w));
   const full = FULL_SCHEDULE[year] || [];
-  const remainingWeeks = full.filter(fw=>!played.has(fw.w));
+  const remainingWeeks = full.filter(fw=>!fw.playoff && !played.has(fw.w));
   const sd = leagueScoreStdDev(year);
   const baseMean = {}, sdByOwner = {};
   owners.forEach(id=>{ baseMean[id] = teamBaseMean(id, year); sdByOwner[id] = teamScoreStdDev(id, year); });
@@ -1682,8 +1684,9 @@ function simulateChampionshipOdds(year, playoffSpots, sims){
       fw.g.forEach(([tA,tB])=>{
         const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
         if(!oA || !oB || !rec[oA] || !rec[oB]) return;
-        const sA = Math.max(30, randNormal(baseMean[oA]!=null?baseMean[oA]:110, sdByOwner[oA]||sd));
-        const sB = Math.max(30, randNormal(baseMean[oB]!=null?baseMean[oB]:110, sdByOwner[oB]||sd));
+        const lv = liveScores(year, fw.w, oA, oB);
+        const sA = lv ? lv[0] : Math.max(30, randNormal(baseMean[oA]!=null?baseMean[oA]:110, sdByOwner[oA]||sd));
+        const sB = lv ? lv[1] : Math.max(30, randNormal(baseMean[oB]!=null?baseMean[oB]:110, sdByOwner[oB]||sd));
         rec[oA].pf += sA; rec[oB].pf += sB;
         if(sA>sB){ rec[oA].w++; rec[oB].l++; } else { rec[oB].w++; rec[oA].l++; }
       });

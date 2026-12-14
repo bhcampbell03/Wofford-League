@@ -1,0 +1,46 @@
+name: Live scores
+
+# Pulls the week in progress after each game window and commits live.js, which republishes the
+# site with updated odds, scenarios and "as of" time. GitHub can start a scheduled run late.
+on:
+  schedule:
+    - { cron: '45 23 * 9-12,1 4', timezone: 'America/New_York' }   # after Thursday night
+    - { cron: '40 16 * 9-12,1 0', timezone: 'America/New_York' }   # after the 1pm games
+    - { cron: '50 19 * 9-12,1 0', timezone: 'America/New_York' }   # after the 4:25 games
+    - { cron: '50 23 * 9-12,1 0', timezone: 'America/New_York' }   # after Sunday night
+    - { cron: '50 23 * 9-12,1 1', timezone: 'America/New_York' }   # after Monday night
+    - { cron: '50 23 * 12,1 5,6', timezone: 'America/New_York' }   # late-season Friday and Saturday games
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Pull live scores from ESPN
+        env:
+          ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
+          ESPN_S2: ${{ secrets.ESPN_S2 }}
+          ESPN_SWID: ${{ secrets.ESPN_SWID }}
+        run: node tools/espn_live.mjs
+      - name: Commit
+        run: |
+          node --check live.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add live.js
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git commit -m "Live scores"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push

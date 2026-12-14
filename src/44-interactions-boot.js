@@ -919,7 +919,8 @@ function applyLastUpdated(){
   const weeks = MATCHUPS[year] || [];
   if(!weeks.length) return;
   const last = weeks.reduce((a,b)=> a.w>b.w ? a : b);
-  el.textContent = `Updated through ${year} Week ${last.w}${last.playoff ? ' ('+last.playoff+')' : ''}`;
+  el.textContent = `Updated through ${year} Week ${last.w}${last.playoff ? ' ('+last.playoff+')' : ''}`
+    + (liveData() && liveData().asOf ? ` \u00b7 Last updated ${liveStamp(liveData().asOf)}` : '');
 }
 applyLastUpdated();
 

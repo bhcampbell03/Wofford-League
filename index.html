@@ -53,6 +53,7 @@ if(typeof Chart==="undefined"){
    (and phones longer), so a fresh scrape could show old records. The query
    string is ignored by the server but forces a new download each load. */
 document.write('<script src="data.js?v='+Date.now()+'"><\/script>');
+document.write('<script src="live.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="drafts_extra.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="transactions_extra.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="espn_extras.js?v='+Date.now()+'"><\/script>');
@@ -13037,7 +13038,8 @@ function simRun(year, forced, sims){
     rem.forEach(fw=>fw.g.forEach(([tA,tB],gi)=>{
       const a = ownerForTeam(year,tA), b = ownerForTeam(year,tB); if(!a||!b||!rec[a]||!rec[b]) return;
       const f = forced[fw.w+'-'+gi];
-      let sA = Math.max(30, randNormal(mean[a]||110, sds[a]||sd)), sB = Math.max(30, randNormal(mean[b]||110, sds[b]||sd));
+      const lv = liveScores(year, fw.w, a, b);
+      let sA = lv ? lv[0] : Math.max(30, randNormal(mean[a]||110, sds[a]||sd)), sB = lv ? lv[1] : Math.max(30, randNormal(mean[b]||110, sds[b]||sd));
       if(f==='A' && sA<=sB){ const t=sA; sA=sB+0.1; sB=t; } else if(f==='B' && sB<=sA){ const t=sB; sB=sA+0.1; sA=t; }
       rec[a].pf += sA; rec[b].pf += sB;
       if(sA>sB){ rec[a].w++; rec[b].l++; } else { rec[b].w++; rec[a].l++; }
@@ -13605,6 +13607,7 @@ function pagePlayoffs(){
   const spots = CURRENT_SEASON_PLAYOFF_SPOTS;
   return `
   <div class="section-title" style="margin-top:6px">Playoffs <span class="sub">${year} &middot; ${spots} of ${allOwnerIdsSorted().filter(i=>i!=='rm2').length} teams qualify</span></div>
+  ${liveOddsPanelHtml(year) || asOfHtml()}
   ${seasonSimulatorHtml()}
   <div class="section-title minor" style="margin-top:14px">Clinching Picture</div>
   <div class="card" style="padding:10px 14px">${renderClinchTableHtml(year)}</div>
@@ -13751,6 +13754,106 @@ function askFallbackV3(raw, t){
         return {lead:`From the league bylaws (${top[0].art}):`, extra:`<ul class="alm-facts">${top.map(h=>`<li>${h.txt}${h.art!==top[0].art?` <span class="note">(${h.art})</span>`:''}</li>`).join('')}</ul>`}; } }
   }
   return null;
+}
+//@@ src/39-live.js
+// Live scores (live.js), live odds and the "as of" stamps.
+let LIVE_OFF = false;                                   // set while replaying past weeks
+function liveData(){ return (typeof LIVE!=="undefined" && LIVE) ? LIVE : null; }
+function liveYear(){ return Math.max(...Object.keys(MATCHUPS).map(Number)); }
+// The in-progress week, only while it is the next week not yet in data.js.
+function liveState(year){
+  const L = liveData(); if(LIVE_OFF || !L || !L.week || L.season!==year) return null;
+  const last = Math.max(0, ...(MATCHUPS[year]||[]).map(w=>w.w));
+  return L.week===last+1 ? L : null;
+}
+// Season averages are slow to compute and the simulations ask for them thousands of times.
+const _liveForm = {};
+function liveForm(year, id){
+  const k = year+':'+id+':'+(MATCHUPS[year]||[]).length;
+  return _liveForm[k] || (_liveForm[k] = {mean: teamBaseMean(id, year) || 110, sd: teamScoreStdDev(id, year) || leagueScoreStdDev(year)});
+}
+function liveDraw(year, id, pts, rem){
+  if(!(rem>0)) return pts;
+  const {mean, sd} = liveForm(year, id);
+  return pts + Math.max(0, randNormal(rem, sd*Math.sqrt(Math.min(1, rem/mean))));
+}
+// Simulated final scores for owners a and b if they are meeting in the live week, else null.
+function liveScores(year, week, a, b){
+  const L = liveState(year); if(!L || L.week!==week) return null;
+  for(const g of L.games){
+    const x = ownerForTeam(year,g.a), y = ownerForTeam(year,g.b);
+    if(x===a && y===b) return [liveDraw(year,x,g.aPts,g.aRem), liveDraw(year,y,g.bPts,g.bRem)];
+    if(x===b && y===a) return [liveDraw(year,y,g.bPts,g.bRem), liveDraw(year,x,g.aPts,g.aRem)];
+  }
+  return null;
+}
+// Winner of a playoff pairing that has been played or is being played. `a` is the higher seed.
+function livePlayoffWinner(a, b, roundIndex){
+  const year = liveYear();
+  const reg = (FULL_SCHEDULE[year]||[]).filter(w=>!w.playoff).map(w=>w.w); if(!reg.length) return null;
+  const week = Math.max(...reg)+1+roundIndex;
+  const L = liveData(), bonus = (L && L.homeBonus) ? 0 : 5;
+  const done = (MATCHUPS[year]||[]).find(w=>w.w===week && w.playoff);
+  if(done) for(const g of done.g){
+    const x = ownerForTeam(year,g[0]), y = ownerForTeam(year,g[2]);
+    if((x===a&&y===b)||(x===b&&y===a)){ const sa = x===a?g[1]:g[3], sb = x===a?g[3]:g[1]; return sa+bonus>=sb ? a : b; }
+  }
+  const s = liveScores(year, week, a, b);
+  return s ? (s[0]+bonus>=s[1] ? a : b) : null;
+}
+
+function liveStamp(iso){
+  return new Date(iso).toLocaleString('en-US',{timeZone:'America/New_York',weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+' ET';
+}
+function asOfHtml(){
+  const L = liveData(); return L && L.asOf ? `<div class="live-asof" style="font-size:12px;font-weight:700;color:var(--gold-deep);margin:0 0 8px">As of ${liveStamp(L.asOf)}</div>` : '';
+}
+
+// Regular-season odds during a live week, plus how each unfinished game moves them.
+let _liveOddsCache = null;
+function liveRegularOdds(year, L){
+  if(_liveOddsCache && _liveOddsCache.key===L.asOf) return _liveOddsCache;
+  const owners = allOwnerIdsSorted().filter(id=>id!=="rm2"), N = 8000;
+  const base = {}; computeCurrentStandings(year).forEach(r=>{ base[r.owner] = {w:r.w,l:r.l,pf:r.pf}; });
+  const later = (FULL_SCHEDULE[year]||[]).filter(w=>!w.playoff && w.w>L.week);
+  const open = L.games.map((g,i)=>({g,i,a:ownerForTeam(year,g.a),b:ownerForTeam(year,g.b)})).filter(x=>x.g.aRem>0 || x.g.bRem>0);
+  const count = {}, cond = {};
+  owners.forEach(id=>{ count[id]=0; cond[id] = L.games.map(()=>[[0,0],[0,0]]); });
+  for(let s=0;s<N;s++){
+    const rec = {}; owners.forEach(id=>{ const r = base[id]||{w:0,l:0,pf:0}; rec[id]={w:r.w,l:r.l,pf:r.pf}; });
+    const play = (a,b,sa,sb)=>{ rec[a].pf+=sa; rec[b].pf+=sb; if(sa>sb){ rec[a].w++; rec[b].l++; } else { rec[b].w++; rec[a].l++; } return sa>sb?0:1; };
+    const won = L.games.map(g=>{ const a=ownerForTeam(year,g.a), b=ownerForTeam(year,g.b); const v=liveScores(year,L.week,a,b); return play(a,b,v[0],v[1]); });
+    later.forEach(w=>w.g.forEach(([tA,tB])=>{ const a=ownerForTeam(year,tA), b=ownerForTeam(year,tB); play(a,b,liveDraw(year,a,0,liveForm(year,a).mean),liveDraw(year,b,0,liveForm(year,b).mean)); }));
+    const field = new Set(selectPlayoffQualifiers(rec, Math.min(CURRENT_SEASON_PLAYOFF_SPOTS, owners.length)));
+    owners.forEach(id=>{ const hit = field.has(id)?1:0; count[id]+=hit; open.forEach(x=>{ const c = cond[id][x.i][won[x.i]]; c[0]+=hit; c[1]++; }); });
+  }
+  return _liveOddsCache = {key:L.asOf, open, rows: owners.map(id=>({owner:id, p:count[id]/N, cond:cond[id]})).sort((a,b)=>b.p-a.p)};
+}
+function livePctText(p){ return p>=0.9995?'100%':p<=0.0005?'0%':p>0.99?'>99%':p<0.01?'<1%':Math.round(p*100)+'%'; }
+
+function liveOddsPanelHtml(year){
+  const L = liveState(year); if(!L) return '';
+  const nm = t=>currentTeamName(ownerForTeam(year,t));
+  const title = {}; simulateChampionshipOdds(year).forEach(r=>{ title[r.owner]=r; });
+  const scores = L.games.map(g=>`<div style="flex:1 1 300px;font-size:13px">${nm(g.a)} <b>${g.aPts.toFixed(2)}</b> vs ${nm(g.b)} <b>${g.bPts.toFixed(2)}</b> <span style="color:#6B6B6B">${g.aLeft+g.bLeft?`(${g.aLeft+g.bLeft} still to play)`:'(done)'}</span></div>`).join('');
+  let body, scen = '';
+  if(!L.playoff){
+    const o = liveRegularOdds(year, L);
+    body = o.rows.map(r=>[r.owner, r.p, (title[r.owner]||{}).champPct||0]);
+    const items = o.rows.filter(r=>r.p>0.0005 && r.p<0.9995).map(r=>{
+      const moves = o.open.map(x=>{ const [a,b] = r.cond[x.i]; if(!a[1]||!b[1]) return null; const pa=a[0]/a[1], pb=b[0]/b[1];
+        return {d:Math.abs(pa-pb), t:`${nm(x.g.a)} wins: ${livePctText(pa)} &middot; ${nm(x.g.b)} wins: ${livePctText(pb)}`}; })
+        .filter(m=>m && m.d>=0.05).sort((a,b)=>b.d-a.d).slice(0,2);
+      return `<li><b>${currentTeamName(r.owner)}</b> (${livePctText(r.p)}) ${moves.length?'&mdash; '+moves.map(m=>m.t).join('; '):'&mdash; comes down to total points'}</li>`;
+    }).join('');
+    if(items) scen = `<div style="margin-top:10px;font-weight:700">Scenarios</div><ul style="margin:4px 0 0;padding-left:18px;font-size:13px;line-height:1.7">${items}</ul>`;
+  } else {
+    body = Object.values(title).sort((a,b)=>b.champPct-a.champPct).filter(r=>r.playoffPct>0).map(r=>[r.owner, r.playoffPct, r.champPct]);
+  }
+  return `<div class="card dash-panel" id="jump-live-odds" style="padding:10px 14px;margin-bottom:14px">
+    <div class="section-title minor" style="margin-bottom:8px">Live Odds, Week ${L.week}</div>${asOfHtml()}
+    <div style="display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:10px">${scores}</div>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Playoffs</th><th class="num-cell">Title</th></tr></thead><tbody>${body.map(([id,p,c])=>`<tr><td>${currentTeamName(id)}</td><td class="num-cell">${livePctText(p)}</td><td class="num-cell">${livePctText(c)}</td></tr>`).join('')}</tbody></table></div>${scen}</div>`;
 }
 //@@ src/40-weekly-report.js
 /* ============ PAGE: WEEKLY REPORT (+ playoff bracket) ============ */
@@ -15365,6 +15468,8 @@ function simulateBracket(qualifiers, baseMean, sdByOwner, fallbackSd){
       else {
         // League Bylaws Article V: the higher seed gets +5 points in every playoff round
         const aHigher = qualifiers.indexOf(a) < qualifiers.indexOf(b);
+        const real = livePlayoffWinner(aHigher?a:b, aHigher?b:a, Math.round(Math.log2(pow2/slots.length)));
+        if(real){ next.push(real); continue; }
         const sA = randNormal(baseMean[a]!=null?baseMean[a]:110, (sdByOwner&&sdByOwner[a])||fallbackSd) + (aHigher?5:0);
         const sB = randNormal(baseMean[b]!=null?baseMean[b]:110, (sdByOwner&&sdByOwner[b])||fallbackSd) + (aHigher?0:5);
         next.push(sA>=sB ? a : b);
@@ -15418,7 +15523,7 @@ function simulateChampionshipOdds(year, playoffSpots, sims){
   const owners = allOwnerIdsSorted().filter(id=>id!=="rm2");
   const played = new Set((MATCHUPS[year]||[]).filter(w=>!w.playoff).map(w=>w.w));
   const full = FULL_SCHEDULE[year] || [];
-  const remainingWeeks = full.filter(fw=>!played.has(fw.w));
+  const remainingWeeks = full.filter(fw=>!fw.playoff && !played.has(fw.w));
   const sd = leagueScoreStdDev(year);
   const baseMean = {}, sdByOwner = {};
   owners.forEach(id=>{ baseMean[id] = teamBaseMean(id, year); sdByOwner[id] = teamScoreStdDev(id, year); });
@@ -15437,8 +15542,9 @@ function simulateChampionshipOdds(year, playoffSpots, sims){
       fw.g.forEach(([tA,tB])=>{
         const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
         if(!oA || !oB || !rec[oA] || !rec[oB]) return;
-        const sA = Math.max(30, randNormal(baseMean[oA]!=null?baseMean[oA]:110, sdByOwner[oA]||sd));
-        const sB = Math.max(30, randNormal(baseMean[oB]!=null?baseMean[oB]:110, sdByOwner[oB]||sd));
+        const lv = liveScores(year, fw.w, oA, oB);
+        const sA = lv ? lv[0] : Math.max(30, randNormal(baseMean[oA]!=null?baseMean[oA]:110, sdByOwner[oA]||sd));
+        const sB = lv ? lv[1] : Math.max(30, randNormal(baseMean[oB]!=null?baseMean[oB]:110, sdByOwner[oB]||sd));
         rec[oA].pf += sA; rec[oB].pf += sB;
         if(sA>sB){ rec[oA].w++; rec[oB].l++; } else { rec[oB].w++; rec[oA].l++; }
       });
@@ -15513,7 +15619,8 @@ function oddsOver(arr, line){ let n=0; for(let i=0;i<arr.length;i++) if(arr[i]>l
 function oddsWithDataBefore(year, week, fn){
   const saved = MATCHUPS[year];
   MATCHUPS[year] = (saved||[]).filter(w=>w.playoff || w.w < week);
-  try{ return fn(); } finally { MATCHUPS[year] = saved; }
+  const off = LIVE_OFF; LIVE_OFF = true;
+  try{ return fn(); } finally { MATCHUPS[year] = saved; LIVE_OFF = off; }
 }
 
 // One game's lines from two teams' projected mean/SD.
@@ -15769,7 +15876,8 @@ function oddsSimFutures(year, sims){
         const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
         if(!oA || !oB || !rec[oA] || !rec[oB]) return;
         const lA = (wl.loss[oA]||{})[fw.w]||0, lB = (wl.loss[oB]||{})[fw.w]||0;
-        const a = Math.max(30, randNormal(mean[oA]-lA, sdO[oA]||sdL)), b = Math.max(30, randNormal(mean[oB]-lB, sdO[oB]||sdL));
+        const lv = liveScores(year, fw.w, oA, oB);
+        const a = lv ? lv[0] : Math.max(30, randNormal(mean[oA]-lA, sdO[oA]||sdL)), b = lv ? lv[1] : Math.max(30, randNormal(mean[oB]-lB, sdO[oB]||sdL));
         rec[oA].pf += a; rec[oB].pf += b;
         if(a>b){ rec[oA].w++; rec[oB].l++; } else { rec[oB].w++; rec[oA].l++; }
       });
@@ -18008,7 +18116,7 @@ function pageDashboard(){
       <label class="dash-asof-pick">Week <select onchange="dashSetWeek(this.value)">${allWeeks.map(w=>`<option value="${w}" ${w===sel?"selected":""}>${w}${w===latest?" (latest)":""}</option>`).join("")}</select></label>
     </div>`;
     html = `${bar}
-    ${asOfLatest?provisionalOddsHtml(year, saved):""}
+    ${asOfLatest?(liveOddsPanelHtml(year) || provisionalOddsHtml(year, saved)):""}
     <div class="dash-wide"><div class="dash-grid" id="jump-dash-kpis">
       <div class="dg d12 kpi-swipe">${renderLeagueKPIsHtml(computeLeagueKPIs())}</div>
       <div class="dg d8">${sn.spark}</div>
@@ -18021,7 +18129,7 @@ function pageDashboard(){
       <div class="dg d4">${pn.luck}</div>
       <div class="dg d4"><div class="card dash-panel" style="padding:10px 14px">
         <div id="jump-dash-playoffrace" class="section-title minor" style="margin-bottom:8px">${iconSvg('rise')}Playoff Race <span class="sub">chance to make the top ${CURRENT_SEASON_PLAYOFF_SPOTS} and the top 4</span></div>
-        <div id="dashPlayoffRace"><p class="note">Running the simulation&hellip;</p></div></div></div>
+        ${asOfHtml()}<div id="dashPlayoffRace"><p class="note">Running the simulation&hellip;</p></div></div></div>
       <div class="dg d4"><div class="card dash-panel" style="padding:10px 14px">
         <div id="jump-dash-lastplace" class="section-title minor" style="margin-bottom:8px">${iconSvg('target')}Last-Place Race <span class="sub">who finishes with the worst record</span></div>
         <div id="dashLastPlace"><p class="note">Running the simulation&hellip;</p></div></div></div>
@@ -18766,6 +18874,7 @@ function pageLiveSeason(){
       ...lgxJump(year)
     ])}
     <div id="jump-cs-standings" class="section-title">${iconSvg('standings')}Standings <span class="sub">record, points and playoff position</span></div>
+    ${asOfHtml()}
     ${(()=>{
       const divNames = Object.keys(CURRENT_DIVISIONS);
       const covered = new Set(divNames.flatMap(d=>CURRENT_DIVISIONS[d]));
@@ -18866,6 +18975,7 @@ function pageLiveSeason(){
     })()}
 
     <div id="jump-cs-scenarios" class="section-title" style="margin-top:24px;">${iconSvg('target')}Playoff Scenarios <span class="sub">what each team needs to make the playoffs</span></div>
+    ${asOfHtml()}
     <div id="scenarioWrap">${(()=>{ const w = nextUnplayedWeek(); const left = ((FULL_SCHEDULE[year]||[]).filter(x=>!x.playoff).length) - (MATCHUPS[year]||[]).filter(x=>!x.playoff).length; return left<=SCENARIO_WEEKS_LEFT && left>0 ? '<p class="note">Working out every scenario&hellip;</p>' : renderPlayoffScenariosHtml(year); })()}</div>
 
     ${milestoneWatchHtml(year, 10)}
@@ -22246,7 +22356,8 @@ function applyLastUpdated(){
   const weeks = MATCHUPS[year] || [];
   if(!weeks.length) return;
   const last = weeks.reduce((a,b)=> a.w>b.w ? a : b);
-  el.textContent = `Updated through ${year} Week ${last.w}${last.playoff ? ' ('+last.playoff+')' : ''}`;
+  el.textContent = `Updated through ${year} Week ${last.w}${last.playoff ? ' ('+last.playoff+')' : ''}`
+    + (liveData() && liveData().asOf ? ` \u00b7 Last updated ${liveStamp(liveData().asOf)}` : '');
 }
 applyLastUpdated();
 

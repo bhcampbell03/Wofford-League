@@ -1522,7 +1522,7 @@ function pageDashboard(){
       <label class="dash-asof-pick">Week <select onchange="dashSetWeek(this.value)">${allWeeks.map(w=>`<option value="${w}" ${w===sel?"selected":""}>${w}${w===latest?" (latest)":""}</option>`).join("")}</select></label>
     </div>`;
     html = `${bar}
-    ${asOfLatest?provisionalOddsHtml(year, saved):""}
+    ${asOfLatest?(liveOddsPanelHtml(year) || provisionalOddsHtml(year, saved)):""}
     <div class="dash-wide"><div class="dash-grid" id="jump-dash-kpis">
       <div class="dg d12 kpi-swipe">${renderLeagueKPIsHtml(computeLeagueKPIs())}</div>
       <div class="dg d8">${sn.spark}</div>
@@ -1535,7 +1535,7 @@ function pageDashboard(){
       <div class="dg d4">${pn.luck}</div>
       <div class="dg d4"><div class="card dash-panel" style="padding:10px 14px">
         <div id="jump-dash-playoffrace" class="section-title minor" style="margin-bottom:8px">${iconSvg('rise')}Playoff Race <span class="sub">chance to make the top ${CURRENT_SEASON_PLAYOFF_SPOTS} and the top 4</span></div>
-        <div id="dashPlayoffRace"><p class="note">Running the simulation&hellip;</p></div></div></div>
+        ${asOfHtml()}<div id="dashPlayoffRace"><p class="note">Running the simulation&hellip;</p></div></div></div>
       <div class="dg d4"><div class="card dash-panel" style="padding:10px 14px">
         <div id="jump-dash-lastplace" class="section-title minor" style="margin-bottom:8px">${iconSvg('target')}Last-Place Race <span class="sub">who finishes with the worst record</span></div>
         <div id="dashLastPlace"><p class="note">Running the simulation&hellip;</p></div></div></div>
@@ -2280,6 +2280,7 @@ function pageLiveSeason(){
       ...lgxJump(year)
     ])}
     <div id="jump-cs-standings" class="section-title">${iconSvg('standings')}Standings <span class="sub">record, points and playoff position</span></div>
+    ${asOfHtml()}
     ${(()=>{
       const divNames = Object.keys(CURRENT_DIVISIONS);
       const covered = new Set(divNames.flatMap(d=>CURRENT_DIVISIONS[d]));
@@ -2380,6 +2381,7 @@ function pageLiveSeason(){
     })()}
 
     <div id="jump-cs-scenarios" class="section-title" style="margin-top:24px;">${iconSvg('target')}Playoff Scenarios <span class="sub">what each team needs to make the playoffs</span></div>
+    ${asOfHtml()}
     <div id="scenarioWrap">${(()=>{ const w = nextUnplayedWeek(); const left = ((FULL_SCHEDULE[year]||[]).filter(x=>!x.playoff).length) - (MATCHUPS[year]||[]).filter(x=>!x.playoff).length; return left<=SCENARIO_WEEKS_LEFT && left>0 ? '<p class="note">Working out every scenario&hellip;</p>' : renderPlayoffScenariosHtml(year); })()}</div>
 
     ${milestoneWatchHtml(year, 10)}

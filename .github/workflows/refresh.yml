@@ -74,6 +74,15 @@ jobs:
           MAX_MINUTES: '8'
         run: node tools/espn_league.mjs
 
+      - name: Update live scores and the "last updated" time
+        if: github.event.inputs.ids_only != 'true' && github.event.inputs.season == ''
+        continue-on-error: true
+        env:
+          ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
+          ESPN_S2: ${{ secrets.ESPN_S2 }}
+          ESPN_SWID: ${{ secrets.ESPN_SWID }}
+        run: node tools/espn_live.mjs
+
       - name: Save this week's playoff odds
         # Needs a headless browser to run the site's own simulation. Optional, like the pull above.
         if: github.event.inputs.ids_only != 'true' && github.event.inputs.season == ''
@@ -91,7 +100,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in data.js espn_league.js odds_history.js; do [ -f "$f" ] && git add "$f"; done
+          for f in data.js espn_league.js odds_history.js live.js; do [ -f "$f" ] && git add "$f"; done
           if git diff --cached --quiet; then echo "No new data."; exit 0; fi
           git commit -m "Weekly data refresh"
           git pull --rebase origin "${GITHUB_REF_NAME}"
