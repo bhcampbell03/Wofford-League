@@ -6,7 +6,8 @@ function liveYear(){ return Math.max(...Object.keys(MATCHUPS).map(Number)); }
 function liveState(year){
   const L = liveData(); if(LIVE_OFF || !L || !L.week || L.season!==year) return null;
   const last = Math.max(0, ...(MATCHUPS[year]||[]).map(w=>w.w));
-  return L.week===last+1 ? L : null;
+  // A team name the site does not know would break the odds, so ignore the file in that case.
+  return L.week===last+1 && L.games.every(g=>ownerForTeam(year,g.a) && ownerForTeam(year,g.b)) ? L : null;
 }
 // Season averages are slow to compute and the simulations ask for them thousands of times.
 const _liveForm = {};

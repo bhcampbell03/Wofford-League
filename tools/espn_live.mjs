@@ -1,7 +1,8 @@
 // Pulls the week now being played from ESPN and writes live.js: each team's points so far and the
 // projected points still to come. The site uses it to update odds between game windows.
 // Env: ESPN_LEAGUE_ID, ESPN_S2, ESPN_SWID (repo secrets); SEASON, ESPN_HOST, NOW optional.
-import { writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
+import vm from 'node:vm';
 
 const { ESPN_LEAGUE_ID: LEAGUE, ESPN_S2: S2, ESPN_SWID: SWID } = process.env;
 if (!LEAGUE || !S2 || !SWID) { console.error('ERROR: ESPN_LEAGUE_ID, ESPN_S2 and ESPN_SWID are required.'); process.exit(1); }
@@ -28,8 +29,12 @@ async function get(path) {
 
 const base = `/apis/v3/games/ffl/seasons/${SEASON}/segments/0/leagues/${LEAGUE}`;
 const sched = await get(`${base}?view=mMatchupScore&view=mTeam&view=mSettings`);
+// Use the site's own spelling for each team (ESPN's differs in case and spacing), matched by team id.
+const sandbox = vm.createContext({});
+vm.runInContext(readFileSync('data.js', 'utf8') + '\n;this.ids = typeof TEAM_IDS === "undefined" ? {} : TEAM_IDS;', sandbox);
+const siteNames = sandbox.ids[SEASON] || {};
 const names = {};
-(sched.teams || []).forEach(t => { names[t.id] = (t.name || `${t.location || ''} ${t.nickname || ''}`).trim(); });
+(sched.teams || []).forEach(t => { names[t.id] = siteNames[t.id] || (t.name || `${t.location || ''} ${t.nickname || ''}`).replace(/\s+/g, ' ').trim(); });
 const games = (sched.schedule || []).filter(g => g.home && g.away);
 if (!games.length) { console.error('ERROR: ESPN returned no schedule.'); process.exit(1); }
 const homeBonus = Number(sched.settings?.scoringSettings?.playoffHomeTeamBonus) || 0;
