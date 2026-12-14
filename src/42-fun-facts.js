@@ -1489,6 +1489,16 @@ function renderWeeklyAwardsHtml(year, week){
   </div>`;
 }
 
+// Hand-entered Week 14 snapshot (Dec 13, 2026), shown only until Week 14 lands in data.js.
+function provisionalOddsHtml(year, weeks){
+  if(year!==2026 || weeks.some(w=>w.w===14)) return "";
+  const rows = [["Team Keim",100],["#TeamBen",100],["Team Tully",100],["Wide Receiver U",100],["Bed Bath and Bijan",100],["Two-Phone Baby Him",100],
+    ["Bottom Dwellers",75],["Drunk Sentinel",25],["OJ Simpson Fanclub",0],["Team Moore",0],["Azz n TDs",0],["Team Campbell",0]];
+  return `<div class="card dash-panel" id="jump-dash-provisional" style="padding:10px 14px;margin-bottom:14px">
+    <div class="section-title minor" style="margin-bottom:8px">Provisional Playoff Odds <span class="sub">Week 14 still in progress, Sunday Dec 13</span></div>
+    <div style="display:flex;flex-wrap:wrap;gap:4px 28px">${rows.map(([t,p])=>`<div style="display:flex;justify-content:space-between;gap:10px;flex:1 1 200px"><span>${t}</span><b>${p}%</b></div>`).join("")}</div>
+    <p class="note" style="margin-top:8px">Estimates entered by hand. The last spot depends on Drunk Sentinel vs Team Keim. Official odds replace this once the week is final.</p></div>`;
+}
 function pageDashboard(){
   const years = Object.keys(MATCHUPS).map(Number);
   if(!years.length) return `<div class="section-title">Dashboard</div><p class="note">No data yet.</p>`;
@@ -1512,6 +1522,7 @@ function pageDashboard(){
       <label class="dash-asof-pick">Week <select onchange="dashSetWeek(this.value)">${allWeeks.map(w=>`<option value="${w}" ${w===sel?"selected":""}>${w}${w===latest?" (latest)":""}</option>`).join("")}</select></label>
     </div>`;
     html = `${bar}
+    ${asOfLatest?provisionalOddsHtml(year, saved):""}
     <div class="dash-wide"><div class="dash-grid" id="jump-dash-kpis">
       <div class="dg d12 kpi-swipe">${renderLeagueKPIsHtml(computeLeagueKPIs())}</div>
       <div class="dg d8">${sn.spark}</div>
