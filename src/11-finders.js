@@ -633,21 +633,34 @@ function seasonTotalsFromGames(id, year){
   return any ? {w,l,pf,pa} : null;
 }
 
+// Luck: each regular-season score earns part of a win from where it falls on that season's bell curve
+// (normal curve with the season's average and standard deviation; an average score earns 0.5).
+// Luck = actual wins - expected wins, so negative means bad luck. Playoffs are left out.
+const luckCache = {};
+function normalCdf(z){
+  const t = 1/(1+.2316419*Math.abs(z)), d = .3989423*Math.exp(-z*z/2);
+  const p = d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));
+  return z>0 ? 1-p : p;
+}
+function round1(v){ return Math.round(v*10)/10; }
+function luckWeeks(year){
+  const weeks = (MATCHUPS[year]||[]).filter(w=>!w.playoff), key = year+':'+weeks.length;
+  if(luckCache[key]) return luckCache[key];
+  const all = []; weeks.forEach(wk=>wk.g.forEach(g=>all.push(g[1], g[3])));
+  const mean = all.reduce((a,b)=>a+b,0)/all.length;
+  const sd = Math.sqrt(all.reduce((a,b)=>a+(b-mean)**2,0)/all.length) || 1;
+  const rows = [];
+  weeks.forEach(wk=>wk.g.forEach(([tA,sA,tB,sB])=>{
+    [[tA,sA,sB],[tB,sB,sA]].forEach(([team,s,opp])=>rows.push({year:+year, w:wk.w, owner:ownerForTeam(+year,team),
+      win: s>opp?1:s===opp?0.5:0, exp: normalCdf((s-mean)/sd)}));
+  }));
+  return (luckCache[key] = rows);
+}
 function luckRating(id, year){
-  const weeks = (MATCHUPS[year]||[]).filter(w=>!w.playoff);
-  let xW=0, played=0;
-  weeks.forEach(week=>{
-    const weekScores = [];
-    week.g.forEach(([tA,sA,tB,sB])=>{ weekScores.push(sA,sB); });
-    const avg = weekScores.reduce((a,b)=>a+b,0)/weekScores.length;
-    week.g.forEach(([tA,sA,tB,sB])=>{
-      const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-      if(oA===id){ played++; if(sA>=avg) xW++; }
-      if(oB===id){ played++; if(sB>=avg) xW++; }
-    });
-  });
+  const rows = luckWeeks(year).filter(r=>r.owner===id);
   const totals = seasonTotalsFromGames(id, year);
-  return { xW, xL: played-xW, actualW: totals?totals.w:null, luck: totals ? totals.w-xW : null };
+  const xW = round1(rows.reduce((a,r)=>a+r.exp,0));
+  return { xW, xL: round1(rows.length-xW), actualW: totals?totals.w:null, luck: totals ? round1(totals.w-xW) : null };
 }
 
 // Win/loss streaks and hot scoring stretches, computed off regular-season games only.

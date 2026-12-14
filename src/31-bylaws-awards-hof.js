@@ -90,7 +90,7 @@ function pageSeasonAwards(){
   cards.push(card("Scoring Champion", ow(A.scoringChamp), `${seasonTotalsFromGames(A.scoringChamp,A.year).pf.toFixed(1)} points, most in the league`));
   cards.push(card("Stingiest Defense", ow(A.bestDefense), `${seasonTotalsFromGames(A.bestDefense,A.year).pa.toFixed(1)} points allowed, fewest`, "Fewest points against in the regular season."));
   if(A.loser) cards.push(card("League Loser", ow(A.loser), R(A.loser)));
-  if(A.luckiest) cards.push(card("Luckiest Team", ow(A.luckiest.id), `${A.luckiest.luck>=0?"+":""}${A.luckiest.luck.toFixed(1)} wins above expected`, "Actual wins minus expected wins (a week counts as a win when the score is at or above that week's average)."));
+  if(A.luckiest) cards.push(card("Luckiest Team", ow(A.luckiest.id), `${A.luckiest.luck>=0?"+":""}${A.luckiest.luck.toFixed(1)} wins above expected`, "Actual wins minus the wins the team's scores earned on that season's bell curve. Negative means bad luck."));
   if(A.unluckiest) cards.push(card("Unluckiest Team", ow(A.unluckiest.id), `${A.unluckiest.luck.toFixed(1)} wins below expected`));
   if(A.mostImproved) cards.push(card("Most Improved", ow(A.mostImproved.id), `${A.mostImproved.from} to ${A.mostImproved.to} (${A.mostImproved.d>=0?"+":""}${(A.mostImproved.d*100).toFixed(0)} pts of win%)`));
   if(A.topWeek) cards.push(card("Best Week", tm(A.topWeek.team), `${A.topWeek.s.toFixed(1)} in Week ${A.topWeek.wk}`));

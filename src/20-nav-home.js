@@ -324,6 +324,7 @@ function renderSiteMapContent(){
     {page:"Analytics", blurb:"Scoring highs/lows, luck, the interactive chart selector, Stats Lab, team leaderboards, and draft value grades.", items:[
       {id:'jump-charts', label:'Charts'},
       {id:'jump-scoringluck', label:'Scoring & Luck'},
+      {id:'jump-luck', label:'Luck'},
       {id:'jump-leaderboards', label:'Leaderboards'},
       {id:'jump-statslab', label:'Stats Lab'},
       {id:'jump-finder', label:'Finder'},

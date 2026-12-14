@@ -302,6 +302,8 @@ function attachPageHandlers(){
     });
   }
 
+  mountLuckChart();
+
   // Analytics page: one shared Single Season / Multiple Seasons picker (top
   // of the page, Fangraphs-style) drives the Charts section, the Scoring &
   // Luck table, Stats Lab, and the Strength of Schedule table below it.
@@ -1017,6 +1019,7 @@ const FEATURE_INDEX = [
   {label:"Full Grid", page:"Rivalries", keywords:["grid","matrix"]},
   {label:"Rivalries", page:"Rivalries", keywords:["rivalry","rivalries"]},
   {label:"Notable Games", page:"Rivalries", keywords:["blowout","closest game","combined score"]},
+  {label:"Luck: Career Totals & Running Total", page:"Analytics", keywords:["luck","unlucky","luckiest","bad luck","running total"]},
   {label:"Team Scoring & Luck Table", page:"Analytics", keywords:["luck","xw","xl","expected wins"]},
   {label:"Highest/Lowest Single-Game Scores", page:"Analytics", keywords:["highest score","lowest score"]},
   {label:"Schedule Merchants (Wins Over/Under Expected)", page:"Analytics", keywords:["luck chart","wins over expected","schedule merchants"]},
@@ -1349,6 +1352,7 @@ function updateJumpNavSpy(){
 const AH_FEATURES = [
   {key:'charts',  icon:'chart',    title:'Charts',            blurb:'Season-long visuals: schedule luck, standings by week, power rankings, points for versus against, and a team radar. Compare teams at a glance.', years:true,  secs:[['jump-charts','Charts']]},
   {key:'scoring', icon:'standings',title:'Scoring & Luck',    blurb:'Where the points came from and how much was luck: expected wins, margins, primetime games, weekly highs and lows, and points left on the bench.', years:true,  secs:[['jump-scoringluck','Scoring & Luck']]},
+  {key:'luck',    icon:'target',   title:'Luck',              blurb:'Who has been robbed and who has been gifted: career totals, the best and worst single seasons, and a running total week by week. Negative means bad luck.', years:false, secs:[['jump-luck','Luck']]},
   {key:'boards',  icon:'power',    title:'Leaderboards',      blurb:'Rank all twelve teams on any stat. Scope it to one season, a range of years or the full career.',                          years:true,  secs:[['jump-leaderboards','Leaderboards']]},
   {key:'lab',     icon:'chart',    title:'Stats Lab',         blurb:'A chart builder. Pick teams, pick a stat, pick how it is drawn, and compare trends the other pages do not show.',                           years:true,  secs:[['jump-statslab','Stats Lab']]},
   {key:'finder',  icon:'target',   title:'Finder',            blurb:'A search tool for league history. Filter every game, streak or trade by team, year, score or margin.',                             years:false, secs:[['jump-finder','Finder']]},
@@ -1366,7 +1370,7 @@ const AH_FEATURES = [
 ];
 const AH_ABOUT = {
   charts:{text:"Season-long visuals for comparing teams at a glance. Use it to see who has been lucky or unlucky with the schedule, how each team's standing has moved week by week, how the power rankings compare, how points scored stack up against points allowed, and how any team's strengths look on the radar. Every chart follows the season or year range chosen above, and hovering a point shows the exact number."},
-  scoring:{text:"Where the points came from and how much luck was involved. It covers scoring averages and consistency, expected wins (the record a team would have if it played everyone every week), margins of victory and defeat, primetime performance, each week's highs and lows, and points left on the bench. A team whose actual wins run well above its expected wins has been lucky, and one below has been unlucky. Follows the season or range chosen above."},
+  scoring:{text:"Where the points came from and how much luck was involved. It covers scoring averages and consistency, expected wins (what each score earned on the season's bell curve), margins of victory and defeat, primetime performance, each week's highs and lows, and points left on the bench. A team whose actual wins run well above its expected wins has been lucky, and one below has been unlucky. Follows the season or range chosen above."},
   boards:{text:"Rank all twelve teams on any stat, then switch the scope between a single season, a range of years or the full career. Pick a stat, choose how to scope it, and the table re-sorts. Good for settling questions such as who has scored the most points or who has the best record in a given stretch."},
   lab:{text:"A chart builder. Pick the teams, choose a stat for the vertical axis, and choose how it is drawn (lines over weeks, bars by team and so on). Use it for questions the other pages do not answer directly, like comparing two teams' scoring trends or overlaying several teams on one stat. Follows the season or range chosen above."},
   finder:{text:"A search tool for league history. Filter every game, every win or loss streak, or every trade by team, year, score or margin, and the matching rows come back in a table. Clear the Years boxes to search all seasons. Use it to settle arguments such as the last time a team scored 150 or how many trades two owners have made with each other."},

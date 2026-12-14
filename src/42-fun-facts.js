@@ -2751,9 +2751,9 @@ const GLOSS_TIPS = {
   "Median W-L": "Record counting two games a week: the real matchup plus a game against that week's league median score (the average of the 6th and 7th highest scores of the 12 teams). Beating the median adds a win, falling short adds a loss.",
   "AP W-L": "All-play record: the record a team would have if it played all 11 other teams every week, not just its real opponent.",
   "ALL-PLAY": "All-play record: the record a team would have if it played all 11 other teams every week, not just its real opponent.",
-  "XW": "Expected wins: a week counts as an expected win when the team scores at or above that week's league average, whoever it played.",
-  "XL": "Expected losses: weeks the team scored below that week's league average.",
-  "LUCK": "Actual wins minus expected wins. Positive means winning more than the team's scoring suggests.",
+  "XW": "Expected wins: each score earns part of a win based on where it falls on that season's bell curve (an average score is worth 0.5).",
+  "XL": "Expected losses: games played minus expected wins.",
+  "LUCK": "Actual wins minus expected wins. Negative means bad luck.",
   "DIFF": "Points for minus points against.",
   "W%": "Win percentage, shown without a leading zero (.643).",
   "WIN%": "Win percentage, shown without a leading zero (.643).",
@@ -2772,7 +2772,7 @@ const GLOSS_INLINE = {
   "All-Play": "All-play record: the record a team would have if it played all 11 other teams every week.",
   "All-play": "All-play record: the record a team would have if it played all 11 other teams every week.",
   "Elo": "Elo rating: a strength score that rises with wins and moves more after a blowout than a close game.",
-  "xW": "Expected wins: a week counts as a win when the team scores at or above that week's league average.",
+  "xW": "Expected wins: each score earns part of a win based on where it falls on that season's bell curve (an average score is worth 0.5).",
   "Magic #": "Combined results needed to clinch a playoff spot, or to stay alive if currently out."
 };
 function applyGlossaryTips(root){
@@ -2822,8 +2822,8 @@ const GLOSSARY = [
   {term:"Waiver Timing", def:"When pickups pay off. Every waiver or free-agent add is matched to box scores; PAR per pickup is the started points over replacement after the add, and PAR per week held divides by the weeks the player stayed on the roster so late adds aren't penalized for having fewer weeks left."},
   {term:"Where the Points Come From", def:"Each started player-week is credited to how that team got the player: drafted by that team, picked up off waivers or free agency, or received in a trade (from the week he arrived). The latest route on or before the week counts. Points from players the site can't tie to a draft pick, pickup or trade for that team are shown as Untied Points."},
   {term:"Win% format", def:'Shown as ".643" style, no leading zero &mdash; a common shorthand for a decimal win percentage.'},
-  {term:"Luck / xW / xL", def:"xW (expected wins) counts a week as a win if the team scored at or above that week's league average, regardless of who they actually played. Luck is actual wins minus xW &mdash; positive means winning more than the scoring pace suggests."},
-  {term:"All-Play record", def:"A finer-grained version of xW/xL: each week, the record a team would have if they'd played all 11 other teams instead of just their actual opponent, summed across the season."},
+  {term:"Luck / xW / xL", def:"xW (expected wins) is what a team's scoring earned: each score earns part of a win based on where it falls on that season's bell curve (an average score is worth 0.5), regardless of opponent. Luck is actual wins minus xW. Negative means bad luck. Regular season only."},
+  {term:"All-Play record", def:"A rank-based cousin of xW/xL: each week, the record a team would have if they'd played all 11 other teams instead of just their actual opponent, summed across the season."},
   {term:"SOS (Strength of Schedule)", def:"How well every other team would have done on this team's schedule (each one replays its opponents week by week using the real scores). Indexed so 100 is that season's league-average schedule; above 100 is tougher and below 100 is easier. Each 1% drop in the other teams' win rate adds 1.5 points."},
   {term:"Playoff Qualifiers", def:"The teams that actually made the real playoff bracket that year (4 teams in 2022 and 2023, 6 in 2024, 7 in 2025) &mdash; separate from the consolation/placement ladder played by everyone else."},
   {term:"Playoff Odds / Title Odds (Current Season Standings)", def:`Come from a 5,000-simulation Monte Carlo projection of the rest of the season, blending each team's own PPG with their current roster's Site Model-implied scoring and each team's own week-to-week volatility, and a ${CURRENT_SEASON_PLAYOFF_SPOTS}-team playoff bracket: both division winners auto-qualify and get the top two seeds, and the rest of the field is filled by record league-wide.`},

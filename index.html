@@ -2914,21 +2914,34 @@ function seasonTotalsFromGames(id, year){
   return any ? {w,l,pf,pa} : null;
 }
 
+// Luck: each regular-season score earns part of a win from where it falls on that season's bell curve
+// (normal curve with the season's average and standard deviation; an average score earns 0.5).
+// Luck = actual wins - expected wins, so negative means bad luck. Playoffs are left out.
+const luckCache = {};
+function normalCdf(z){
+  const t = 1/(1+.2316419*Math.abs(z)), d = .3989423*Math.exp(-z*z/2);
+  const p = d*t*(.3193815+t*(-.3565638+t*(1.781478+t*(-1.821256+t*1.330274))));
+  return z>0 ? 1-p : p;
+}
+function round1(v){ return Math.round(v*10)/10; }
+function luckWeeks(year){
+  const weeks = (MATCHUPS[year]||[]).filter(w=>!w.playoff), key = year+':'+weeks.length;
+  if(luckCache[key]) return luckCache[key];
+  const all = []; weeks.forEach(wk=>wk.g.forEach(g=>all.push(g[1], g[3])));
+  const mean = all.reduce((a,b)=>a+b,0)/all.length;
+  const sd = Math.sqrt(all.reduce((a,b)=>a+(b-mean)**2,0)/all.length) || 1;
+  const rows = [];
+  weeks.forEach(wk=>wk.g.forEach(([tA,sA,tB,sB])=>{
+    [[tA,sA,sB],[tB,sB,sA]].forEach(([team,s,opp])=>rows.push({year:+year, w:wk.w, owner:ownerForTeam(+year,team),
+      win: s>opp?1:s===opp?0.5:0, exp: normalCdf((s-mean)/sd)}));
+  }));
+  return (luckCache[key] = rows);
+}
 function luckRating(id, year){
-  const weeks = (MATCHUPS[year]||[]).filter(w=>!w.playoff);
-  let xW=0, played=0;
-  weeks.forEach(week=>{
-    const weekScores = [];
-    week.g.forEach(([tA,sA,tB,sB])=>{ weekScores.push(sA,sB); });
-    const avg = weekScores.reduce((a,b)=>a+b,0)/weekScores.length;
-    week.g.forEach(([tA,sA,tB,sB])=>{
-      const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-      if(oA===id){ played++; if(sA>=avg) xW++; }
-      if(oB===id){ played++; if(sB>=avg) xW++; }
-    });
-  });
+  const rows = luckWeeks(year).filter(r=>r.owner===id);
   const totals = seasonTotalsFromGames(id, year);
-  return { xW, xL: played-xW, actualW: totals?totals.w:null, luck: totals ? totals.w-xW : null };
+  const xW = round1(rows.reduce((a,r)=>a+r.exp,0));
+  return { xW, xL: round1(rows.length-xW), actualW: totals?totals.w:null, luck: totals ? round1(totals.w-xW) : null };
 }
 
 // Win/loss streaks and hot scoring stretches, computed off regular-season games only.
@@ -3959,6 +3972,7 @@ function renderSiteMapContent(){
     {page:"Analytics", blurb:"Scoring highs/lows, luck, the interactive chart selector, Stats Lab, team leaderboards, and draft value grades.", items:[
       {id:'jump-charts', label:'Charts'},
       {id:'jump-scoringluck', label:'Scoring & Luck'},
+      {id:'jump-luck', label:'Luck'},
       {id:'jump-leaderboards', label:'Leaderboards'},
       {id:'jump-statslab', label:'Stats Lab'},
       {id:'jump-finder', label:'Finder'},
@@ -4353,7 +4367,7 @@ function extendedStandingsStats(id){
     const r = luckRating(id,year);
     if(r.actualW!=null){ xW+=r.xW; xL+=r.xL; }
   });
-  return {blowoutW, blowoutL, weeksFirst, xW, xL, playoffW, playoffL, playoffPF, playoffPA};
+  return {blowoutW, blowoutL, weeksFirst, xW:round1(xW), xL:round1(xL), playoffW, playoffL, playoffPF, playoffPA};
 }
 
 // League parity, by season: the spread (max - min) of win% across all 12
@@ -4623,11 +4637,9 @@ function dynastyHtml(){
 
 // ---- Franchise Grade v2: eight graded categories on a curve, with a plain-language reason ----
 function luckByOwner(year){
-  const out = {}, wk = {};
-  allGamesForLow().filter(g=>(!year||g.year===year)&&!g.playoff&&typeof g.sA==='number'&&typeof g.sB==='number'&&g.sA>0&&g.sB>0).forEach(g=>{ const k=g.year+'|'+g.week; (wk[k]=wk[k]||[]).push(g); });
-  Object.values(wk).forEach(gs=>{
-    const all = []; gs.forEach(g=>{ all.push(g.sA, g.sB); });
-    gs.forEach(g=>[[g.oA,g.sA,g.sB],[g.oB,g.sB,g.sA]].forEach(([o,s,opp])=>{ if(!o||o==='rm2') return; const exp = all.filter(x=>x<s).length/(all.length-1); const act = s>opp?1:s===opp?0.5:0; out[o] = (out[o]||0) + act - exp; }));
+  const out = {};
+  (year ? [+year] : Object.keys(MATCHUPS).map(Number)).forEach(y=>{
+    ownersForYears([y]).forEach(o=>{ if(o==='rm2') return; const r = luckRating(o,y); if(r.actualW!=null) out[o] = round1((out[o]||0)+r.luck); });
   });
   return out;
 }
@@ -5578,7 +5590,7 @@ function renderScoringLuckTable(years){
       }
     });
     if(!any) return null;
-    return {id,w,l,pf,pa,diff:pf-pa,xW,xL,luck:w-xW,apW,apL,apT};
+    return {id,w,l,pf,pa,diff:pf-pa,xW:round1(xW),xL:round1(xL),luck:round1(w-xW),apW,apL,apT};
   }).filter(Boolean).sort((a,b)=>b.luck-a.luck);
 
   return `
@@ -6038,6 +6050,7 @@ function pageAnalytics(){
     ${renderJumpNav([
       {id:'jump-charts', label:'Charts'},
       {id:'jump-scoringluck', label:'Scoring & Luck'},
+      {id:'jump-luck', label:'Luck'},
       {id:'jump-leaderboards', label:'Leaderboards'},
       {id:'jump-statslab', label:'Stats Lab'},
       {id:'jump-finder', label:'Finder'},
@@ -6140,6 +6153,8 @@ function pageAnalytics(){
       <span id="scoringTableYearBadge" class="chart-year-badge"></span>
     </div>
     <div id="scoringLuckWrap">${renderScoringTableBody('scoringluck', [currentAnalyticsYear])}</div>
+
+    ${luckSectionHtml()}
 
     ${renderLeaderboardsSectionHtml()}
 
@@ -6248,7 +6263,7 @@ function pageAnalytics(){
 
     <div class="footnotes">
       <p>Lowest single-game score excludes Week 18 &mdash; rosters sit starters that week, which skews low scores.</p>
-      <p>xW/xL is how many wins/losses a team "should" have had if every week it scored at or above that week's league average counted as a win, regardless of actual opponent. Luck is actual wins minus xW &mdash; positive means winning more than the scoring pace suggests. All-Play is a finer-grained version: each week, it's the record a team would have against all 11 other teams, not just their actual opponent &mdash; summed across the season. PF/PA/xW/xL/Luck/All-Play follow the season selector above (combined across a range, if one's picked); Career Team Grade (which also factors in rings and finishes) lives on the History and Franchise pages. Every season from 2022 on is selectable.</p>
+      <p>xW/xL is how many wins and losses a team's scoring earned: each score earns part of a win based on where it falls on that season's bell curve (an average score is worth 0.5), whoever the opponent was. Luck is actual wins minus xW, so negative means bad luck. All-Play is a separate measure: each week, it's the record a team would have against all 11 other teams, not just their actual opponent &mdash; summed across the season. PF/PA/xW/xL/Luck/All-Play follow the season selector above (combined across a range, if one's picked); Career Team Grade (which also factors in rings and finishes) lives on the History and Franchise pages. Every season from 2022 on is selectable.</p>
       <p><b>Points For vs. Points Against:</b> divided at that season's league-wide average PF and PA. Dot color marks the quadrant: green = high scoring &amp; lucky, red = low scoring &amp; unlucky, amber = high scoring but unlucky, blue = low scoring but lucky.</p>
       <p><b>Standings by Week:</b> cumulative rank after each regular-season week (ties broken by points for). Rank 1 is the top of the chart. The current top three teams are shown by default &mdash; click a name in the legend to add or hide a line.</p>
       <p><b>Team Profile:</b> each axis is scaled 0&ndash;100 relative to the other 11 teams (100 = best in the league on that measure). Every axis covers each completed season from 2022 on. Consistency rewards a lower week-to-week scoring swing, not higher scoring.</p>
@@ -6278,7 +6293,7 @@ function combinedLuck(id){
       if(r.actualW!=null){ xW+=r.xW; xL+=r.xL; }
     }
   });
-  return {w,l,pf,pa,xW,xL,luck:w-xW};
+  return {w,l,pf,pa,xW:round1(xW),xL:round1(xL),luck:round1(w-xW)};
 }
 
 // All regular-season weekly scores for one owner, for a consistency measure.
@@ -6467,7 +6482,7 @@ function buildLuckBars(years){
     let total = 0, any = false;
     useYears.forEach(year=>{
       const r = luckRating(id,year);
-      if(r.actualW!=null){ total += r.luck; any = true; }
+      if(r.actualW!=null){ total = round1(total+r.luck); any = true; }
     });
     if(any) rows.push({label:currentTeamName(id), val:total});
   });
@@ -7304,7 +7319,7 @@ function renderScoringChart(type, year, years){
         : "Box-and-whisker plot of each team's weekly scores that regular season. The gold box spans the 25th-75th percentile (the typical week); the red line is the median; the whiskers reach out to the lowest and highest score.";
     } else {
       const yearPhrase = years.length>1 ? `${years[0]}–${years[years.length-1]} combined` : `the ${years[0]} season`;
-      noteEl.textContent = `How many more (or fewer) games each team won than its weekly scoring pace suggested it should have, ${yearPhrase}. A week counts as an "expected win" if the team scored at or above that week's league average, regardless of who they played.`;
+      noteEl.textContent = `Actual wins minus the wins each team's weekly scores earned, ${yearPhrase}. Negative means bad luck. Each score is placed on that season's bell curve, and an average score is worth 0.5 of a win.`;
     }
   }
 }
@@ -9185,11 +9200,11 @@ function storylinesData(){
   const wkScores = []; wks[wks.length-1].g.forEach(([tA,sA,tB,sB])=>{ const a=ownerForTeam(year,tA), b=ownerForTeam(year,tB); if(a&&a!=='rm2') wkScores.push([a,sA]); if(b&&b!=='rm2') wkScores.push([b,sB]); });
   wkScores.forEach(([o,s])=>{ const rk = all.filter(x=>x>s).length+1; if(rk<=10) push('Record watch', `${nm(o)} scored ${f1(s)} in week ${lastW}, the ${rk===1?'highest':'No. '+rk+' score'} in league history.`, 6-rk*0.2); });
   // luck vs record
-  const wkAll = {}; wks.forEach(wk=>{ wkAll[wk.w] = []; wk.g.forEach(([tA,sA,tB,sB])=>{ const a=ownerForTeam(year,tA), b=ownerForTeam(year,tB); if(a&&b&&a!=='rm2'&&b!=='rm2'){ wkAll[wk.w].push(sA,sB); } }); });
   owners.forEach(o=>{
-    let act=0, exp=0; res[o].forEach(r=>{ const all2 = wkAll[r.w]; if(!all2||all2.length<4) return; act+=r.win; exp+= all2.filter(x=>x<r.s).length/(all2.length-1); });
-    const d = act-exp, g = res[o].length;
-    if(g>=6 && Math.abs(d)>=1.8) push(d>0?'Lucky':'Unlucky', d>0 ? `${nm(o)} has ${act} wins, but its scoring says about ${exp.toFixed(1)}. The schedule has been kind.` : `${nm(o)} has ${act} wins and scoring worth about ${exp.toFixed(1)}. The schedule has not helped.`, Math.abs(d));
+    const r = luckRating(o, year), g = res[o].length;
+    if(r.actualW==null) return;
+    const act = r.actualW, exp = r.xW, d = r.luck;
+    if(g>=6 && Math.abs(d)>=1.8) push(d>0?'Lucky':'Unlucky', d>0 ? `${nm(o)} has ${act} wins, but its scoring says about ${exp.toFixed(1)}. Luck has been kind.` : `${nm(o)} has ${act} wins and scoring worth about ${exp.toFixed(1)}. Luck has not helped.`, Math.abs(d));
   });
   // standings movers
   const rankAt = w=>{ const t = {}; owners.forEach(o=>{ t[o]={w:0,pf:0}; res[o].filter(r=>r.w<=w).forEach(r=>{ t[o].w+=r.win; t[o].pf+=r.s; }); }); return owners.slice().sort((a,b)=>t[b].w-t[a].w||t[b].pf-t[a].pf); };
@@ -11307,7 +11322,7 @@ function pageSeasonAwards(){
   cards.push(card("Scoring Champion", ow(A.scoringChamp), `${seasonTotalsFromGames(A.scoringChamp,A.year).pf.toFixed(1)} points, most in the league`));
   cards.push(card("Stingiest Defense", ow(A.bestDefense), `${seasonTotalsFromGames(A.bestDefense,A.year).pa.toFixed(1)} points allowed, fewest`, "Fewest points against in the regular season."));
   if(A.loser) cards.push(card("League Loser", ow(A.loser), R(A.loser)));
-  if(A.luckiest) cards.push(card("Luckiest Team", ow(A.luckiest.id), `${A.luckiest.luck>=0?"+":""}${A.luckiest.luck.toFixed(1)} wins above expected`, "Actual wins minus expected wins (a week counts as a win when the score is at or above that week's average)."));
+  if(A.luckiest) cards.push(card("Luckiest Team", ow(A.luckiest.id), `${A.luckiest.luck>=0?"+":""}${A.luckiest.luck.toFixed(1)} wins above expected`, "Actual wins minus the wins the team's scores earned on that season's bell curve. Negative means bad luck."));
   if(A.unluckiest) cards.push(card("Unluckiest Team", ow(A.unluckiest.id), `${A.unluckiest.luck.toFixed(1)} wins below expected`));
   if(A.mostImproved) cards.push(card("Most Improved", ow(A.mostImproved.id), `${A.mostImproved.from} to ${A.mostImproved.to} (${A.mostImproved.d>=0?"+":""}${(A.mostImproved.d*100).toFixed(0)} pts of win%)`));
   if(A.topWeek) cards.push(card("Best Week", tm(A.topWeek.team), `${A.topWeek.s.toFixed(1)} in Week ${A.topWeek.wk}`));
@@ -11791,8 +11806,8 @@ function askRunQuestionCore(q){
       const good = /\b(luckiest|most lucky|best luck|lucky)\b/.test(t) && !/(unlucky|unluckiest|worst|screwed|robbed|fluke)/.test(t);
       rows.sort((a,b)=>good?b.luck-a.luck:a.luck-b.luck);
       const r = rows[0];
-      if(oneEnt && !year && !/(season|ever|single)/.test(t)){ const c = combinedLuck(oneEnt); return out(`${nm(oneEnt)} has won <b>${c.w}</b> games against an expected <b>${f1(c.xW)}</b>, a luck score of <b>${c.luck>0?'+':''}${f1(c.luck)}</b> wins.`, table(['Season','Wins','Expected','Luck'], rows.slice().sort((a,b)=>a.y-b.y).map(x=>[x.y,x.w,f1(x.xw),(x.luck>0?'+':'')+f1(x.luck)])), 'Expected wins count the games a team scored at or above that week\'s league average, the same measure as the Luck tile. '+methotNote); }
-      return out(`${good?'Luckiest':'Unluckiest'} ${year?year+' ':''}season${oneEnt?' for '+nm(oneEnt):''}: <b>${nm(r.id)}</b> in ${r.y}, with ${r.w} wins against an expected ${f1(r.xw)} (${r.luck>0?'+':''}${f1(r.luck)}).`, table(['Season','Team','Wins','Expected','Luck'], rows.slice(0,listN).map(x=>[x.y,nm(x.id),x.w,f1(x.xw),(x.luck>0?'+':'')+f1(x.luck)])), 'Luck is actual wins minus expected wins, where expected wins are the games a team scored at or above that week\'s league average. '+methotNote);
+      if(oneEnt && !year && !/(season|ever|single)/.test(t)){ const c = combinedLuck(oneEnt); return out(`${nm(oneEnt)} has won <b>${c.w}</b> games against an expected <b>${f1(c.xW)}</b>, a luck score of <b>${c.luck>0?'+':''}${f1(c.luck)}</b> wins.`, table(['Season','Wins','Expected','Luck'], rows.slice().sort((a,b)=>a.y-b.y).map(x=>[x.y,x.w,f1(x.xw),(x.luck>0?'+':'')+f1(x.luck)])), 'Expected wins are what each score earned on that season\'s bell curve, the same measure as the Luck tile. Negative luck means bad luck. '+methotNote); }
+      return out(`${good?'Luckiest':'Unluckiest'} ${year?year+' ':''}season${oneEnt?' for '+nm(oneEnt):''}: <b>${nm(r.id)}</b> in ${r.y}, with ${r.w} wins against an expected ${f1(r.xw)} (${r.luck>0?'+':''}${f1(r.luck)}).`, table(['Season','Team','Wins','Expected','Luck'], rows.slice(0,listN).map(x=>[x.y,nm(x.id),x.w,f1(x.xw),(x.luck>0?'+':'')+f1(x.luck)])), 'Luck is actual wins minus expected wins, where each score earns part of a win on that season\'s bell curve. Negative means bad luck. '+methotNote);
     }
   }
   // tough-luck losses and cheap wins
@@ -13754,6 +13769,77 @@ function askFallbackV3(raw, t){
         return {lead:`From the league bylaws (${top[0].art}):`, extra:`<ul class="alm-facts">${top.map(h=>`<li>${h.txt}${h.art!==top[0].art?` <span class="note">(${h.art})</span>`:''}</li>`).join('')}</ul>`}; } }
   }
   return null;
+}
+//@@ src/38-luck.js
+// ===================== Luck: career totals, season leaderboard, running total =====================
+function luckData(){
+  const years = Object.keys(MATCHUPS).map(Number).filter(y=>luckWeeks(y).length).sort((a,b)=>a-b);
+  const seasons = [], career = {};
+  years.forEach(y=>ownersForYears([y]).forEach(id=>{
+    if(id==='rm2') return;
+    const r = luckRating(id,y); if(r.actualW==null) return;
+    const t = seasonTotalsFromGames(id,y);
+    seasons.push({id, y, w:t.w, l:t.l, xW:r.xW, luck:r.luck});
+    const c = career[id] || (career[id] = {id, by:{}, total:0});
+    c.by[y] = r.luck; c.total = round1(c.total+r.luck);
+  }));
+  return {years, seasons, career:Object.values(career).sort((a,b)=>a.total-b.total)};
+}
+function luckCell(v, bold){
+  if(v==null) return '<td class="num-cell">&mdash;</td>';
+  return `<td class="num-cell ${v<0?'luck-neg':v>0?'luck-pos':''}">${bold?'<b>':''}${v>0?'+':''}${v.toFixed(1)}${bold?'</b>':''}</td>`;
+}
+function luckSectionHtml(){
+  const d = luckData(), live = currentSeasonInProgressYear();
+  const yr = y => y===live ? `${y}*` : y;
+  const board = (title, rows) => `<div style="flex:1;min-width:300px"><h3 style="margin:0 0 6px">${title}</h3><div class="table-wrap"><table class="table-compact">
+    <thead><tr><th>Team</th><th class="num-cell">Season</th><th class="num-cell">Record</th><th class="num-cell">Exp. wins</th><th class="num-cell">Luck</th></tr></thead><tbody>
+    ${rows.map(s=>`<tr><td class="team-name">${currentTeamName(s.id)}</td><td class="num-cell">${yr(s.y)}</td><td class="num-cell">${s.w}-${s.l}</td><td class="num-cell">${s.xW.toFixed(1)}</td>${luckCell(s.luck)}</tr>`).join('')}
+    </tbody></table></div></div>`;
+  const bad = d.seasons.slice().sort((a,b)=>a.luck-b.luck).slice(0,5), good = d.seasons.slice().sort((a,b)=>b.luck-a.luck).slice(0,5);
+  return `<div id="jump-luck" class="section-title" style="margin-top:28px">Luck <span class="sub">wins above or below what your scores earned; negative is bad luck; regular season only</span></div>
+    <p style="margin:0 0 14px">Negative means bad luck: <b>-2.0</b> is two wins your scores earned that you did not get.</p>
+    <h3 style="margin:0 0 6px">Career total</h3>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th>${d.years.map(y=>`<th class="num-cell">${yr(y)}</th>`).join('')}<th class="num-cell">Career</th></tr></thead><tbody>
+      ${d.career.map(c=>`<tr><td class="team-name">${currentTeamName(c.id)}</td>${d.years.map(y=>luckCell(c.by[y])).join('')}${luckCell(c.total,true)}</tr>`).join('')}
+    </tbody></table></div>
+    ${live?`<p style="margin:6px 0 0;font-size:12px;color:var(--muted)">*${live} is still being played, so its numbers can move.</p>`:''}
+    <div style="display:flex;flex-wrap:wrap;gap:20px;margin:20px 0">${board('Unluckiest seasons',bad)}${board('Luckiest seasons',good)}</div>
+    <div class="chart-toolbar"><h3 style="margin:0">Running total</h3>
+      <select id="luckHighlight" aria-label="Highlight a team"><option value="">All teams</option>${d.career.map(c=>`<option value="${c.id}">${currentTeamName(c.id)}</option>`).join('')}</select></div>
+    <div class="chart-wrap" style="height:460px;margin-bottom:28px"><canvas id="chartLuckRunning" role="img" aria-label="Running total of luck for each team, week by week"></canvas></div>`;
+}
+let luckChart = null;
+function mountLuckChart(){
+  const canvas = document.getElementById('chartLuckRunning');
+  if(!canvas || typeof Chart==='undefined') return;
+  const d = luckData();
+  const weeks = []; d.years.forEach(y=>[...new Set(luckWeeks(y).map(r=>r.w))].forEach(w=>weeks.push({y,w})));
+  const sets = d.career.map(c=>{
+    let sum = 0, started = false;
+    const data = weeks.map(k=>{
+      const r = luckWeeks(k.y).find(x=>x.w===k.w && x.owner===c.id);
+      if(r){ sum += r.win-r.exp; started = true; }
+      return started ? round1(sum) : null;
+    });
+    const color = (OWNERS[c.id]||{}).color || '#6C757D';
+    return {id:c.id, label:currentTeamName(c.id), data, color, borderColor:color, backgroundColor:color, borderWidth:2, pointRadius:0, pointHoverRadius:4};
+  });
+  if(luckChart) luckChart.destroy();
+  luckChart = new Chart(canvas, {
+    type:'line',
+    data:{ labels:weeks.map(k=>`${k.y} Wk ${k.w}`), datasets:sets },
+    options:{ responsive:true, maintainAspectRatio:false, interaction:{mode:'nearest', intersect:false},
+      plugins:{ datalabels:{display:false}, legend:{position:'bottom', labels:{boxWidth:10, font:{size:11}}} },
+      scales:{ x:{ ticks:{ autoSkip:false, maxRotation:0, callback:(v,i)=>weeks[i].w===weeks[0].w ? weeks[i].y : '' }, grid:{ color:ctx=>weeks[ctx.index]&&weeks[ctx.index].w===weeks[0].w?'rgba(0,0,0,.2)':'transparent' } },
+        y:{ title:{display:true, text:'Luck (negative = bad luck)'}, grid:{ color:ctx=>ctx.tick.value===0?'rgba(0,0,0,.5)':'rgba(0,0,0,.08)' } } } }
+  });
+  const pick = document.getElementById('luckHighlight');
+  if(pick) pick.onchange = ()=>{
+    luckChart.data.datasets.forEach(s=>{ const on = !pick.value || s.id===pick.value;
+      s.borderColor = on ? s.color : 'rgba(150,150,150,.25)'; s.borderWidth = pick.value && on ? 4 : 2; s.order = on ? 0 : 1; });
+    luckChart.update();
+  };
 }
 //@@ src/39-live.js
 // Live scores (live.js), live odds and the "as of" stamps.
@@ -19346,9 +19432,9 @@ const GLOSS_TIPS = {
   "Median W-L": "Record counting two games a week: the real matchup plus a game against that week's league median score (the average of the 6th and 7th highest scores of the 12 teams). Beating the median adds a win, falling short adds a loss.",
   "AP W-L": "All-play record: the record a team would have if it played all 11 other teams every week, not just its real opponent.",
   "ALL-PLAY": "All-play record: the record a team would have if it played all 11 other teams every week, not just its real opponent.",
-  "XW": "Expected wins: a week counts as an expected win when the team scores at or above that week's league average, whoever it played.",
-  "XL": "Expected losses: weeks the team scored below that week's league average.",
-  "LUCK": "Actual wins minus expected wins. Positive means winning more than the team's scoring suggests.",
+  "XW": "Expected wins: each score earns part of a win based on where it falls on that season's bell curve (an average score is worth 0.5).",
+  "XL": "Expected losses: games played minus expected wins.",
+  "LUCK": "Actual wins minus expected wins. Negative means bad luck.",
   "DIFF": "Points for minus points against.",
   "W%": "Win percentage, shown without a leading zero (.643).",
   "WIN%": "Win percentage, shown without a leading zero (.643).",
@@ -19367,7 +19453,7 @@ const GLOSS_INLINE = {
   "All-Play": "All-play record: the record a team would have if it played all 11 other teams every week.",
   "All-play": "All-play record: the record a team would have if it played all 11 other teams every week.",
   "Elo": "Elo rating: a strength score that rises with wins and moves more after a blowout than a close game.",
-  "xW": "Expected wins: a week counts as a win when the team scores at or above that week's league average.",
+  "xW": "Expected wins: each score earns part of a win based on where it falls on that season's bell curve (an average score is worth 0.5).",
   "Magic #": "Combined results needed to clinch a playoff spot, or to stay alive if currently out."
 };
 function applyGlossaryTips(root){
@@ -19417,8 +19503,8 @@ const GLOSSARY = [
   {term:"Waiver Timing", def:"When pickups pay off. Every waiver or free-agent add is matched to box scores; PAR per pickup is the started points over replacement after the add, and PAR per week held divides by the weeks the player stayed on the roster so late adds aren't penalized for having fewer weeks left."},
   {term:"Where the Points Come From", def:"Each started player-week is credited to how that team got the player: drafted by that team, picked up off waivers or free agency, or received in a trade (from the week he arrived). The latest route on or before the week counts. Points from players the site can't tie to a draft pick, pickup or trade for that team are shown as Untied Points."},
   {term:"Win% format", def:'Shown as ".643" style, no leading zero &mdash; a common shorthand for a decimal win percentage.'},
-  {term:"Luck / xW / xL", def:"xW (expected wins) counts a week as a win if the team scored at or above that week's league average, regardless of who they actually played. Luck is actual wins minus xW &mdash; positive means winning more than the scoring pace suggests."},
-  {term:"All-Play record", def:"A finer-grained version of xW/xL: each week, the record a team would have if they'd played all 11 other teams instead of just their actual opponent, summed across the season."},
+  {term:"Luck / xW / xL", def:"xW (expected wins) is what a team's scoring earned: each score earns part of a win based on where it falls on that season's bell curve (an average score is worth 0.5), regardless of opponent. Luck is actual wins minus xW. Negative means bad luck. Regular season only."},
+  {term:"All-Play record", def:"A rank-based cousin of xW/xL: each week, the record a team would have if they'd played all 11 other teams instead of just their actual opponent, summed across the season."},
   {term:"SOS (Strength of Schedule)", def:"How well every other team would have done on this team's schedule (each one replays its opponents week by week using the real scores). Indexed so 100 is that season's league-average schedule; above 100 is tougher and below 100 is easier. Each 1% drop in the other teams' win rate adds 1.5 points."},
   {term:"Playoff Qualifiers", def:"The teams that actually made the real playoff bracket that year (4 teams in 2022 and 2023, 6 in 2024, 7 in 2025) &mdash; separate from the consolation/placement ladder played by everyone else."},
   {term:"Playoff Odds / Title Odds (Current Season Standings)", def:`Come from a 5,000-simulation Monte Carlo projection of the rest of the season, blending each team's own PPG with their current roster's Site Model-implied scoring and each team's own week-to-week volatility, and a ${CURRENT_SEASON_PLAYOFF_SPOTS}-team playoff bracket: both division winners auto-qualify and get the top two seeds, and the rest of the field is filled by record league-wide.`},
@@ -21740,6 +21826,8 @@ function attachPageHandlers(){
     });
   }
 
+  mountLuckChart();
+
   // Analytics page: one shared Single Season / Multiple Seasons picker (top
   // of the page, Fangraphs-style) drives the Charts section, the Scoring &
   // Luck table, Stats Lab, and the Strength of Schedule table below it.
@@ -22455,6 +22543,7 @@ const FEATURE_INDEX = [
   {label:"Full Grid", page:"Rivalries", keywords:["grid","matrix"]},
   {label:"Rivalries", page:"Rivalries", keywords:["rivalry","rivalries"]},
   {label:"Notable Games", page:"Rivalries", keywords:["blowout","closest game","combined score"]},
+  {label:"Luck: Career Totals & Running Total", page:"Analytics", keywords:["luck","unlucky","luckiest","bad luck","running total"]},
   {label:"Team Scoring & Luck Table", page:"Analytics", keywords:["luck","xw","xl","expected wins"]},
   {label:"Highest/Lowest Single-Game Scores", page:"Analytics", keywords:["highest score","lowest score"]},
   {label:"Schedule Merchants (Wins Over/Under Expected)", page:"Analytics", keywords:["luck chart","wins over expected","schedule merchants"]},
@@ -22787,6 +22876,7 @@ function updateJumpNavSpy(){
 const AH_FEATURES = [
   {key:'charts',  icon:'chart',    title:'Charts',            blurb:'Season-long visuals: schedule luck, standings by week, power rankings, points for versus against, and a team radar. Compare teams at a glance.', years:true,  secs:[['jump-charts','Charts']]},
   {key:'scoring', icon:'standings',title:'Scoring & Luck',    blurb:'Where the points came from and how much was luck: expected wins, margins, primetime games, weekly highs and lows, and points left on the bench.', years:true,  secs:[['jump-scoringluck','Scoring & Luck']]},
+  {key:'luck',    icon:'target',   title:'Luck',              blurb:'Who has been robbed and who has been gifted: career totals, the best and worst single seasons, and a running total week by week. Negative means bad luck.', years:false, secs:[['jump-luck','Luck']]},
   {key:'boards',  icon:'power',    title:'Leaderboards',      blurb:'Rank all twelve teams on any stat. Scope it to one season, a range of years or the full career.',                          years:true,  secs:[['jump-leaderboards','Leaderboards']]},
   {key:'lab',     icon:'chart',    title:'Stats Lab',         blurb:'A chart builder. Pick teams, pick a stat, pick how it is drawn, and compare trends the other pages do not show.',                           years:true,  secs:[['jump-statslab','Stats Lab']]},
   {key:'finder',  icon:'target',   title:'Finder',            blurb:'A search tool for league history. Filter every game, streak or trade by team, year, score or margin.',                             years:false, secs:[['jump-finder','Finder']]},
@@ -22804,7 +22894,7 @@ const AH_FEATURES = [
 ];
 const AH_ABOUT = {
   charts:{text:"Season-long visuals for comparing teams at a glance. Use it to see who has been lucky or unlucky with the schedule, how each team's standing has moved week by week, how the power rankings compare, how points scored stack up against points allowed, and how any team's strengths look on the radar. Every chart follows the season or year range chosen above, and hovering a point shows the exact number."},
-  scoring:{text:"Where the points came from and how much luck was involved. It covers scoring averages and consistency, expected wins (the record a team would have if it played everyone every week), margins of victory and defeat, primetime performance, each week's highs and lows, and points left on the bench. A team whose actual wins run well above its expected wins has been lucky, and one below has been unlucky. Follows the season or range chosen above."},
+  scoring:{text:"Where the points came from and how much luck was involved. It covers scoring averages and consistency, expected wins (what each score earned on the season's bell curve), margins of victory and defeat, primetime performance, each week's highs and lows, and points left on the bench. A team whose actual wins run well above its expected wins has been lucky, and one below has been unlucky. Follows the season or range chosen above."},
   boards:{text:"Rank all twelve teams on any stat, then switch the scope between a single season, a range of years or the full career. Pick a stat, choose how to scope it, and the table re-sorts. Good for settling questions such as who has scored the most points or who has the best record in a given stretch."},
   lab:{text:"A chart builder. Pick the teams, choose a stat for the vertical axis, and choose how it is drawn (lines over weeks, bars by team and so on). Use it for questions the other pages do not answer directly, like comparing two teams' scoring trends or overlaying several teams on one stat. Follows the season or range chosen above."},
   finder:{text:"A search tool for league history. Filter every game, every win or loss streak, or every trade by team, year, score or margin, and the matching rows come back in a table. Clear the Years boxes to search all seasons. Use it to settle arguments such as the last time a team scored 150 or how many trades two owners have made with each other."},

@@ -24,7 +24,7 @@ function extendedStandingsStats(id){
     const r = luckRating(id,year);
     if(r.actualW!=null){ xW+=r.xW; xL+=r.xL; }
   });
-  return {blowoutW, blowoutL, weeksFirst, xW, xL, playoffW, playoffL, playoffPF, playoffPA};
+  return {blowoutW, blowoutL, weeksFirst, xW:round1(xW), xL:round1(xL), playoffW, playoffL, playoffPF, playoffPA};
 }
 
 // League parity, by season: the spread (max - min) of win% across all 12
@@ -294,11 +294,9 @@ function dynastyHtml(){
 
 // ---- Franchise Grade v2: eight graded categories on a curve, with a plain-language reason ----
 function luckByOwner(year){
-  const out = {}, wk = {};
-  allGamesForLow().filter(g=>(!year||g.year===year)&&!g.playoff&&typeof g.sA==='number'&&typeof g.sB==='number'&&g.sA>0&&g.sB>0).forEach(g=>{ const k=g.year+'|'+g.week; (wk[k]=wk[k]||[]).push(g); });
-  Object.values(wk).forEach(gs=>{
-    const all = []; gs.forEach(g=>{ all.push(g.sA, g.sB); });
-    gs.forEach(g=>[[g.oA,g.sA,g.sB],[g.oB,g.sB,g.sA]].forEach(([o,s,opp])=>{ if(!o||o==='rm2') return; const exp = all.filter(x=>x<s).length/(all.length-1); const act = s>opp?1:s===opp?0.5:0; out[o] = (out[o]||0) + act - exp; }));
+  const out = {};
+  (year ? [+year] : Object.keys(MATCHUPS).map(Number)).forEach(y=>{
+    ownersForYears([y]).forEach(o=>{ if(o==='rm2') return; const r = luckRating(o,y); if(r.actualW!=null) out[o] = round1((out[o]||0)+r.luck); });
   });
   return out;
 }
@@ -1249,7 +1247,7 @@ function renderScoringLuckTable(years){
       }
     });
     if(!any) return null;
-    return {id,w,l,pf,pa,diff:pf-pa,xW,xL,luck:w-xW,apW,apL,apT};
+    return {id,w,l,pf,pa,diff:pf-pa,xW:round1(xW),xL:round1(xL),luck:round1(w-xW),apW,apL,apT};
   }).filter(Boolean).sort((a,b)=>b.luck-a.luck);
 
   return `
@@ -1709,6 +1707,7 @@ function pageAnalytics(){
     ${renderJumpNav([
       {id:'jump-charts', label:'Charts'},
       {id:'jump-scoringluck', label:'Scoring & Luck'},
+      {id:'jump-luck', label:'Luck'},
       {id:'jump-leaderboards', label:'Leaderboards'},
       {id:'jump-statslab', label:'Stats Lab'},
       {id:'jump-finder', label:'Finder'},
@@ -1811,6 +1810,8 @@ function pageAnalytics(){
       <span id="scoringTableYearBadge" class="chart-year-badge"></span>
     </div>
     <div id="scoringLuckWrap">${renderScoringTableBody('scoringluck', [currentAnalyticsYear])}</div>
+
+    ${luckSectionHtml()}
 
     ${renderLeaderboardsSectionHtml()}
 
@@ -1919,7 +1920,7 @@ function pageAnalytics(){
 
     <div class="footnotes">
       <p>Lowest single-game score excludes Week 18 &mdash; rosters sit starters that week, which skews low scores.</p>
-      <p>xW/xL is how many wins/losses a team "should" have had if every week it scored at or above that week's league average counted as a win, regardless of actual opponent. Luck is actual wins minus xW &mdash; positive means winning more than the scoring pace suggests. All-Play is a finer-grained version: each week, it's the record a team would have against all 11 other teams, not just their actual opponent &mdash; summed across the season. PF/PA/xW/xL/Luck/All-Play follow the season selector above (combined across a range, if one's picked); Career Team Grade (which also factors in rings and finishes) lives on the History and Franchise pages. Every season from 2022 on is selectable.</p>
+      <p>xW/xL is how many wins and losses a team's scoring earned: each score earns part of a win based on where it falls on that season's bell curve (an average score is worth 0.5), whoever the opponent was. Luck is actual wins minus xW, so negative means bad luck. All-Play is a separate measure: each week, it's the record a team would have against all 11 other teams, not just their actual opponent &mdash; summed across the season. PF/PA/xW/xL/Luck/All-Play follow the season selector above (combined across a range, if one's picked); Career Team Grade (which also factors in rings and finishes) lives on the History and Franchise pages. Every season from 2022 on is selectable.</p>
       <p><b>Points For vs. Points Against:</b> divided at that season's league-wide average PF and PA. Dot color marks the quadrant: green = high scoring &amp; lucky, red = low scoring &amp; unlucky, amber = high scoring but unlucky, blue = low scoring but lucky.</p>
       <p><b>Standings by Week:</b> cumulative rank after each regular-season week (ties broken by points for). Rank 1 is the top of the chart. The current top three teams are shown by default &mdash; click a name in the legend to add or hide a line.</p>
       <p><b>Team Profile:</b> each axis is scaled 0&ndash;100 relative to the other 11 teams (100 = best in the league on that measure). Every axis covers each completed season from 2022 on. Consistency rewards a lower week-to-week scoring swing, not higher scoring.</p>
@@ -1949,7 +1950,7 @@ function combinedLuck(id){
       if(r.actualW!=null){ xW+=r.xW; xL+=r.xL; }
     }
   });
-  return {w,l,pf,pa,xW,xL,luck:w-xW};
+  return {w,l,pf,pa,xW:round1(xW),xL:round1(xL),luck:round1(w-xW)};
 }
 
 // All regular-season weekly scores for one owner, for a consistency measure.
@@ -2138,7 +2139,7 @@ function buildLuckBars(years){
     let total = 0, any = false;
     useYears.forEach(year=>{
       const r = luckRating(id,year);
-      if(r.actualW!=null){ total += r.luck; any = true; }
+      if(r.actualW!=null){ total = round1(total+r.luck); any = true; }
     });
     if(any) rows.push({label:currentTeamName(id), val:total});
   });
@@ -2975,7 +2976,7 @@ function renderScoringChart(type, year, years){
         : "Box-and-whisker plot of each team's weekly scores that regular season. The gold box spans the 25th-75th percentile (the typical week); the red line is the median; the whiskers reach out to the lowest and highest score.";
     } else {
       const yearPhrase = years.length>1 ? `${years[0]}–${years[years.length-1]} combined` : `the ${years[0]} season`;
-      noteEl.textContent = `How many more (or fewer) games each team won than its weekly scoring pace suggested it should have, ${yearPhrase}. A week counts as an "expected win" if the team scored at or above that week's league average, regardless of who they played.`;
+      noteEl.textContent = `Actual wins minus the wins each team's weekly scores earned, ${yearPhrase}. Negative means bad luck. Each score is placed on that season's bell curve, and an average score is worth 0.5 of a win.`;
     }
   }
 }

@@ -236,11 +236,11 @@ function storylinesData(){
   const wkScores = []; wks[wks.length-1].g.forEach(([tA,sA,tB,sB])=>{ const a=ownerForTeam(year,tA), b=ownerForTeam(year,tB); if(a&&a!=='rm2') wkScores.push([a,sA]); if(b&&b!=='rm2') wkScores.push([b,sB]); });
   wkScores.forEach(([o,s])=>{ const rk = all.filter(x=>x>s).length+1; if(rk<=10) push('Record watch', `${nm(o)} scored ${f1(s)} in week ${lastW}, the ${rk===1?'highest':'No. '+rk+' score'} in league history.`, 6-rk*0.2); });
   // luck vs record
-  const wkAll = {}; wks.forEach(wk=>{ wkAll[wk.w] = []; wk.g.forEach(([tA,sA,tB,sB])=>{ const a=ownerForTeam(year,tA), b=ownerForTeam(year,tB); if(a&&b&&a!=='rm2'&&b!=='rm2'){ wkAll[wk.w].push(sA,sB); } }); });
   owners.forEach(o=>{
-    let act=0, exp=0; res[o].forEach(r=>{ const all2 = wkAll[r.w]; if(!all2||all2.length<4) return; act+=r.win; exp+= all2.filter(x=>x<r.s).length/(all2.length-1); });
-    const d = act-exp, g = res[o].length;
-    if(g>=6 && Math.abs(d)>=1.8) push(d>0?'Lucky':'Unlucky', d>0 ? `${nm(o)} has ${act} wins, but its scoring says about ${exp.toFixed(1)}. The schedule has been kind.` : `${nm(o)} has ${act} wins and scoring worth about ${exp.toFixed(1)}. The schedule has not helped.`, Math.abs(d));
+    const r = luckRating(o, year), g = res[o].length;
+    if(r.actualW==null) return;
+    const act = r.actualW, exp = r.xW, d = r.luck;
+    if(g>=6 && Math.abs(d)>=1.8) push(d>0?'Lucky':'Unlucky', d>0 ? `${nm(o)} has ${act} wins, but its scoring says about ${exp.toFixed(1)}. Luck has been kind.` : `${nm(o)} has ${act} wins and scoring worth about ${exp.toFixed(1)}. Luck has not helped.`, Math.abs(d));
   });
   // standings movers
   const rankAt = w=>{ const t = {}; owners.forEach(o=>{ t[o]={w:0,pf:0}; res[o].filter(r=>r.w<=w).forEach(r=>{ t[o].w+=r.win; t[o].pf+=r.s; }); }); return owners.slice().sort((a,b)=>t[b].w-t[a].w||t[b].pf-t[a].pf); };
