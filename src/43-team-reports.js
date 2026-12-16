@@ -16,33 +16,6 @@ function managerGradeFor(id){
   return Math.max(0, Math.min(100, tGrade*0.65 + dGrade*0.35));
 }
 
-function compareTeamsHtml(idA, idB){
-  if(idA===idB) return `<p class="note">Pick two different teams.</p>`;
-  const cs = careerStats();
-  const csA = cs[idA], csB = cs[idB];
-  const h2h = h2hRecord(idA, idB);
-  const meetings = h2h.aWins + h2h.bWins;
-
-  const row = (label, a, b) => `<tr><td class="num-cell" style="text-align:right;font-weight:700;width:33%;padding:3px 6px;font-size:13px;">${a}</td><td style="text-align:center;color:var(--muted);font-size:11px;padding:3px 4px;">${label}</td><td class="num-cell" style="font-weight:700;width:33%;padding:3px 6px;font-size:13px;">${b}</td></tr>`;
-
-  return `
-    <div class="card" style="padding:10px 14px">
-      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-        <div class="team-name" style="font-size:13px">${currentTeamName(idA)}</div>
-        <div class="team-name" style="font-size:13px">${currentTeamName(idB)}</div>
-      </div>
-      <table style="width:100%;border-collapse:collapse">
-        <tbody>
-          ${row('All-Time Record', `${csA.w}-${csA.l}`, `${csB.w}-${csB.l}`)}
-          ${row('All-Time Win%', csA.w+csA.l?pctFmt(csA.w/(csA.w+csA.l)):'&mdash;', csB.w+csB.l?pctFmt(csB.w/(csB.w+csB.l)):'&mdash;')}
-          ${row('Head-to-Head Record', meetings?h2h.aWins:'&mdash;', meetings?h2h.bWins:'&mdash;')}
-          ${row('Head-to-Head Points', meetings?h2h.aPts.toFixed(1):'&mdash;', meetings?h2h.bPts.toFixed(1):'&mdash;')}
-        </tbody>
-      </table>
-      <div class="note" style="text-align:center;margin-top:4px;font-size:11px">${meetings>0 ? `${meetings} all-time meeting${meetings>1?'s':''} &mdash; ${h2h.aWins===h2h.bWins?'series tied':`${currentTeamName(h2h.aWins>h2h.bWins?idA:idB)} leads the series`} ${h2h.aWins===h2h.bWins?'':`${Math.max(h2h.aWins,h2h.bWins)}-${Math.min(h2h.aWins,h2h.bWins)}`}` : 'No head-to-head meetings on record.'}</div>
-    </div>
-  `;
-}
 
 // Franchise rank-over-time sparkline (Team Hub). points = [{year, rank, final}],
 // sorted ascending by year. A point with final:false is the latest season's

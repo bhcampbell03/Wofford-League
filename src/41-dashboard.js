@@ -1,12 +1,8 @@
 /* ============ LINE HELPERS (used by Fun Facts) + DASHBOARD ============ */
 
 const ODDS_ESPN_WEIGHT = 1;                      // share of a week's projection that comes from ESPN when it is on file (1 = ESPN only)
-function oddsEspn(year, week){
-  return (typeof ESPN_PROJECTIONS!=="undefined" && ESPN_PROJECTIONS[year] && ESPN_PROJECTIONS[year][week]) || null;
-}
 const ODDS_ML_SHRINK = 0.6;                      // backtest on 2024-25: log-loss is lowest near 0.5-0.6
 
-function oddsHalf(x){ return Math.round(x*2)/2; }
 // Run fn with only the weeks before `week` visible for `year`, so a line can be
 // rebuilt from the data that existed before that week was played.
 function oddsWithDataBefore(year, week, fn){
@@ -16,56 +12,6 @@ function oddsWithDataBefore(year, week, fn){
   try{ return fn(); } finally { MATCHUPS[year] = saved; LIVE_OFF = off; }
 }
 
-// Projected points per team, recentered so the league-wide average projection
-// equals the league's actual average PPG this season.
-function oddsMeansMap(year, week){
-  const owners = allOwnerIdsSorted().filter(id=>id!=="rm2");
-  const raw = {}; owners.forEach(id=>{ raw[id] = teamBaseMean(id, year); });
-  const rows = computeCurrentStandings(year).filter(r=>r.games>0);
-  let shift = 0;
-  if(rows.length >= 6){
-    const actual = rows.reduce((a,r)=>a+r.pf/r.games,0)/rows.length;
-    const proj = owners.reduce((a,id)=>a+raw[id],0)/owners.length;
-    shift = proj - actual;
-  }
-  const out = {}; owners.forEach(id=>{ out[id] = raw[id] - shift; });
-  // ESPN's projected total for the week, when on file, carries most of the weight.
-  const espn = week ? oddsEspn(year, week) : null;
-  if(espn && espn.teams){
-    Object.entries(espn.teams).forEach(([team, pts])=>{
-      const id = ownerForTeam(year, team);
-      if(id && out[id]!=null) out[id] = ODDS_ESPN_WEIGHT*pts + (1-ODDS_ESPN_WEIGHT)*out[id];
-    });
-  }
-  return out;
-}
-function oddsGameLine(oA, oB, year, means){
-  means = means || oddsMeansMap(year);
-  const mA = means[oA], mB = means[oB];
-  const sdA = teamScoreStdDev(oA, year), sdB = teamScoreStdDev(oB, year);
-  return oddsBuildLine(oA, oB, mA, mB, sdA, sdB);
-}
-function oddsBuildLine(oA, oB, mA, mB, sdA, sdB){
-  const comb = Math.sqrt(sdA*sdA + sdB*sdB) || 1;
-  const diff = mA - mB;
-  const pA = 0.5 + ODDS_ML_SHRINK*(normalCDF(diff/comb)-0.5);   // weekly fantasy results are streaky: pull win odds toward even
-  const favIsA = diff >= 0;
-  const spreadLine = oddsHalf(Math.abs(diff));              // favorite lays this many
-  const pFavCover = 1 - normalCDF((spreadLine - Math.abs(diff))/comb);
-  const total = mA + mB;
-  const totalLine = oddsHalf(total) % 1 === 0 ? oddsHalf(total)+0.5 : oddsHalf(total);
-  const pOver = 1 - normalCDF((totalLine - total)/comb);
-  return {oA, oB, mA, mB, sdA, sdB, comb, diff, pA, favIsA, spreadLine, pFavCover, total, totalLine, pOver};
-}
-function oddsWeekLines(year, week){
-  const wk = (FULL_SCHEDULE[year]||[]).find(w=>w.w===week);
-  if(!wk) return [];
-  const means = oddsMeansMap(year, week);
-  return wk.g.map(([tA,tB])=>{
-    const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-    return (oA && oB) ? oddsGameLine(oA, oB, year, means) : null;
-  }).filter(Boolean);
-}
 // Lines as they stood before a played week: the frozen copy in ODDS_LOCKED
 // when one exists, otherwise rebuilt from the data that came before the week.
 
@@ -168,51 +114,7 @@ function renderFeaturedGameHtml(featured, year){
     </div>`;
 }
 
-function renderDashboardMatchupCard(tA, tB, year){
-  const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-  if(!oA || !oB) return `<div class="card"><div style="font-weight:700">${tA} vs. ${tB}</div></div>`;
-  const {pA, pB} = matchupWinProb(oA, oB, year);
-  const pctA = Math.round(pA*100), pctB = 100-pctA;
-  return `
-    <div class="card" style="padding:9px 12px">
-      <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-bottom:5px">
-        <span style="color:${ownerColor(oA)}">${currentTeamName(oA)} <span style="font-weight:400;color:var(--muted)">${pctA}%</span></span>
-        <span style="color:${ownerColor(oB)}"><span style="font-weight:400;color:var(--muted)">${pctB}%</span> ${currentTeamName(oB)}</span>
-      </div>
-      <div class="winprob-bar">
-        <div class="winprob-fill" style="width:${pctA}%;background:${ownerColor(oA)}"></div>
-      </div>
-    </div>`;
-}
 
-function renderDashboardStandingsTable(year){
-  const standings = computeCurrentStandings(year).filter(r=>r.games>0);
-  const spots = CURRENT_SEASON_PLAYOFF_SPOTS;
-  const pic = playoffPictureFor(standings);
-  const byOwner = {}; standings.forEach(r=>{ byOwner[r.owner]=r; });
-  const ordered = pic.order.map(id=>byOwner[id]);
-  const gbs = gbSplit(standings, spots);
-  return `
-    <div class="table-wrap">
-      <table class="table-compact">
-        <thead><tr><th>#</th><th class="team-col">Team</th><th class="num-cell">W-L</th>${gbHeadHtml(gbs)}<th class="num-cell">PF</th><th class="num-cell">PA</th></tr></thead>
-        <tbody>
-          ${ordered.map((r,i)=>`
-            ${i===spots ? `<tr><td colspan="7" style="padding:2px 0"><div style="border-top:2px dashed var(--gold-deep)" title="Playoff line"></div></td></tr>` : ''}
-            <tr>
-              <td class="num-cell">${i+1}</td>
-              <td class="team-name">${currentTeamName(r.owner)}${divLeaderMarkHtml(pic.leaders[r.owner])}</td>
-              <td class="num-cell">${r.w}-${r.l}</td>
-              ${gbCellsHtml(gbs, r.owner)}
-              <td class="num-cell">${r.pf.toFixed(1)}</td>
-              <td class="num-cell">${r.pa.toFixed(1)}</td>
-            </tr>`).join("")}
-        </tbody>
-      </table>
-    </div>
-    <p class="note" style="margin-top:8px">Top ${spots} make the playoffs, and the two division leaders (${DIV_LEADER_MARK}) are always in, seeded first.</p>
-  `;
-}
 const DIV_LEADER_MARK = '<span class="div-leader-mark">&#9733;</span>';
 function divLeaderMarkHtml(divName){
   return divName ? `<span class="div-leader-mark" title="${divName} division leader &mdash; automatic playoff bid, seeded ahead of the wild cards">&#9733;</span>` : '';

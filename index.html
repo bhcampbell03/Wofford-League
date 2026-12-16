@@ -4151,21 +4151,6 @@ function homeCoverSlides(){
   if(em.mode==="champ") return [champSlide()].concat(first).slice(0,5);
   return first.slice(0,5);
 }
-function homeStories(){
-  const S = homeSeasonStories(), H = homeHistoryStories(), out = [];
-  const pattern = ['s','s','h','s','s','h','s','s','h','s','h','s','h','s','h'];
-  let si=0, hi=0;
-  pattern.forEach(p=>{ const x = p==='s' ? S[si++] : H[hi++]; if(x) out.push(x); });
-  while(si<S.length) out.push(S[si++]);
-  while(hi<H.length) out.push(H[hi++]);
-  return out;
-}
-function homeStoryHtml(s){
-  return `<a class="hc-story${s.tone==='bad'?' bad':''}" href="${s.href}">
-    ${teamIcon(s.owner,84)}
-    <div><div class="hc-stag">${s.tag}</div><div class="hc-shead">${s.head}</div><div class="hc-sdeck">${s.deck}</div></div>
-  </a>`;
-}
 function homeRecentScores(){
   const L = currentSeasonInProgressYear() || Math.max(...Object.keys(MATCHUPS).map(Number));
   const wks = (MATCHUPS[L]||[]).filter(w=>w.g.some(g=>g[1]>0||g[3]>0)).sort((a,b)=>a.w-b.w);
@@ -4411,24 +4396,6 @@ function playoffPodium(year){
   return out.every(Boolean) ? out : fallback;
 }
 
-// The same podium visual the Home page's Year-by-Year Podium uses, reused
-// here for a single season's final standings inside its History recap card.
-function renderSeasonPodiumHtml(roster){
-  const [first,second,third] = roster;
-  if(!first || !second || !third) return '';
-  return `
-    <div class="podium-bars" style="margin:12px 0 4px;">
-      <div class="podium-col"><div class="podium-bar p2">2</div></div>
-      <div class="podium-col"><div class="podium-bar p1">1</div></div>
-      <div class="podium-col"><div class="podium-bar p3">3</div></div>
-    </div>
-    <div class="podium-bars" style="height:auto;margin-bottom:16px;">
-      <div class="podium-col" style="height:auto"><div class="podium-name">${second.team}</div></div>
-      <div class="podium-col" style="height:auto"><div class="podium-name"><b>${first.team}</b></div></div>
-      <div class="podium-col" style="height:auto"><div class="podium-name">${third.team}</div></div>
-    </div>
-  `;
-}
 
 function fmtPts(n){ return n.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}); }
 // ===================== QUEUE PACK 1: waiver value, worst beats, dynasty, franchise grades v2 =====================
@@ -5260,24 +5227,6 @@ const STATS_LAB_METRICS = {
     get:(id,year)=>{ const row = computePowerRankingsV2(year).find(r=>r.owner===id); return row ? row.powerScore : null; } }
 };
 
-// Single-season Stats Lab view: a percentile-rank strip in the same visual
-// language as the Franchise page's Percentile Rankings (blue-to-red track,
-// Baseball-Savant style) -- one row per team, sorted best to worst, with the
-// percentile computed among whichever teams are currently selected.
-function buildStatsLabPercentileRows(teamIds, year, metricKey){
-  const metric = STATS_LAB_METRICS[metricKey];
-  const vals = teamIds.map(id=>({id, v: metric.get(id,year)})).filter(r=>r.v!=null);
-  if(!vals.length) return [];
-  const sorted = vals.map(r=>r.v).slice().sort((a,b)=>a-b);
-  const n = sorted.length;
-  return vals.map(r=>{
-    const rankAsc = sorted.indexOf(r.v);
-    let pct = n>1 ? Math.round((rankAsc/(n-1))*100) : 50;
-    if(!metric.higherBetter) pct = 100-pct;
-    pct = Math.max(1, Math.min(99, pct));
-    return {label: currentTeamName(r.id), percentile:pct, display: metric.format(r.v), _raw:r.v};
-  }).sort((a,b)=>b._raw-a._raw);
-}
 
 // Shared percentile-among-the-selected-set helper -- every Stats Lab display
 // below ranks teams against only the teams currently picked (not the full
@@ -7847,44 +7796,6 @@ function pageDraftTrades(){
   `;
 }
 
-// Points a player scored while actually rostered by a given owner in a given
-// year -- resolved via PLAYER_SCORES team rosters (which already reflect
-// real trade timing) rather than any explicit date math, so a player who's
-// re-traded again later in the same season is automatically only counted
-// for the window they were actually on that roster.
-// Average PPG at each position (K and D/ST excluded, matching this site's
-// existing draft-value convention) across EVERY rostered instance that
-// season -- started or benched, any team -- used as the "replacement level"
-// a traded player's production gets measured against. Pooling every roster
-// slot rather than just starters is deliberate: it's what a typical
-// available player at that position actually produces, not what a good
-// team's starter produces. Cached per year since it's the same for every
-// Raw started points a player scored for a given owner in a given year --
-// resolved via PLAYER_SCORES team rosters (which already reflect real trade
-// timing), so a player who's re-traded again later in the same season is
-// automatically only counted for the window they were actually on that
-// roster. Bench weeks don't count toward points, but ARE counted separately
-// (benchWeeks) -- a player who never got started for you didn't deliver
-// value, but "traded for and never started" is itself worth knowing. Returns
-// week-by-week detail too, for drill-down displays.
-function playerGameLogForOwner(year, ownerId, playerName){
-  const weeks = PLAYER_SCORES[year];
-  if(!weeks) return {pts:0, games:0, byWeek:[], benchWeeks:0};
-  let pts = 0, benchWeeks = 0;
-  const byWeek = [];
-  Object.keys(weeks).map(Number).sort((a,b)=>a-b).forEach(wk=>{
-    const teams = weeks[wk];
-    Object.keys(teams).forEach(teamName=>{
-      if(ownerForTeam(year, teamName) !== ownerId) return;
-      const p = teams[teamName].find(pl=>pl.name===playerName);
-      if(!p || p.pts==null) return;
-      if(p.bench){ benchWeeks++; return; }
-      pts += p.pts;
-      byWeek.push({week:wk, pos:p.pos, pts:p.pts});
-    });
-  });
-  return {pts, games: byWeek.length, byWeek, benchWeeks};
-}
 
 // ===== Trade value, in points above replacement (PAR) =====
 // A trade is judged on what each side actually got from it versus what it
@@ -8717,26 +8628,6 @@ function isOnByeWeek(year, week, playerName){
   return !!(byes && byes[team]===week);
 }
 
-function recentlyInjuredFlag(year, playerName){
-  const weeksData = PLAYER_SCORES[year];
-  if(!weeksData) return false;
-  const weekNums = Object.keys(weeksData).map(Number).sort((a,b)=>a-b);
-  const latestWeek = weekNums[weekNums.length-1];
-  if(latestWeek == null) return false;
-  const idx = buildPlayerSeasonIndex(year)[playerName];
-  if(!idx || !idx.length) return false;
-  const firstAppearance = Math.min(...idx.map(e=>e.week));
-  const evalFrom = Math.max(latestWeek - RECENT_INJURY_WINDOW + 1, firstAppearance);
-  // A bye week is a known, team-wide, one-week absence -- it shouldn't by
-  // itself read as "hurt," so it's dropped out of the window entirely
-  // (neither a played week nor a missed one) rather than counted either way.
-  const evalWeeks = [];
-  for(let w=evalFrom; w<=latestWeek; w++){ if(!isOnByeWeek(year, w, playerName)) evalWeeks.push(w); }
-  const possibleWeeks = evalWeeks.length;
-  if(possibleWeeks < 2) return false; // too new to this season to judge (or it's all byes)
-  const playedWeeks = idx.filter(e=>evalWeeks.includes(e.week) && e.pts>0).length;
-  return (possibleWeeks - playedWeeks) / possibleWeeks >= 0.5;
-}
 
 // Is this player's current bench spot explained by availability rather than
 // quality? True when, in the latest week on file, they are (a) in an IR slot,
@@ -8747,26 +8638,6 @@ function recentlyInjuredFlag(year, playerName){
 // these should read as "a lesser bench piece" in the value math. A benched
 // player who simply scored points (a healthy bench choice) is NOT exempt.
 let _latestRowByName = null;
-function latestWeekRowFor(name){
-  if(!_latestRowByName){
-    _latestRowByName = {};
-    const year = Math.max(...Object.keys(PLAYER_SCORES).map(Number));
-    const weeks = PLAYER_SCORES[year] || {};
-    const latest = Math.max(...Object.keys(weeks).map(Number));
-    Object.values(weeks[latest] || {}).forEach(roster=>{
-      roster.forEach(pl=>{ _latestRowByName[pl.name] = {...pl, year, week:latest}; });
-    });
-  }
-  return _latestRowByName[name] || null;
-}
-function benchIsAvailabilityDriven(name){
-  const row = latestWeekRowFor(name);
-  if(!row) return false;
-  if(row.slotId===21) return true;                     // IR slot
-  if(isOnByeWeek(row.year, row.week, name)) return true; // NFL bye
-  if(row.bench && row.pts===0) return true;            // did not play (out/inactive)
-  return recentlyInjuredFlag(row.year, name);
-}
 
 // `asOfYear`, when given, freezes this at "as the market stood at the end
 // of that season" (used to grade a past draft class by what it was worth
@@ -8781,87 +8652,17 @@ function tradeCalcSiteValue(name, pos, asOfYear){
   return Math.max(10, Math.round(100 * (1 + scarcity*weighted) * 10) / 10);
 }
 
-// {value, rank}. `bench` (true if this player is on the owner's current
-// bench, not their starting lineup) applies TRADE_CALC_BENCH_DISCOUNT --
-// unless recentlyInjuredFlag says they're out hurt, in which case the
-// discount is skipped and they're valued at their full, healthy rate.
-function tradeCalcPlayerValueInfo(name, pos, bench){
-  let value = tradeCalcSiteValue(name, pos);
-  if(bench){
-    if(!benchIsAvailabilityDriven(name)) value = Math.max(10, Math.round(value * TRADE_CALC_BENCH_DISCOUNT * 10) / 10);
-  }
-  const {rankByName} = leaguePositionRanking(pos);
-  return {value, rank: rankByName[name] || null};
-}
 
-function tradeCalcPlayerValue(name, pos, bench){
-  return tradeCalcPlayerValueInfo(name,pos,bench).value;
-}
 
-// This season's roster for one owner, trade-calculator-eligible positions
-// only (no K/D-ST -- see note above).
-function tradeCalcRoster(ownerId){
-  const year = Math.max(...Object.keys(PLAYER_SCORES).map(Number));
-  const rosters = currentRosterByOwner(year);
-  const r = rosters.find(x=>x.owner===ownerId);
-  if(!r) return [];
-  return [...r.starters, ...r.bench].filter(p=>p.pos!=="K" && p.pos!=="D/ST").sort((a,b)=>tradeCalcPlayerValue(b.name,b.pos,b.bench)-tradeCalcPlayerValue(a.name,a.pos,a.bench));
-}
 
-// One team's depth at a position, in Site Model terms: every rostered
-// player there with their current value, sorted best to worst. Surplus and
-// Need (below) are both read off this.
-function teamPositionDepth(ownerId, pos){
-  return tradeCalcRoster(ownerId)
-    .filter(p=>p.pos===pos)
-    .map(p=>({name:p.name, bench:p.bench, value:tradeCalcPlayerValue(p.name,p.pos,p.bench)}))
-    .sort((a,b)=>b.value-a.value);
-}
 
 // A real trade-away surplus isn't just "has a good player" -- it's having
 // MORE above-average pieces at a position than a team needs to start one,
 // so every additional above-100 player beyond the first is genuine excess.
 // This sums how far above 100 each of those extra pieces sits.
 const TRADE_CALC_SURPLUS_THRESHOLD = 30; // roughly one extra above-average piece's worth
-function teamPositionSurplusValue(ownerId, pos){
-  const depth = teamPositionDepth(ownerId, pos);
-  return depth.filter(p=>p.value>100).slice(1).reduce((a,p)=>a+(p.value-100),0);
-}
 
-// {pos, depth, surplusValue, label}: "Surplus" (real depth beyond one
-// above-average starter), "Need" (not even one player priced above the
-// 100.0 baseline), or "Even" (one solid piece, no extra depth either way).
-function teamPositionReport(ownerId, pos){
-  const depth = teamPositionDepth(ownerId, pos);
-  const surplusValue = teamPositionSurplusValue(ownerId, pos);
-  const bestValue = depth.length ? depth[0].value : 0;
-  const label = surplusValue>=TRADE_CALC_SURPLUS_THRESHOLD ? "Surplus" : (bestValue<100 ? "Need" : "Even");
-  return {pos, depth, surplusValue, bestValue, label};
-}
 
-function renderPositionSurplusReportHtml(){
-  const owners = allOwnerIdsSorted().filter(id=>id!=="rm2");
-  const positions = ["QB","RB","WR","TE"];
-  const rows = owners.map(id=>({owner:id, byPos: positions.map(pos=>teamPositionReport(id,pos))}));
-  return `
-    <div class="table-wrap">
-    <table class="sortable">
-      <thead><tr><th>Team</th>${positions.map(p=>`<th class="num-cell">${p}</th>`).join("")}</tr></thead>
-      <tbody>
-        ${rows.map(r=>`<tr>
-          <td class="team-name">${currentTeamName(r.owner)}</td>
-          ${r.byPos.map(info=>{
-            const cls = info.label==="Surplus" ? "luck-pos" : (info.label==="Need" ? "luck-neg" : "");
-            const aboveAvgCount = info.depth.filter(p=>p.value>100).length;
-            const title = `${aboveAvgCount} above-average ${info.pos}${aboveAvgCount===1?'':'s'} &middot; best ${info.bestValue.toFixed(1)}`;
-            return `<td class="num-cell ${cls}" title="${title.replace(/&middot;/,'-')}">${info.label}</td>`;
-          }).join("")}
-        </tr>`).join("")}
-      </tbody>
-    </table>
-    </div>
-  `;
-}
 
 let _wvYear = null;
 
@@ -8900,34 +8701,6 @@ function lgxOwner(year,id){
 function lgxLabel(year,id){ const o = lgxOwner(year,id); const t = (LGX[year]&&LGX[year].teams&&LGX[year].teams[id])||{}; return lgxEsc(o ? currentTeamName(o) : (t.name||('Team '+id))); }
 function lgxSec(id,title,sub,icon){ return `<div id="${id}" class="section-title" style="margin-top:24px;">${icon?iconSvg(icon):''}${title} <span class="sub">${sub||''}</span></div>`; }
 
-// Starters who are hurt or on bye in the week now being played, from the roster snapshot saved on each refresh.
-function injuryByeHtml(year){
-  const b = LGX[year]; if(!b || !b.rosters) return '';
-  const wks = Object.keys(b.rosters).map(Number).sort((x,y)=>y-x); if(!wks.length) return '';
-  const w = wks[0], snap = b.rosters[w], byes = b.byes||{};
-  if((MATCHUPS[year]||[]).some(x=>x.w===w)) return '';                       // that week is already final: the snapshot is out of date
-  const SEV = {OUT:3,INJURY_RESERVE:3,SUSPENSION:3,DOUBTFUL:2,QUESTIONABLE:1};
-  const LAB = {OUT:'OUT',INJURY_RESERVE:'IR',SUSPENSION:'SUSP',DOUBTFUL:'DOUBTFUL',QUESTIONABLE:'QUESTIONABLE'};
-  const rows = Object.keys(snap).map(id=>{
-    const starters = snap[id].filter(p=>!p.bench);
-    const now = [], nextBye = [];
-    let score = 0;
-    starters.forEach(p=>{
-      if(byes[p.pro]===w){ now.push(`${lgxEsc(p.n)} <span class="note">${p.pos} &middot; BYE</span>`); score += 3; }
-      else if(p.inj && SEV[p.inj]){ now.push(`${lgxEsc(p.n)} <span class="note">${p.pos} &middot; ${LAB[p.inj]||p.inj}</span>`); score += SEV[p.inj]; }
-      if(byes[p.pro]===w+1) nextBye.push(`${lgxEsc(p.n)} <span class="note">${p.pos}</span>`);
-    });
-    return {id,now,nextBye,score};
-  }).sort((a,b)=>b.score-a.score);
-  const issues = rows.filter(r=>r.now.length), clean = rows.filter(r=>!r.now.length);
-  const nb = rows.filter(r=>r.nextBye.length);
-  const body = issues.length ? `<div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th>Starters at risk this week</th></tr></thead><tbody>${issues.map(r=>`<tr><td>${lgxLabel(year,r.id)}</td><td>${r.now.join('<br>')}</td></tr>`).join('')}</tbody></table></div>` : `<p class="note" style="margin:0">No starter is hurt or on bye this week.</p>`;
-  const extra = [
-    clean.length && issues.length ? `<p class="note" style="margin:8px 0 0">Clean lineups: ${clean.map(r=>lgxLabel(year,r.id)).join(', ')}.</p>` : '',
-    nb.length ? `<p class="note" style="margin:6px 0 0">Starters on bye in week ${w+1}: ${nb.map(r=>`${lgxLabel(year,r.id)} (${r.nextBye.join(', ')})`).join('; ')}.</p>` : ''
-  ].join('');
-  return lgxSec('jump-cs-injuries','Injury &amp; Bye Report',`week ${w} &middot; as of ${exDate(b.asOf)}`,'target') + `<div class="card" style="padding:12px 16px">${body}${extra}<p class="note" style="margin:8px 0 0">Injury status is ESPN's at the time of the last refresh. Check it again before kickoff.</p></div>`;
-}
 
 // ESPN's projection for each lineup next to what it scored, every week on file.
 function projAccuracyData(year){
@@ -9036,34 +8809,6 @@ function rosterConstructionHtml(year){
     <div class="mixrows">${sorted.map(o=>`<div class="mixrow"><div class="mixname">${currentTeamName(o)}</div>${mixBarHtml(d.poss.map(p=>({k:p,v:d.by[o].pos[p]||0,c:C[p]||'#999'})), d.by[o].tot)}<div class="mixnum">${Math.round(d.by[o].tot)}</div></div>`).join('')}</div></div>`;
 }
 
-// Draft value two ways: against ESPN's average draft position, and by season points over a replacement-level player.
-function draftValueData(year){
-  const pre = EXTRAS.pre && EXTRAS.pre[year]; const dr = DRAFTS[year];
-  if(!pre || !pre.players || !dr || !dr.picks) return null;
-  const idx = {}; pre.players.forEach(p=>{ idx[_nnm(p.n)] = p; });
-  const byPos = {}; pre.players.forEach(p=>{ if(p.pts!=null) (byPos[p.pos]=byPos[p.pos]||[]).push(p.pts); });
-  const slots = {QB:12,RB:30,WR:30,TE:12,K:12,'D/ST':12,DST:12};
-  const repl = {}; Object.keys(byPos).forEach(pos=>{ const a = byPos[pos].sort((x,y)=>y-x); const n = slots[pos]||12; repl[pos] = a[Math.min(n,a.length)-1]; });
-  const nTeams = (dr.order||[]).length || 12; const out = {};
-  dr.picks.forEach(pk=>{ const o = pk.teamOwner; if(!o||o==='rm2') return; const pl = idx[_nnm(pk.player)]; if(!pl) return;
-    const overall = (pk.round-1)*nTeams+pk.pick; const r = out[o] = out[o]||{n:0,adpN:0,adpGain:0,par:0,best:null,worst:null};
-    r.n++;
-    if(pl.adp!=null && pl.adp<900){ r.adpN++; r.adpGain += overall - pl.adp; }
-    if(pl.pts!=null && repl[pl.pos]!=null){ const par = pl.pts - repl[pl.pos]; r.par += par; const rec={name:pk.player,par,round:pk.round};
-      if(!r.best||par>r.best.par) r.best=rec; if(!r.worst||par<r.worst.par) r.worst=rec; }
-  });
-  return out;
-}
-function draftValueHtml(year){
-  const d = draftValueData(year); if(!d) return '';
-  const owners = Object.keys(d).filter(o=>d[o].n>=6); if(owners.length<6) return '';
-  const rows = owners.sort((a,b)=>d[b].par-d[a].par);
-  const sg = n=>(n>=0?'+':'')+n.toFixed(0);
-  return lgxSec('jump-cs-draftval','Draft Value',`${year} class, two ways`,'draft') +
-    `<div class="card" style="padding:12px 16px"><div class="table-wrap"><table class="sortable table-compact"><thead><tr><th>Team</th><th class="num-cell" data-tip="Sum of (pick number minus ESPN's average draft position) over the owner's picks. Positive means players went later than ESPN expected.">Draft-day value vs ADP</th><th class="num-cell" data-tip="Season points minus the points of a replacement-level player at the same position (12th QB, TE, K, D/ST; 30th RB, WR), summed over every pick.">Season pts over replacement</th><th>Best pick</th><th>Worst pick</th></tr></thead><tbody>
-    ${rows.map(o=>`<tr><td>${currentTeamName(o)}</td><td class="num-cell ${d[o].adpGain>=0?'luck-pos':'luck-neg'}">${d[o].adpN?sg(d[o].adpGain):'&mdash;'}</td><td class="num-cell ${d[o].par>=0?'luck-pos':'luck-neg'}">${sg(d[o].par)}</td><td>${d[o].best?`${lgxEsc(d[o].best.name)} <span class="note">(${sg(d[o].best.par)})</span>`:'&mdash;'}</td><td>${d[o].worst?`${lgxEsc(d[o].worst.name)} <span class="note">(${sg(d[o].worst.par)})</span>`:'&mdash;'}</td></tr>`).join('')}
-    </tbody></table></div><p class="note" style="margin:8px 0 0">ADP is FantasyPros' preseason average draft position where loaded; season totals come from ESPN's player pool. Both views cover the ${year} draft only, because ESPN keeps average draft position for the current season.</p></div>`;
-}
 
 // Biggest beats and misses against ESPN's projection, single team-games.
 function projBeatersHtml(year){
@@ -9094,6 +8839,7 @@ function storylinesData(){
   const wks = (MATCHUPS[year]||[]).filter(w=>!w.playoff).slice().sort((a,b)=>a.w-b.w);
   if(wks.length<3) return {year, items:[]};
   const nm = id=>currentTeamName(id), f1 = v=>v.toFixed(1);
+  const poss = n=>/s$/i.test(n) ? n+"'" : n+"'s";
   const res = {}, items = [];
   const push = (tag, text, weight)=>items.push({tag, text, weight});
   wks.forEach(wk=>wk.g.forEach(([tA,sA,tB,sB])=>{
@@ -9147,6 +8893,32 @@ function storylinesData(){
       if(n>=3) push('Rivalry', `${nm(who)} has beaten ${nm(who===a?b:a)} ${n} straight times and they meet in week ${next.w}.`, n*0.9);
     });
   }
+  // last week: scores that lost in the top three, and wins with a bottom-three score
+  if(lastG.length>=6){
+    const ranked = []; lastG.forEach(g=>{ ranked.push({t:g[0], s:g[1], won:g[1]>g[3], opp:g[3]}); ranked.push({t:g[2], s:g[3], won:g[3]>g[1], opp:g[1]}); });
+    ranked.sort((x,y)=>y.s-x.s);
+    ranked.slice(0,3).forEach((r,i)=>{ if(!r.won) push('Tough beat', `${nm(ownerForTeam(year,r.t))} had the No. ${i+1} score of week ${lastW}, ${f1(r.s)}, and still lost to a ${f1(r.opp)}.`, 3.2); });
+    const n = ranked.length;
+    ranked.slice(n-3).forEach((r,i)=>{ if(r.won) push('Steal', `${nm(ownerForTeam(year,r.t))} won week ${lastW} with ${f1(r.s)}, the No. ${n-(n-3+i)} lowest score of the week.`, 2.6); });
+  }
+  // points race: the gap at the top of the scoring table
+  { const pf = owners.map(o=>[o, res[o].reduce((x,r)=>x+r.s,0)]).sort((x,y)=>y[1]-x[1]);
+    if(pf.length>=2){ const gap = pf[0][1]-pf[1][1];
+      push('Points race', gap<40 ? `${nm(pf[0][0])} leads the league in points by just ${f1(gap)} over ${nm(pf[1][0])}.` : `${nm(pf[0][0])} leads the league in points by ${f1(gap)} over ${nm(pf[1][0])}.`, gap<40?2.8:1.8); } }
+  // swings: the most and least predictable scorers this season
+  { const sdOf = o=>{ const a = res[o].map(r=>r.s), m = a.reduce((x,y)=>x+y,0)/a.length; return Math.sqrt(a.reduce((x,y)=>x+(y-m)*(y-m),0)/a.length); };
+    const sd = owners.filter(o=>res[o].length>=8).map(o=>[o, sdOf(o)]).sort((x,y)=>y[1]-x[1]);
+    if(sd.length>=4){ push('Boom or bust', `${nm(sd[0][0])} is the league's streakiest scorer, with a typical swing of ${f1(sd[0][1])} points a week.`, 1.9);
+      push('Steady', `${nm(sd[sd.length-1][0])} is the league's steadiest scorer, swinging only ${f1(sd[sd.length-1][1])} points a week.`, 1.7); } }
+  // one player carrying a lineup, and a bench that cost a team
+  { const wkRows = (typeof PLAYER_SCORES!=='undefined' && PLAYER_SCORES[year] && PLAYER_SCORES[year][lastW]) || null;
+    if(wkRows) Object.keys(wkRows).forEach(team=>{ const o = ownerForTeam(year,team); if(!o||o==='rm2') return;
+      const rows = wkRows[team]||[], st = rows.filter(r=>!r.bench&&r.slotId!==20&&r.slotId!==21&&r.pts!=null), bn = rows.filter(r=>r.bench&&r.slotId!==21&&r.pts!=null);
+      const tot = st.reduce((x,r)=>x+r.pts,0); if(!st.length||tot<=0) return;
+      const top = st.slice().sort((x,y)=>y.pts-x.pts)[0];
+      if(top.pts/tot>=0.3 && top.pts>=35) push('Carried', `${top.name} produced ${Math.round(100*top.pts/tot)}% of ${poss(nm(o))} week ${lastW} score, ${f1(top.pts)} of ${f1(tot)}.`, 2.4);
+      bn.forEach(b=>{ const peer = st.filter(r=>r.pos===b.pos).sort((x,y)=>x.pts-y.pts)[0]; if(peer && b.pos!=='K' && b.pos!=='D/ST' && b.pts-peer.pts>=18) push('Bench regret', `${nm(o)} left ${b.name} (${f1(b.pts)}) on the bench in week ${lastW} while ${peer.name} scored ${f1(peer.pts)}.`, 2.5); });
+    }); }
   items.sort((a,b)=>b.weight-a.weight);
   return {year, week:lastW, items};
 }
@@ -9230,16 +9002,6 @@ function rivalryExtrasHtml(a,b){
   return `<div class="grid cols-2" style="margin-top:10px;align-items:start">${trHtml}${poHtml}</div>`;
 }
 
-// ESPN's own view of each team: logo, owner name, division, record, seed.
-function teamDirectoryHtml(year){
-  const b = LGX[year]; if(!b || !b.teams) return '';
-  const rows = Object.keys(b.teams).map(id=>({id,...b.teams[id]})).sort((x,y)=>(y.record.w-x.record.w)||(y.record.pf-x.record.pf));
-  if(!rows.length) return '';
-  return lgxSec('jump-cs-teams','Team Directory',`as ESPN lists the league &middot; ${exDate(b.asOf)}`,'target') +
-    `<div class="card" style="padding:12px 16px"><div class="table-wrap"><table class="sortable table-compact"><thead><tr><th></th><th>Team</th><th>ESPN owner name</th><th>Division</th><th class="num-cell">Record</th><th class="num-cell">PF</th><th class="num-cell">PA</th><th class="num-cell">Seed</th></tr></thead><tbody>
-    ${rows.map(t=>`<tr><td style="width:30px">${t.logo?`<img src="${lgxEsc(t.logo)}" alt="" width="22" height="22" loading="lazy" referrerpolicy="no-referrer" style="border-radius:50%;object-fit:cover;vertical-align:middle" onerror="this.style.display='none'">`:''}</td><td>${lgxLabel(year,t.id)}${lgxEsc(t.name)!==lgxLabel(year,t.id)?` <span class="note">(ESPN: ${lgxEsc(t.name)})</span>`:''}</td><td>${lgxEsc((t.owners||[]).filter(n=>!/^espnfan/i.test(n)).join(', '))||'&mdash;'}</td><td>${lgxEsc(t.division)||'&mdash;'}</td><td class="num-cell">${t.record.w}-${t.record.l}${t.record.t?'-'+t.record.t:''}</td><td class="num-cell">${t.record.pf==null?'&mdash;':t.record.pf.toFixed(1)}</td><td class="num-cell">${t.record.pa==null?'&mdash;':t.record.pa.toFixed(1)}</td><td class="num-cell">${t.seed||'&mdash;'}</td></tr>`).join('')}
-    </tbody></table></div></div>`;
-}
 
 // The winners' bracket as ESPN has it: seeds, scores, winners, byes.
 function playoffBracketHtml(year){
@@ -10925,22 +10687,6 @@ function initAskCard(){
   inp.addEventListener('keydown', e=>{ if(e.key==='Enter') askLeagueRun(); });
 }
 
-// ---- Franchise directory ----
-function renderFranchiseDirectoryHtml(selected){
-  const ids = allOwnerIdsSorted().filter(i=>i!=="rm2");
-  const cs = careerStats();
-  const div = id=>Object.keys(CURRENT_DIVISIONS).find(k=>CURRENT_DIVISIONS[k].includes(id))||"";
-  return `<div class="dir-grid">${ids.map(id=>{
-    const c = cs[id]||{w:0,l:0,titles:0}; const g = c.w+c.l; const past = (typeof teamHistory==="function" ? teamHistory(id) : []).filter(n=>n!==currentTeamName(id));
-    const yrs = Object.keys(SEASONS).filter(y=>(SEASONS[y]||[]).some(s=>s.owner===id)).length;
-    return `<button type="button" class="dir-card${id===selected?" on":""}" onclick="_hubOwnerId='${id}';renderPage();window.scrollTo(0,0)">
-      <span class="dir-dot" style="background:${ownerColor(id)}"></span>
-      <span class="dir-name">${currentTeamName(id)}</span>
-      <span class="dir-owner">${ownerName(id)}${div(id)?` &middot; ${div(id)}`:""}</span>
-      <span class="dir-stats">${c.w}-${c.l}${g?` (${pctFmt(c.w/g)})`:""} &middot; ${c.titles||0} title${(c.titles||0)===1?"":"s"} &middot; ${yrs} season${yrs===1?"":"s"}</span>
-      ${past.length?`<span class="dir-past">Formerly ${past.join(", ")}</span>`:""}
-    </button>`; }).join("")}</div>`;
-}
 // ---- Rivalry flags ----
 let _rivalCache = null;
 function rivalPairs(){
@@ -11757,29 +11503,10 @@ let _alm = {q:'', type:'All', sel:null}, _almIdx = null, _almPlayers = null;
 const _almF1 = v=>(+v).toFixed(1);
 const _almOrd = k=>k+(["th","st","nd","rd"][(k%100>10&&k%100<14)?0:Math.min(k%10,4)%4]||"th");
 function almL(type, id, label){ return label; }
-function almPlayerMap(){
-  if(_almPlayers) return _almPlayers;
-  const m = new Map();
-  askPlayerRows().forEach(r=>{ let p = m.get(r.k); if(!p){ p = {k:r.k, n:r.n, pos:r.pos, starts:0, pts:0, rows:0}; m.set(r.k,p); } p.rows++; if(!r.bench){ p.starts++; p.pts+=r.pts; } });
-  return _almPlayers = m;
-}
 function almYears(){ const ys = new Set(Object.keys(SEASONS).map(Number)); const c = currentSeasonInProgressYear(); if(c) ys.add(c); return [...ys].sort((a,b)=>b-a); }
 function almPairGames(a,b){ return allGames().filter(g=>g.oA&&g.oB&&typeof g.sA==='number'&&g.sA!==g.sB&&((g.oA===a&&g.oB===b)||(g.oA===b&&g.oB===a))).sort((x,y)=>x.year-y.year||x.week-y.week); }
 function almTable(heads, rows){ return `<div class="table-wrap"><table class="table-compact"><thead><tr>${heads.map((h,i)=>`<th${i?' class="num-cell"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="num-cell"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
 
-function almIndex(){
-  if(_almIdx) return _almIdx;
-  const idx = [];
-  allOwnerIdsSorted().filter(i=>i!=='rm2').forEach(id=>idx.push({type:'owner', id, label:currentTeamName(id), sub:ownerName(id)+((typeof TEAM_LOCATIONS!=='undefined'&&TEAM_LOCATIONS[id])?' · '+TEAM_LOCATIONS[id].label:''), key:(currentTeamName(id)+' '+ownerName(id)).toLowerCase()}));
-  almYears().forEach(y=>idx.push({type:'season', id:String(y), label:y+' season', sub:SEASONS[y]?'champion '+(SEASONS[y].find(t=>t.titles>0)||{}).team:'in progress', key:(y+' season').toLowerCase()}));
-  const ids = allOwnerIdsSorted().filter(i=>i!=='rm2');
-  for(let i=0;i<ids.length;i++) for(let j=i+1;j<ids.length;j++){ const a=ids[i], b=ids[j]; if(almPairGames(a,b).length) idx.push({type:'rivalry', id:a+'|'+b, label:currentTeamName(a)+' vs '+currentTeamName(b), sub:'rivalry', key:(currentTeamName(a)+' '+currentTeamName(b)+' rivalry').toLowerCase()}); }
-  TRADES.forEach((t,i)=>{ if(t.teamA==='rm2'||t.teamB==='rm2') return; idx.push({type:'trade', id:String(i), label:`${t.year}: ${currentTeamName(t.teamA)} and ${currentTeamName(t.teamB)}`, sub:'trade', key:(t.year+' trade '+currentTeamName(t.teamA)+' '+currentTeamName(t.teamB)+' '+(t.sentA||[]).concat(t.sentB||[]).join(' ')).toLowerCase()}); });
-  idx.push({type:'record', id:'book', label:'Record book', sub:'single-game and season marks', key:'record book records highs lows'});
-  BYLAWS.forEach((a,i)=>idx.push({type:'rule', id:String(i), label:a.title.replace(/–/g,'-'), sub:'bylaws', key:(a.title+' '+a.items.map(almRuleTxt).join(' ')).toLowerCase()}));
-  almPlayerMap().forEach(p=>{ if(p.starts>=1) idx.push({type:'player', id:p.k, label:p.n, sub:p.pos+' · '+p.starts+' starts', key:p.n.toLowerCase(), w:p.pts}); });
-  return _almIdx = idx;
-}
 
 function almOwner(id){
   const cs = careerStats()[id]||{w:0,l:0,titles:0,years:0,ranks:[]};
@@ -11894,38 +11621,6 @@ function almEntry(type,id){
     if(type==='trade') return almTrade(id); if(type==='rivalry') return almRivalry(id); if(type==='record') return almRecords(); if(type==='rule') return almRule(id);
   }catch(e){ console.error(e); }
   return null;
-}
-function almEntryHtml(){
-  if(!_alm.sel) return '';
-  const e = almEntry(_alm.sel.type, _alm.sel.id); if(!e) return `<div class="card"><p class="note" style="margin:0">That entry is not available.</p></div>`;
-  const kick = {owner:'Team',player:'Player',season:'Season',trade:'Trade',rivalry:'Rivalry',record:'Records',rule:'Rules'}[_alm.sel.type];
-  return `<div class="card alm-entry" id="almEntry"><div class="alm-kick">${kick}</div><h3 style="margin:2px 0 0">${e.title}</h3><div class="note" style="margin-bottom:8px">${e.sub||''}</div><ul class="alm-facts">${e.facts.map(f=>`<li>${f}</li>`).join('')}</ul>${e.html}</div>`;
-}
-function almResultsHtml(){
-  const q = _alm.q.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
-  let list = almIndex().filter(x=>(_alm.type==='All'||x.type===_alm.type) && words.every(w=>x.key.includes(w)));
-  if(!q && _alm.type==='All') list = list.filter(x=>x.type!=='player' && x.type!=='trade' && x.type!=='rivalry');
-  list.sort((a,b)=>(b.w||0)-(a.w||0));
-  const more = list.length>60; list = list.slice(0,60);
-  if(!list.length) return `<p class="note">No entries match.</p>`;
-  const typeName = {owner:'Team',player:'Player',season:'Season',trade:'Trade',rivalry:'Rivalry',record:'Records',rule:'Rules'};
-  return `<div class="alm-list">${list.map(x=>`<a href="#" class="alm-item" data-alm="${x.type}:${String(x.id).replace(/"/g,'&quot;')}"><span class="alm-t">${typeName[x.type]}</span><span class="alm-l">${x.label}</span><span class="alm-s">${x.sub||''}</span></a>`).join('')}</div>${more?'<p class="note">Showing the first 60. Type more of the name to narrow the list.</p>':''}`;
-}
-function almSearch(v){ _alm.q = v; const r = document.getElementById('almRes'); if(r) r.innerHTML = almResultsHtml(); }
-function almType(t){ _alm.type = t; document.querySelectorAll('.alm-chip').forEach(b=>b.classList.toggle('active', b.dataset.t===t)); const r = document.getElementById('almRes'); if(r) r.innerHTML = almResultsHtml(); }
-function almanacOpen(type,id){
-  _alm.sel = {type,id};
-  if(currentPage!=='Almanac'){ currentPage='Almanac'; renderNav(); renderPage(); }
-  else { const h = document.getElementById('almEntryWrap'); if(h) h.innerHTML = almEntryHtml(); }
-  const el = document.getElementById('almEntryWrap'); if(el) el.scrollIntoView({behavior:'smooth', block:'start'});
-}
-function pageAlmanac(){
-  const types = ['All','owner','player','season','trade','rivalry','record','rule'], names = {All:'All',owner:'Teams',player:'Players',season:'Seasons',trade:'Trades',rivalry:'Rivalries',record:'Records',rule:'Rules'};
-  return `<div class="section-title">League Almanac <span class="sub">every team, player, season, trade, rivalry and rule in one place</span></div>
-  <p class="note" style="margin:0 0 8px">Entries are written from the league data and link to each other. Ask the bot the same questions on the Home page.</p>
-  <div class="alm-bar"><input id="almQ" type="search" placeholder="Search a team, player, season, trade or rule" value="${_alm.q.replace(/"/g,'&quot;')}" oninput="almSearch(this.value)" autocomplete="off"><div class="alm-chips">${types.map(t=>`<button type="button" class="alm-chip toggle-btn${_alm.type===t?' active':''}" data-t="${t}" onclick="almType('${t}')">${names[t]}</button>`).join('')}</div></div>
-  <div id="almEntryWrap">${almEntryHtml()}</div>
-  <div id="almRes">${almResultsHtml()}</div>`;
 }
 // ---- bot bridge: a short answer from an Almanac entry, or null ----
 function almanacBotAnswer(raw, t, oneEnt){
@@ -12955,15 +12650,6 @@ function renderBracketHtml(year){
   return champHtml + consolationHtml + renderLosersBracketHtml(year);
 }
 
-function allWeeksList(){
-  const list = [];
-  Object.keys(MATCHUPS).map(Number).sort((a,b)=>b-a).forEach(year=>{
-    [...MATCHUPS[year]].sort((a,b)=>b.w-a.w).forEach(week=>{
-      list.push({year, week:week.w, playoff:week.playoff||null});
-    });
-  });
-  return list;
-}
 
 function teamNameInYear(year, id){
   const t = SEASONS[year] && SEASONS[year].find(s=>s.owner===id);
@@ -13244,11 +12930,6 @@ function renderBenchManagementHtml(year){
 function gbLeader(list){
   const pct = r => (r.w+r.l) ? r.w/(r.w+r.l) : 0;
   return list.reduce((b,r)=> (pct(r)>pct(b) || (pct(r)===pct(b) && r.w>b.w)) ? r : b, list[0]);
-}
-function gbText(r, lead){
-  if(!lead) return '&mdash;';
-  const g = ((lead.w-r.w)+(r.l-lead.l))/2;
-  return g<=0 ? '&mdash;' : (Number.isInteger(g) ? String(g) : g.toFixed(1));
 }
 const GB_TIP = 'Games behind the leader: half the sum of the wins gap and the losses gap.';
 const GB_DIV_TIP = 'Games back of the division leader (half the wins gap plus the losses gap). A dash means this team leads its division.';
@@ -13600,10 +13281,6 @@ function trophyItemsHtml(all, uid){
       <div class="trophy-plaque" style="border-top:2px solid ${g.type.color}"><div class="trophy-year" style="color:#FFF1C9">${n>1?n+'x':g.rows[0].year}</div><div class="trophy-type">${g.type.label}</div>${n>1?`<div class="trophy-years">${g.rows.map(r=>r.year).join(' &middot; ')}</div>`:''}</div></div>`; }).join('');
 }
 const TROPHY_RULES = {league:'Won the league championship game.', cup:"Won the Commissioner's Cup.", division:'Finished first in the division.', scoring:'Scored the most points in the regular season.', runner:'Lost the championship game.', worst:'Finished last in the regular season.', besttrade:'Made the best trade on record, by net PAR received.', worsttrade:'Made the worst trade on record, by net PAR given up.', perfect:'Won every game of the regular season.', moty:'Highest season grade in the league (Franchise Grades).'};
-function trophyLegendHtml(all){
-  if(!all.length) return '';
-  return `<div class="trophy-legend">${trophyGroups(all).map(g=>`<div class="tl-row"><span class="tl-dot" style="background:${g.type.color}"></span><div><b>${g.type.label}</b> <span class="note">${TROPHY_RULES[g.type.key]||''}</span><div class="note" style="font-size:12px">${g.rows.map(r=>`${r.year}${r.detail?' ('+r.detail+')':''}`).join(' &middot; ')}</div></div></div>`).join('')}</div>`;
-}
 function renderTrophyCaseHtml(id){
   const all = TROPHY_TYPES.flatMap(t=>t.getAll().filter(r=>r.owner===id).map(r=>({...r, type:t})))
     .sort((a,b)=>b.year-a.year || a.type.key.localeCompare(b.type.key));
@@ -13681,106 +13358,6 @@ function computeAllPlayRecord(year){
   }).sort((a,b)=>b.pct-a.pct);
 }
 
-// Bayesian-blended SOS: each opponent's "true strength" is estimated on TWO
-// signals -- win% and points-for-per-game (PF/g, normalized to that season's
-// own league-average PF/g so 2024 and 2025's different scoring levels don't
-// throw things off) -- each blended between this season and last season the
-// same shrinkage way: weight = gamesPlayed/(gamesPlayed+priorGamesWeight), so
-// it takes about `priorGamesWeight` games of real current-season evidence to
-// outweigh last season's full record. Early in a season this leans almost
-// entirely on last year's finish; as more games pile up it shifts toward
-// what's actually happening now. Each signal is turned into its own index
-// (100=league average) by averaging blended opponent strength across the
-// FULL schedule (played+upcoming), then the two indices are averaged into
-// one combined SOS Index. Degrades gracefully (falls back to whichever
-// signal/season is actually available) rather than failing outright.
-function computeBayesianSOS(year, priorGamesWeight=6){
-  const prevYear = year-1;
-  const owners = ownersForYears([year]);
-
-  const priorPct = {}, priorPFPG = {};
-  let priorPFSum=0, priorGamesSum=0;
-  if(SEASONS[prevYear]){
-    SEASONS[prevYear].filter(t=>t.owner!=="rm2" || owners.includes("rm2")).forEach(t=>{
-      priorPct[t.owner] = t.pct;
-      const g = t.w+t.l;
-      if(g && t.pf!=null){ priorPFPG[t.owner] = t.pf/g; priorPFSum += t.pf; priorGamesSum += g; }
-    });
-  }
-  const priorLeaguePFPG = priorGamesSum ? priorPFSum/priorGamesSum : null;
-
-  const current = computeCurrentStandings(year);
-  const currentById = {};
-  current.forEach(r=>{ currentById[r.owner] = r; });
-  let curPFSum=0, curGamesSum=0;
-  current.forEach(r=>{ if(r.games){ curPFSum += r.pf; curGamesSum += r.games; } });
-  const currentLeaguePFPG = curGamesSum ? curPFSum/curGamesSum : null;
-
-  const blendedWinPct = {}, blendedPFRatio = {}, weightUsed = {};
-  owners.forEach(owner=>{
-    const cur = currentById[owner];
-    const gamesPlayed = cur ? cur.games : 0;
-    const curPct = (cur && gamesPlayed) ? cur.pct : null;
-    const priorPctVal = priorPct[owner];
-    let w;
-    if(curPct!=null && priorPctVal!=null) w = gamesPlayed/(gamesPlayed+priorGamesWeight);
-    else if(curPct!=null) w = 1;
-    else if(priorPctVal!=null) w = 0;
-    else w = null;
-    weightUsed[owner] = w;
-
-    if(curPct!=null && priorPctVal!=null) blendedWinPct[owner] = w*curPct + (1-w)*priorPctVal;
-    else if(curPct!=null) blendedWinPct[owner] = curPct;
-    else if(priorPctVal!=null) blendedWinPct[owner] = priorPctVal;
-    else blendedWinPct[owner] = .5;
-
-    const curPFPG = (cur && gamesPlayed) ? cur.pf/gamesPlayed : null;
-    const curRatio = (curPFPG!=null && currentLeaguePFPG) ? curPFPG/currentLeaguePFPG : null;
-    const priorRatio = (priorPFPG[owner]!=null && priorLeaguePFPG) ? priorPFPG[owner]/priorLeaguePFPG : null;
-    if(curRatio!=null && priorRatio!=null) blendedPFRatio[owner] = (w!=null?w:1)*curRatio + (1-(w!=null?w:1))*priorRatio;
-    else if(curRatio!=null) blendedPFRatio[owner] = curRatio;
-    else if(priorRatio!=null) blendedPFRatio[owner] = priorRatio;
-    else blendedPFRatio[owner] = 1;
-  });
-
-  const fullWeeks = (FULL_SCHEDULE[year]||[]).filter(w=>!w.playoff).sort((a,b)=>a.w-b.w);
-  const totalGames = fullWeeks.length;
-  let leagueWinSum=0, leaguePFSum=0, leagueCount=0;
-  const rows = owners.map(owner=>{
-    let winSum=0, pfSum=0, count=0;
-    fullWeeks.forEach(wk=>{
-      wk.g.forEach(([tA,tB])=>{
-        const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-        let opp = null;
-        if(oA===owner) opp = oB; else if(oB===owner) opp = oA;
-        if(!opp) return;
-        winSum += blendedWinPct[opp]!=null ? blendedWinPct[opp] : .5;
-        pfSum += blendedPFRatio[opp]!=null ? blendedPFRatio[opp] : 1;
-        count++;
-      });
-    });
-    leagueWinSum += winSum; leaguePFSum += pfSum; leagueCount += count;
-    return {owner, totalGames, winSum, pfSum, count};
-  });
-
-  const leagueAvgWin = leagueCount ? leagueWinSum/leagueCount : .5;
-  const leagueAvgPF = leagueCount ? leaguePFSum/leagueCount : 1;
-
-  return rows.map(r=>{
-    const winIndex = r.count ? (r.winSum/r.count)/leagueAvgWin*100 : null;
-    const pfIndex = r.count ? (r.pfSum/r.count)/leagueAvgPF*100 : null;
-    let sosIndex = null;
-    if(winIndex!=null && pfIndex!=null) sosIndex = (winIndex+pfIndex)/2;
-    else if(winIndex!=null) sosIndex = winIndex;
-    else if(pfIndex!=null) sosIndex = pfIndex;
-    return {
-      owner: r.owner, totalGames: r.totalGames,
-      winIndex, pfIndex, sosIndex,
-      gamesPlayedSoFar: currentById[r.owner] ? currentById[r.owner].games : 0,
-      currentWeight: weightUsed[r.owner]
-    };
-  }).sort((a,b)=>(b.sosIndex||0)-(a.sosIndex||0));
-}
 
 // The live "Current Season" tab -- everything derivable from a season still
 // in progress (no SEASONS[year]/PLAYOFF_QUALIFIERS[year] required): standings
@@ -14155,41 +13732,6 @@ function renderRankSparkline(ranks, totalTeams){
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img"><title>${title}</title><path d="${d}" fill="none" stroke="${color}" stroke-width="1.6"/><circle cx="${xFor(last.i)}" cy="${yFor(last.r)}" r="2.2" fill="${color}"/></svg>`;
 }
 
-// Strength-of-schedule for what's LEFT on the schedule (as opposed to
-// computeSOS, which looks at games already played). Opponent strength is each
-// team's own points-per-game so far this season, falling back to last
-// season's PF/game for any team that hasn't played yet. Indexed to 100 =
-// league-average remaining schedule.
-function computeRemainingSOS(year){
-  const played = new Set((MATCHUPS[year]||[]).filter(w=>!w.playoff).map(w=>w.w));
-  const full = FULL_SCHEDULE[year];
-  if(!full) return [];
-  const remainingWeeks = full.filter(fw=>!played.has(fw.w));
-  if(!remainingWeeks.length) return [];
-  const standings = computeCurrentStandings(year);
-  const ppgNow = {};
-  standings.forEach(r=>{ if(r.games>0) ppgNow[r.owner] = r.pf/r.games; });
-  const ppgPrior = {};
-  if(SEASONS[year-1]){
-    SEASONS[year-1].forEach(t=>{ if(t.pf!=null) ppgPrior[t.owner] = t.pf/(t.w+t.l); });
-  }
-  function ppgFor(oid){ return ppgNow[oid]!=null ? ppgNow[oid] : (ppgPrior[oid]!=null ? ppgPrior[oid] : null); }
-  const oppSum={}, oppCount={};
-  remainingWeeks.forEach(fw=>{
-    fw.g.forEach(([tA,tB])=>{
-      const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-      const pA = oA!=null ? ppgFor(oA) : null;
-      const pB = oB!=null ? ppgFor(oB) : null;
-      if(oA && pB!=null){ oppSum[oA]=(oppSum[oA]||0)+pB; oppCount[oA]=(oppCount[oA]||0)+1; }
-      if(oB && pA!=null){ oppSum[oB]=(oppSum[oB]||0)+pA; oppCount[oB]=(oppCount[oB]||0)+1; }
-    });
-  });
-  const raw = Object.keys(oppSum).map(oid=>({id:oid, avgOppPPG: oppSum[oid]/oppCount[oid], gamesLeft: oppCount[oid]}));
-  if(!raw.length) return [];
-  const leagueAvg = raw.reduce((a,r)=>a+r.avgOppPPG,0)/raw.length;
-  return raw.map(r=>({id:r.id, avgOppPPG:r.avgOppPPG, gamesLeft:r.gamesLeft, index: leagueAvg ? (r.avgOppPPG/leagueAvg)*100 : 100}))
-    .sort((a,b)=>b.index-a.index);
-}
 
 // ---- Championship Probability (Monte Carlo) ----
 function randNormal(mean, sd){
@@ -14411,12 +13953,8 @@ function simulateChampionshipOdds(year, playoffSpots, sims){
 /* ============ LINE HELPERS (used by Fun Facts) + DASHBOARD ============ */
 
 const ODDS_ESPN_WEIGHT = 1;                      // share of a week's projection that comes from ESPN when it is on file (1 = ESPN only)
-function oddsEspn(year, week){
-  return (typeof ESPN_PROJECTIONS!=="undefined" && ESPN_PROJECTIONS[year] && ESPN_PROJECTIONS[year][week]) || null;
-}
 const ODDS_ML_SHRINK = 0.6;                      // backtest on 2024-25: log-loss is lowest near 0.5-0.6
 
-function oddsHalf(x){ return Math.round(x*2)/2; }
 // Run fn with only the weeks before `week` visible for `year`, so a line can be
 // rebuilt from the data that existed before that week was played.
 function oddsWithDataBefore(year, week, fn){
@@ -14426,56 +13964,6 @@ function oddsWithDataBefore(year, week, fn){
   try{ return fn(); } finally { MATCHUPS[year] = saved; LIVE_OFF = off; }
 }
 
-// Projected points per team, recentered so the league-wide average projection
-// equals the league's actual average PPG this season.
-function oddsMeansMap(year, week){
-  const owners = allOwnerIdsSorted().filter(id=>id!=="rm2");
-  const raw = {}; owners.forEach(id=>{ raw[id] = teamBaseMean(id, year); });
-  const rows = computeCurrentStandings(year).filter(r=>r.games>0);
-  let shift = 0;
-  if(rows.length >= 6){
-    const actual = rows.reduce((a,r)=>a+r.pf/r.games,0)/rows.length;
-    const proj = owners.reduce((a,id)=>a+raw[id],0)/owners.length;
-    shift = proj - actual;
-  }
-  const out = {}; owners.forEach(id=>{ out[id] = raw[id] - shift; });
-  // ESPN's projected total for the week, when on file, carries most of the weight.
-  const espn = week ? oddsEspn(year, week) : null;
-  if(espn && espn.teams){
-    Object.entries(espn.teams).forEach(([team, pts])=>{
-      const id = ownerForTeam(year, team);
-      if(id && out[id]!=null) out[id] = ODDS_ESPN_WEIGHT*pts + (1-ODDS_ESPN_WEIGHT)*out[id];
-    });
-  }
-  return out;
-}
-function oddsGameLine(oA, oB, year, means){
-  means = means || oddsMeansMap(year);
-  const mA = means[oA], mB = means[oB];
-  const sdA = teamScoreStdDev(oA, year), sdB = teamScoreStdDev(oB, year);
-  return oddsBuildLine(oA, oB, mA, mB, sdA, sdB);
-}
-function oddsBuildLine(oA, oB, mA, mB, sdA, sdB){
-  const comb = Math.sqrt(sdA*sdA + sdB*sdB) || 1;
-  const diff = mA - mB;
-  const pA = 0.5 + ODDS_ML_SHRINK*(normalCDF(diff/comb)-0.5);   // weekly fantasy results are streaky: pull win odds toward even
-  const favIsA = diff >= 0;
-  const spreadLine = oddsHalf(Math.abs(diff));              // favorite lays this many
-  const pFavCover = 1 - normalCDF((spreadLine - Math.abs(diff))/comb);
-  const total = mA + mB;
-  const totalLine = oddsHalf(total) % 1 === 0 ? oddsHalf(total)+0.5 : oddsHalf(total);
-  const pOver = 1 - normalCDF((totalLine - total)/comb);
-  return {oA, oB, mA, mB, sdA, sdB, comb, diff, pA, favIsA, spreadLine, pFavCover, total, totalLine, pOver};
-}
-function oddsWeekLines(year, week){
-  const wk = (FULL_SCHEDULE[year]||[]).find(w=>w.w===week);
-  if(!wk) return [];
-  const means = oddsMeansMap(year, week);
-  return wk.g.map(([tA,tB])=>{
-    const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-    return (oA && oB) ? oddsGameLine(oA, oB, year, means) : null;
-  }).filter(Boolean);
-}
 // Lines as they stood before a played week: the frozen copy in ODDS_LOCKED
 // when one exists, otherwise rebuilt from the data that came before the week.
 
@@ -14578,51 +14066,7 @@ function renderFeaturedGameHtml(featured, year){
     </div>`;
 }
 
-function renderDashboardMatchupCard(tA, tB, year){
-  const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-  if(!oA || !oB) return `<div class="card"><div style="font-weight:700">${tA} vs. ${tB}</div></div>`;
-  const {pA, pB} = matchupWinProb(oA, oB, year);
-  const pctA = Math.round(pA*100), pctB = 100-pctA;
-  return `
-    <div class="card" style="padding:9px 12px">
-      <div style="display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;margin-bottom:5px">
-        <span style="color:${ownerColor(oA)}">${currentTeamName(oA)} <span style="font-weight:400;color:var(--muted)">${pctA}%</span></span>
-        <span style="color:${ownerColor(oB)}"><span style="font-weight:400;color:var(--muted)">${pctB}%</span> ${currentTeamName(oB)}</span>
-      </div>
-      <div class="winprob-bar">
-        <div class="winprob-fill" style="width:${pctA}%;background:${ownerColor(oA)}"></div>
-      </div>
-    </div>`;
-}
 
-function renderDashboardStandingsTable(year){
-  const standings = computeCurrentStandings(year).filter(r=>r.games>0);
-  const spots = CURRENT_SEASON_PLAYOFF_SPOTS;
-  const pic = playoffPictureFor(standings);
-  const byOwner = {}; standings.forEach(r=>{ byOwner[r.owner]=r; });
-  const ordered = pic.order.map(id=>byOwner[id]);
-  const gbs = gbSplit(standings, spots);
-  return `
-    <div class="table-wrap">
-      <table class="table-compact">
-        <thead><tr><th>#</th><th class="team-col">Team</th><th class="num-cell">W-L</th>${gbHeadHtml(gbs)}<th class="num-cell">PF</th><th class="num-cell">PA</th></tr></thead>
-        <tbody>
-          ${ordered.map((r,i)=>`
-            ${i===spots ? `<tr><td colspan="7" style="padding:2px 0"><div style="border-top:2px dashed var(--gold-deep)" title="Playoff line"></div></td></tr>` : ''}
-            <tr>
-              <td class="num-cell">${i+1}</td>
-              <td class="team-name">${currentTeamName(r.owner)}${divLeaderMarkHtml(pic.leaders[r.owner])}</td>
-              <td class="num-cell">${r.w}-${r.l}</td>
-              ${gbCellsHtml(gbs, r.owner)}
-              <td class="num-cell">${r.pf.toFixed(1)}</td>
-              <td class="num-cell">${r.pa.toFixed(1)}</td>
-            </tr>`).join("")}
-        </tbody>
-      </table>
-    </div>
-    <p class="note" style="margin-top:8px">Top ${spots} make the playoffs, and the two division leaders (${DIV_LEADER_MARK}) are always in, seeded first.</p>
-  `;
-}
 const DIV_LEADER_MARK = '<span class="div-leader-mark">&#9733;</span>';
 function divLeaderMarkHtml(divName){
   return divName ? `<span class="div-leader-mark" title="${divName} division leader &mdash; automatic playoff bid, seeded ahead of the wild cards">&#9733;</span>` : '';
@@ -14901,1015 +14345,30 @@ function renderLeagueKPIsHtml(kpis){
    call them directly via page.evaluate. Career figures pool every year in
    PLAYER_SCORES/MATCHUPS; regular season only unless noted. */
 
-// #1 -- Career position-of-points share per team vs. the league-wide share
-// at that position, sorted by how far each team's own mix leans from
-// normal (e.g. a team that gets an unusually high % of its points from RB).
-function computePositionShareOutliers(){
-  const ownerTotals = {}, posTotals = {}, leaguePos = {};
-  let leagueTotal = 0;
-  Object.keys(PLAYER_SCORES).forEach(yearStr=>{
-    const year = Number(yearStr);
-    Object.values(PLAYER_SCORES[yearStr]).forEach(teams=>{
-      Object.keys(teams).forEach(teamName=>{
-        const owner = ownerForTeam(year, teamName);
-        if(!owner) return;
-        teams[teamName].filter(p=>!p.bench).forEach(p=>{
-          posTotals[owner] = posTotals[owner] || {};
-          posTotals[owner][p.pos] = (posTotals[owner][p.pos]||0) + p.pts;
-          leaguePos[p.pos] = (leaguePos[p.pos]||0) + p.pts;
-          ownerTotals[owner] = (ownerTotals[owner]||0) + p.pts;
-          leagueTotal += p.pts;
-        });
-      });
-    });
-  });
-  const out = [];
-  Object.keys(posTotals).forEach(owner=>{
-    Object.keys(posTotals[owner]).forEach(pos=>{
-      const teamPct = posTotals[owner][pos]/ownerTotals[owner]*100;
-      const leaguePct = leaguePos[pos]/leagueTotal*100;
-      out.push({team:currentTeamName(owner), pos, teamPct:+teamPct.toFixed(1), leaguePct:+leaguePct.toFixed(1), diff:+(teamPct-leaguePct).toFixed(1)});
-    });
-  });
-  return out.sort((a,b)=>Math.abs(b.diff)-Math.abs(a.diff));
-}
 
-// #2 -- For each team, the single player who accounts for the largest share
-// of that team's career started points; sorted so the most single-player-
-// dependent roster in the league surfaces first.
-function computeMostPlayerDependent(){
-  const owners = allOwnerIdsSorted().filter(id=>id!=='rm2');
-  const playerTotals = {}, ownerTotal = {};
-  Object.keys(PLAYER_SCORES).forEach(yearStr=>{
-    const year = Number(yearStr);
-    Object.values(PLAYER_SCORES[yearStr]).forEach(teams=>{
-      Object.keys(teams).forEach(teamName=>{
-        const owner = ownerForTeam(year, teamName);
-        if(!owner) return;
-        teams[teamName].filter(p=>!p.bench).forEach(p=>{
-          playerTotals[owner] = playerTotals[owner] || {};
-          playerTotals[owner][p.name] = (playerTotals[owner][p.name]||0) + p.pts;
-          ownerTotal[owner] = (ownerTotal[owner]||0) + p.pts;
-        });
-      });
-    });
-  });
-  return owners.map(id=>{
-    const pt = playerTotals[id];
-    if(!pt || !ownerTotal[id]) return null;
-    let best = null;
-    Object.keys(pt).forEach(name=>{ if(!best || pt[name]>best.pts) best = {name, pts:pt[name]}; });
-    return {team:currentTeamName(id), player:best.name, pts:+best.pts.toFixed(1), teamTotal:+ownerTotal[id].toFixed(1), pct:+(best.pts/ownerTotal[id]*100).toFixed(1)};
-  }).filter(Boolean).sort((a,b)=>b.pct-a.pct);
-}
 
-// #5 -- "Flex efficiency": same actual-vs.-optimal-lineup method as the
-// site's bench-points-left stat (benchPointsLeftByOwner), but pooled across
-// only the three flex-eligible positions (RB/WR/TE combined) instead of
-// every position separately -- i.e. points left on the bench specifically
-// among the players who could have filled a RB/WR/TE/FLEX spot.
-function computeFlexEfficiency(years=Object.keys(PLAYER_SCORES).map(Number)){
-  const owners = allOwnerIdsSorted().filter(id=>id!=='rm2');
-  const totals = {};
-  owners.forEach(o=>{ totals[o] = {actual:0, optimal:0}; });
-  years.forEach(year=>{
-    const weeks = PLAYER_SCORES[year] || {};
-    Object.values(weeks).forEach(teams=>{
-      Object.keys(teams).forEach(teamName=>{
-        const owner = ownerForTeam(year, teamName);
-        if(!owner || !totals[owner]) return;
-        const flexPlayers = teams[teamName].filter(p=>p.pos==='RB'||p.pos==='WR'||p.pos==='TE');
-        const nStarted = flexPlayers.filter(p=>!p.bench).length;
-        if(!nStarted) return;
-        totals[owner].actual += flexPlayers.filter(p=>!p.bench).reduce((a,p)=>a+p.pts,0);
-        totals[owner].optimal += [...flexPlayers].sort((a,b)=>b.pts-a.pts).slice(0,nStarted).reduce((a,p)=>a+p.pts,0);
-      });
-    });
-  });
-  return owners.map(owner=>{
-    const t = totals[owner];
-    return {team:currentTeamName(owner), left:+(t.optimal-t.actual).toFixed(1), actual:+t.actual.toFixed(1), optimal:+t.optimal.toFixed(1)};
-  }).sort((a,b)=>b.left-a.left);
-}
 
-// #6 -- Share of (non-playoff) games where the winning margin was smaller
-// than the winner's own kicker's points that week -- i.e. the kicker alone
-// covered the gap.
-function computeKickerDecidedGames(){
-  const games = allGames().filter(g=>!g.playoff);
-  let decided = 0, counted = 0;
-  const examples = [];
-  games.forEach(g=>{
-    const margin = Math.abs(g.sA-g.sB);
-    const winnerTeam = g.sA>g.sB ? g.tA : g.tB;
-    const winnerOwner = g.sA>g.sB ? g.oA : g.oB;
-    const roster = (PLAYER_SCORES[g.year]&&PLAYER_SCORES[g.year][g.week]) ? PLAYER_SCORES[g.year][g.week][winnerTeam] : null;
-    if(!roster) return;
-    const k = roster.find(p=>p.pos==='K' && !p.bench);
-    if(!k) return;
-    counted++;
-    if(k.pts >= margin){
-      decided++;
-      if(margin>0) examples.push({year:g.year, week:g.week, winner:currentTeamName(winnerOwner), margin:+margin.toFixed(1), kickerPts:k.pts});
-    }
-  });
-  return {decided, counted, pct:counted?+(decided/counted*100).toFixed(1):null, examples: examples.sort((a,b)=>a.margin-b.margin).slice(0,5)};
-}
 
-// #15 -- Among games decided by under `marginThreshold` points, the ones
-// with the highest combined score (a track meet that still came down to a
-// coin flip).
-function computeCloseHighScoringGames(marginThreshold=5, topN=5){
-  return allGames().filter(g=>!g.playoff && Math.abs(g.sA-g.sB)<marginThreshold)
-    .map(g=>({year:g.year, week:g.week, tA:currentTeamName(g.oA), sA:g.sA, tB:currentTeamName(g.oB), sB:g.sB,
-      combined:+(g.sA+g.sB).toFixed(1), margin:+Math.abs(g.sA-g.sB).toFixed(1)}))
-    .sort((a,b)=>b.combined-a.combined).slice(0,topN);
-}
 
-// #17 -- Games where BOTH teams cleared `threshold` points.
-function computeShootouts(threshold=150){
-  return allGames().filter(g=>!g.playoff && g.sA>=threshold && g.sB>=threshold)
-    .map(g=>({year:g.year, week:g.week, tA:currentTeamName(g.oA), sA:g.sA, tB:currentTeamName(g.oB), sB:g.sB}))
-    .sort((a,b)=>(b.sA+b.sB)-(a.sA+a.sB));
-}
 
-// #18 -- Games where BOTH teams stayed under `threshold` points.
-function computeSlugfests(threshold=80){
-  return allGames().filter(g=>!g.playoff && g.sA<threshold && g.sB<threshold)
-    .map(g=>({year:g.year, week:g.week, tA:currentTeamName(g.oA), sA:g.sA, tB:currentTeamName(g.oB), sB:g.sB}))
-    .sort((a,b)=>(a.sA+a.sB)-(b.sA+b.sB));
-}
 
-// Position-group vs. specific-opponent outliers: for every (team, opponent,
-// position group) with 3+ meetings on record AND 3+ games of that team's own
-// history against everyone else at that position (so neither side of the
-// comparison is a 1-2 game fluke), how that team's QB/RB/WR/TE/K/D-ST
-// production against that one opponent compares to its own rate against
-// everyone else and to the league average at that position. Surfaces cases
-// like one team's kicker or defense running consistently hot against a
-// particular rival, not just a single good week. Sorted by how far above the
-// team's own normal rate at that position its production runs against this
-// one opponent (pctVsOthers), since that isolates "this opponent specifically"
-// from "this team is just good at that position every week." Covers every
-// position equally -- K/D-ST and TE naturally throw the most extreme percentage
-// swings since one player (or a bad week from one) moves their average a lot
-// more than a two-starter RB/WR group does, so computeFunFactPool below pulls
-// the best qualifying case PER POSITION rather than just the single loudest
-// result, so QB/RB/WR outliers get surfaced too instead of being crowded out.
-function computePositionVsOpponentOutliers(minMeetings=3){
-  const POS_GROUPS = ['QB','RB','WR','TE','K','D/ST'];
-  const records = []; // {owner, oppOwner, pos, pts}
-  Object.keys(MATCHUPS).map(Number).forEach(year=>{
-    const ps = PLAYER_SCORES[year];
-    if(!ps) return;
-    (MATCHUPS[year]||[]).forEach(wk=>{
-      const weekScores = ps[wk.w];
-      if(!weekScores) return;
-      wk.g.forEach(([tA,sA,tB,sB])=>{
-        const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-        [[tA,oA,oB],[tB,oB,oA]].forEach(([teamName,owner,oppOwner])=>{
-          if(!owner || owner==="rm2" || !oppOwner || oppOwner==="rm2") return;
-          const roster = weekScores[teamName];
-          if(!roster) return;
-          const byPos = {};
-          roster.forEach(p=>{ if(p.bench) return; byPos[p.pos] = (byPos[p.pos]||0) + (p.pts||0); });
-          POS_GROUPS.forEach(pos=>{ records.push({owner, oppOwner, pos, pts: byPos[pos]||0}); });
-        });
-      });
-    });
-  });
-  if(!records.length) return [];
 
-  const leagueAvgByPos = {};
-  POS_GROUPS.forEach(pos=>{
-    const rows = records.filter(r=>r.pos===pos);
-    leagueAvgByPos[pos] = rows.length ? rows.reduce((s,r)=>s+r.pts,0)/rows.length : null;
-  });
 
-  const byOwnerPos = {};
-  records.forEach(r=>{ const k = r.owner+"|"+r.pos; (byOwnerPos[k]=byOwnerPos[k]||[]).push(r); });
 
-  const pairs = {};
-  records.forEach(r=>{ const k = r.owner+"|"+r.oppOwner+"|"+r.pos; (pairs[k]=pairs[k]||[]).push(r); });
 
-  const out = [];
-  Object.keys(pairs).forEach(k=>{
-    const rows = pairs[k];
-    if(rows.length < minMeetings) return;
-    const [owner, oppOwner, pos] = k.split("|");
-    const vsOppAvg = rows.reduce((s,r)=>s+r.pts,0)/rows.length;
-    const otherRows = (byOwnerPos[owner+"|"+pos]||[]).filter(r=>r.oppOwner!==oppOwner);
-    if(otherRows.length < minMeetings) return;
-    const vsOthersAvg = otherRows.reduce((s,r)=>s+r.pts,0)/otherRows.length;
-    const leagueAvg = leagueAvgByPos[pos];
-    if(!leagueAvg || vsOthersAvg<=0) return;
-    out.push({
-      team: currentTeamName(owner), opponent: currentTeamName(oppOwner), pos, meetings: rows.length,
-      vsOppAvg: +vsOppAvg.toFixed(1), vsOthersAvg: +vsOthersAvg.toFixed(1), leagueAvg: +leagueAvg.toFixed(1),
-      diffVsOthers: +(vsOppAvg-vsOthersAvg).toFixed(1),
-      pctVsOthers: Math.round((vsOppAvg/vsOthersAvg-1)*100),
-      pctVsLeague: Math.round((vsOppAvg/leagueAvg-1)*100)
-    });
-  });
-  return out.sort((a,b)=>b.pctVsOthers-a.pctVsOthers);
-}
 
-// #19 -- Among every pair of teams with 2+ all-time meetings, the pair
-// whose meetings have run closest on average -- the rivalry that's never
-// been a blowout either way.
-function computeClosestRematchPair(){
-  const pairs = {};
-  allGames().forEach(g=>{
-    if(!g.oA || !g.oB) return;
-    const key = [g.oA,g.oB].sort().join('|');
-    (pairs[key]=pairs[key]||[]).push(Math.abs(g.sA-g.sB));
-  });
-  return Object.keys(pairs).filter(k=>pairs[k].length>=2).map(k=>{
-    const [a,b] = k.split('|');
-    const margins = pairs[k];
-    return {teamA:currentTeamName(a), teamB:currentTeamName(b), meetings:margins.length,
-      avgMargin:+(margins.reduce((x,y)=>x+y,0)/margins.length).toFixed(1)};
-  }).sort((a,b)=>a.avgMargin-b.avgMargin);
-}
 
-// #20 -- "Same script": consecutive (chronologically back-to-back) meetings
-// between the same two teams where the same side won by nearly the same
-// margin again (within `tolerance` points).
-function computeSameScriptRepeats(tolerance=3){
-  const byPair = {};
-  allGames().filter(g=>!g.playoff).forEach(g=>{
-    if(!g.oA || !g.oB) return;
-    const key = [g.oA,g.oB].sort().join('|');
-    (byPair[key]=byPair[key]||[]).push(g);
-  });
-  const out = [];
-  Object.keys(byPair).forEach(key=>{
-    const list = byPair[key].sort((a,b)=>a.year-b.year||a.week-b.week);
-    for(let i=1;i<list.length;i++){
-      const prev = list[i-1], cur = list[i];
-      const prevWinner = prev.sA>prev.sB ? prev.oA : prev.oB;
-      const curWinner = cur.sA>cur.sB ? cur.oA : cur.oB;
-      if(prevWinner !== curWinner) continue;
-      const prevMargin = Math.abs(prev.sA-prev.sB), curMargin = Math.abs(cur.sA-cur.sB);
-      if(Math.abs(prevMargin-curMargin) <= tolerance){
-        const curLoser = curWinner===cur.oA ? cur.oB : cur.oA;
-        out.push({winner:currentTeamName(curWinner), loser:currentTeamName(curLoser),
-          prevYear:prev.year, prevWeek:prev.week, prevMargin:+prevMargin.toFixed(1),
-          curYear:cur.year, curWeek:cur.week, curMargin:+curMargin.toFixed(1)});
-      }
-    }
-  });
-  return out.sort((a,b)=>Math.abs(a.prevMargin-a.curMargin)-Math.abs(b.prevMargin-b.curMargin));
-}
 
-// #24 -- Longest streak of perfectly alternating wins/losses (never two of
-// the same result in a row), per team, career, regular season.
-function computeChoppiestStreaks(){
-  const owners = allOwnerIdsSorted().filter(id=>id!=='rm2');
-  const games = allGames().filter(g=>!g.playoff);
-  return owners.map(id=>{
-    const list = games.filter(g=>g.oA===id||g.oB===id).sort((a,b)=>a.year-b.year||a.week-b.week);
-    let best=0, cur=0, lastResult=null;
-    list.forEach(g=>{
-      const won = g.oA===id ? g.sA>g.sB : g.sB>g.sA;
-      cur = (lastResult===null || won!==lastResult) ? cur+1 : 1;
-      if(cur>best) best = cur;
-      lastResult = won;
-    });
-    return {team:currentTeamName(id), longestAlternating:best, games:list.length};
-  }).sort((a,b)=>b.longestAlternating-a.longestAlternating);
-}
 
-// #28 -- Current-season roster churn: of each team's starters as of the
-// most recently played week, what share were NOT on that team's Week 1
-// starting lineup (picked up via waiver or trade sometime this season).
-function computeRosterChurn(year){
-  const owners = allOwnerIdsSorted().filter(id=>id!=='rm2');
-  const weeksAvailable = PLAYER_SCORES[year] ? Object.keys(PLAYER_SCORES[year]).map(Number).sort((a,b)=>a-b) : [];
-  if(!weeksAvailable.length) return [];
-  const wk1 = weeksAvailable[0], lastWk = weeksAvailable[weeksAvailable.length-1];
-  const out = [];
-  owners.forEach(id=>{
-    const wk1Team = Object.keys(PLAYER_SCORES[year][wk1]).find(tn=>ownerForTeam(year,tn)===id);
-    const lastTeam = Object.keys(PLAYER_SCORES[year][lastWk]).find(tn=>ownerForTeam(year,tn)===id);
-    if(!wk1Team || !lastTeam) return;
-    const wk1Starters = new Set(PLAYER_SCORES[year][wk1][wk1Team].filter(p=>!p.bench).map(p=>p.name));
-    const lastStarters = PLAYER_SCORES[year][lastWk][lastTeam].filter(p=>!p.bench);
-    const newStarters = lastStarters.filter(p=>!wk1Starters.has(p.name));
-    if(!lastStarters.length) return;
-    out.push({team:currentTeamName(id), newCount:newStarters.length, totalStarters:lastStarters.length,
-      pct:+(newStarters.length/lastStarters.length*100).toFixed(1), newNames:newStarters.map(p=>p.name)});
-  });
-  return out.sort((a,b)=>b.pct-a.pct);
-}
 
-// #30 -- "What if this trade never happened": for every player a team
-// traded away, walk every week the RECEIVING team started that player and
-// check whether adding those points back onto the original team's actual
-// score that week would have flipped a real loss into a win. Simplifying
-// assumption: the player is added on top of the lineup actually used that
-// week (not swapped in for a bench cut), so this is a slightly generous
-// upper bound on how much a trade cost the team that gave a player away --
-// not an exact alternate-history record.
-function computeTradeNeverHappened(){
-  const flips = {};
-  TRADES.forEach(t=>{
-    if(!PLAYER_SCORES[t.year]) return;
-    // TRADES' teamA/teamB fields are owner ids already (same convention
-    // gradeTrade() uses), not display team names -- no ownerForTeam lookup needed.
-    [[t.teamA, t.sentA, t.teamB], [t.teamB, t.sentB, t.teamA]].forEach(([giverOwner, givenPlayers, receiverOwner])=>{
-      if(!giverOwner || !receiverOwner) return;
-      (givenPlayers||[]).forEach(raw=>{
-        const name = stripPlayerLabel(raw);
-        const log = playerGameLogForOwner(t.year, receiverOwner, name);
-        log.byWeek.forEach(wk=>{
-          const weekObj = (MATCHUPS[t.year]||[]).find(w=>w.w===wk.week);
-          if(!weekObj) return;
-          const match = weekObj.g.find(([tA,,tB])=>ownerForTeam(t.year,tA)===giverOwner || ownerForTeam(t.year,tB)===giverOwner);
-          if(!match) return;
-          const [tA,sA,tB,sB] = match;
-          const giverIsA = ownerForTeam(t.year,tA)===giverOwner;
-          const giverScore = giverIsA?sA:sB, oppScore = giverIsA?sB:sA;
-          if(giverScore>oppScore) return; // already won that week, nothing to flip
-          if(giverScore+wk.pts > oppScore){
-            flips[giverOwner] = flips[giverOwner] || {flips:0, examples:[]};
-            flips[giverOwner].flips++;
-            flips[giverOwner].examples.push({year:t.year, week:wk.week, player:name, pts:wk.pts, actualScore:+giverScore.toFixed(1), oppScore:+oppScore.toFixed(1)});
-          }
-        });
-      });
-    });
-  });
-  return Object.keys(flips).map(owner=>({
-    team: currentTeamName(owner), wouldBeWins: flips[owner].flips, examples: flips[owner].examples.slice(0,3)
-  })).sort((a,b)=>b.wouldBeWins-a.wouldBeWins);
-}
 
-// #7 -- Pairs with 2+ all-time meetings where one side has NEVER won a
-// single one (a standing 0-fer), sorted by how many tries it's taken.
-function computeNeverBeaten(minTries=2){
-  const pairs = {};
-  allGames().forEach(g=>{
-    if(!g.oA || !g.oB) return;
-    const key = [g.oA,g.oB].sort().join('|');
-    (pairs[key]=pairs[key]||[]).push(g);
-  });
-  const out = [];
-  Object.keys(pairs).forEach(key=>{
-    const [a,b] = key.split('|');
-    let aWins=0, bWins=0;
-    pairs[key].forEach(g=>{ (g.oA===a ? g.sA>g.sB : g.sB>g.sA) ? aWins++ : bWins++; });
-    const total = aWins+bWins;
-    if(total<minTries) return;
-    if(aWins===0) out.push({winner:currentTeamName(b), loser:currentTeamName(a), tries:total});
-    else if(bWins===0) out.push({winner:currentTeamName(a), loser:currentTeamName(b), tries:total});
-  });
-  return out.sort((a,b)=>b.tries-a.tries);
-}
 
-// #8 -- This week's matchups (from nextUnplayedWeek) between two teams who
-// have genuinely never played each other before.
-function computeFirstTimeMatchupsThisWeek(year){
-  const nxt = nextUnplayedWeek();
-  if(!nxt.week) return [];
-  return nxt.games.filter(([tA,tB])=>{
-    const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-    if(!oA || !oB) return false;
-    const r = h2hRecord(oA,oB);
-    return (r.aWins+r.bWins)===0;
-  }).map(([tA,tB])=>({teamA:currentTeamName(ownerForTeam(year,tA)), teamB:currentTeamName(ownerForTeam(year,tB)), week:nxt.week}));
-}
 
-// #10 -- "Revenge game": this week's matchups where one side lost to the
-// other in their most recent prior meeting.
-function computeRevengeGames(year){
-  const nxt = nextUnplayedWeek();
-  if(!nxt.week) return [];
-  const out = [];
-  nxt.games.forEach(([tA,tB])=>{
-    const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-    if(!oA || !oB) return;
-    const prior = allGames().filter(g=>(g.oA===oA&&g.oB===oB)||(g.oA===oB&&g.oB===oA)).sort((a,b)=>a.year-b.year||a.week-b.week);
-    if(!prior.length) return;
-    const last = prior[prior.length-1];
-    const lastWinner = last.sA>last.sB ? last.oA : last.oB;
-    const seeker = lastWinner===oA ? oB : (lastWinner===oB ? oA : null);
-    if(seeker){
-      out.push({week:nxt.week, seeker:currentTeamName(seeker), opponent:currentTeamName(lastWinner),
-        lastYear:last.year, lastWeek:last.week, lastMargin:+Math.abs(last.sA-last.sB).toFixed(1)});
-    }
-  });
-  return out;
-}
 
-// #18 -- The lowest score to ever still win a game (regular season,
-// excluding the 2024 Wk18 quirk per the site's usual "lowest score" convention).
-function computeLowestScoringWin(){
-  let best = null;
-  allGamesForLow().filter(g=>!g.playoff).forEach(g=>{
-    const winnerScore = Math.max(g.sA,g.sB);
-    if(!best || winnerScore<best.winnerScore){
-      const winnerOwner = g.sA>g.sB?g.oA:g.oB, loserOwner = g.sA>g.sB?g.oB:g.oA;
-      best = {winnerScore, loserScore:Math.min(g.sA,g.sB), winner:currentTeamName(winnerOwner), loser:currentTeamName(loserOwner), year:g.year, week:g.week};
-    }
-  });
-  return best;
-}
 
-// #19 -- Current-season count, per team, of wins where they scored at
-// least `threshold` points.
-function computeBigScoringWins(threshold=120, year){
-  const counts = {};
-  (MATCHUPS[year]||[]).filter(wk=>!wk.playoff).forEach(week=>{
-    week.g.forEach(([tA,sA,tB,sB])=>{
-      const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-      if(oA && sA>sB && sA>=threshold) counts[oA] = (counts[oA]||0)+1;
-      if(oB && sB>sA && sB>=threshold) counts[oB] = (counts[oB]||0)+1;
-    });
-  });
-  return Object.keys(counts).map(id=>({team:currentTeamName(id), count:counts[id]})).sort((a,b)=>b.count-a.count);
-}
 
-// Cumulative standings using only games played through `throughWeek` --
-// the building block for #28 below, not used anywhere else on the site.
-function standingsThroughWeek(year, throughWeek){
-  const totals = {};
-  (MATCHUPS[year]||[]).filter(wk=>!wk.playoff && wk.w<=throughWeek).forEach(week=>{
-    week.g.forEach(([tA,sA,tB,sB])=>{
-      const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-      if(oA){ totals[oA]=totals[oA]||{w:0,l:0,pf:0}; totals[oA].pf+=sA; sA>sB?totals[oA].w++:totals[oA].l++; }
-      if(oB){ totals[oB]=totals[oB]||{w:0,l:0,pf:0}; totals[oB].pf+=sB; sB>sA?totals[oB].w++:totals[oB].l++; }
-    });
-  });
-  const list = Object.keys(totals).map(id=>{
-    const t = totals[id]; const games = t.w+t.l;
-    return {owner:id, ...t, pct: games?t.w/games:0};
-  });
-  list.sort((a,b)=>b.pct-a.pct || b.pf-a.pf);
-  list.forEach((r,i)=>r.rank=i+1);
-  return list;
-}
 
-// #28 -- "Most lead changes": team whose standings RANK has moved the most
-// times, week to week, this season (any change of position counts, not
-// just trading first place).
-function computeMostLeadChanges(year){
-  const weeks = (MATCHUPS[year]||[]).filter(w=>!w.playoff).map(w=>w.w).sort((a,b)=>a-b);
-  if(weeks.length<2) return [];
-  const rankHistory = {};
-  weeks.forEach(w=>{
-    standingsThroughWeek(year, w).forEach(r=>{
-      (rankHistory[r.owner]=rankHistory[r.owner]||[]).push(r.rank);
-    });
-  });
-  return Object.keys(rankHistory).map(id=>{
-    const ranks = rankHistory[id];
-    let changes = 0;
-    for(let i=1;i<ranks.length;i++) if(ranks[i]!==ranks[i-1]) changes++;
-    return {team:currentTeamName(id), rankChanges:changes, weeksTracked:ranks.length};
-  }).sort((a,b)=>b.rankChanges-a.rankChanges);
-}
 
-// #30 -- Among matchups still left on the schedule, the one with the most
-// combined playoff stakes: both teams' distance from the bubble (rank vs.
-// CURRENT_SEASON_PLAYOFF_SPOTS), summed, smallest sum wins (both close to the cutoff).
-function computePlayoffImplicationGames(year){
-  const standings = computeCurrentStandings(year).filter(r=>r.games>0);
-  if(!standings.length) return [];
-  const spots = CURRENT_SEASON_PLAYOFF_SPOTS;
-  const rankByOwner = {};
-  playoffPictureFor(standings).order.forEach((id,i)=>{ rankByOwner[id] = i+1; });
-  const full = FULL_SCHEDULE[year] || [];
-  const playedWeeks = new Set((MATCHUPS[year]||[]).map(w=>w.w));
-  const out = [];
-  full.filter(w=>!playedWeeks.has(w.w)).forEach(week=>{
-    week.g.forEach(([tA,tB])=>{
-      const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-      if(!oA || !oB || rankByOwner[oA]==null || rankByOwner[oB]==null) return;
-      const dA = Math.abs(rankByOwner[oA]-(spots+0.5)), dB = Math.abs(rankByOwner[oB]-(spots+0.5));
-      out.push({week:week.w, teamA:currentTeamName(oA), teamB:currentTeamName(oB), rankA:rankByOwner[oA], rankB:rankByOwner[oB], combinedBubbleDistance:+(dA+dB).toFixed(1)});
-    });
-  });
-  return out.sort((a,b)=>a.combinedBubbleDistance-b.combinedBubbleDistance);
-}
-
-// Every "fun fact" above, reduced to one short {value, label} headline each
-// (skipping any whose result is empty for this league's data), so the
-// Dashboard can draw a fresh random few on every render ("rotates each
-// time" -- there's no weekly lock-in, it's just whatever renders).
-// ---- Matchup / margin / league-week / last-week fun facts -------------------
-// Added to the Dashboard rotation: head-to-head history for this week's slate,
-// close-game and margin records, projection-based slate facts, milestones and
-// streaks, and a recap of last week. Each returns {value,label} like the rest
-// of the pool; per-category lists are capped so one category can't flood the
-// rotation. League history here means the seasons on file (2022 onward).
-function _ffOrd(n){ const s=['th','st','nd','rd'], v=n%100; return n+(s[(v-20)%10]||s[v]||s[0]); }
-function _ffName(o){ return `<b>${currentTeamName(o)}</b>`; }
-function _ffPos(n){ return /s$/i.test(n) ? n+"'" : n+"'s"; }
-// Prior meetings between two owners, oldest first, scores oriented to (oA, oB).
-function _ffMeetings(oA, oB){
-  return allGames()
-    .filter(g=>g.oA && g.oB && typeof g.sA==='number' && typeof g.sB==='number' &&
-      ((g.oA===oA&&g.oB===oB)||(g.oA===oB&&g.oB===oA)))
-    .sort((a,b)=>a.year-b.year||a.week-b.week)
-    .map(g=>{
-      const fwd = g.oA===oA, sa = fwd?g.sA:g.sB, sb = fwd?g.sB:g.sA;
-      return {year:g.year, week:g.week, playoff:g.playoff, sa, sb, margin:Math.abs(sa-sb), winner: sa>sb?oA:(sb>sa?oB:null)};
-    });
-}
-// Chronological per-owner game log (2024 Wk18 skipped -- starters sit that week).
-function _ffOwnerLog(){
-  const log = {};
-  Object.keys(MATCHUPS).map(Number).sort((a,b)=>a-b).forEach(year=>{
-    MATCHUPS[year].slice().sort((a,b)=>a.w-b.w).forEach(wk=>{
-      if(year===2024 && wk.w===18) return;
-      wk.g.forEach(([tA,sA,tB,sB])=>{
-        const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-        if(typeof sA!=='number' || typeof sB!=='number') return;
-        if(oA && oA!=='rm2') (log[oA]=log[oA]||[]).push({pts:sA, won:sA>sB});
-        if(oB && oB!=='rm2') (log[oB]=log[oB]||[]).push({pts:sB, won:sB>sA});
-      });
-    });
-  });
-  return log;
-}
-function _ffActiveRun(arr, test){ let n=0; for(let i=arr.length-1;i>=0;i--){ if(test(arr[i])) n++; else break; } return n; }
-
-function computeWeekFunFacts(year){
-  const out = [];
-  const push = (value, label) => { if(value!=null && label) out.push({value, label}); };
-  const safe = fn => { try{ return fn(); }catch(e){ return null; } };
-  const games = allGames().filter(g=>typeof g.sA==='number' && typeof g.sB==='number');
-  const nxt = nextUnplayedWeek();
-  const slate = (nxt.week && nxt.year===year ? nxt.games : []).map(([tA,tB])=>({a:ownerForTeam(year,tA), b:ownerForTeam(year,tB)}))
-    .filter(s=>s.a && s.b && s.a!=='rm2' && s.b!=='rm2');
-  slate.forEach(s=>{ s.m = _ffMeetings(s.a, s.b); });
-  const lastW = nxt.lastPlayed;
-  const nm = t=>{ const o = ownerForTeam(year,t); return o ? currentTeamName(o) : t; };
-  const standings = computeCurrentStandings(year).filter(r=>r.games>0);
-
-  // ---------- this week's matchups ----------
-  safe(()=>{ // head-to-head record
-    slate.filter(s=>s.m.length>=2).map(s=>{
-      let aw=0, bw=0; s.m.forEach(g=>{ if(g.winner===s.a) aw++; else if(g.winner===s.b) bw++; });
-      const lead = aw>=bw ? s.a : s.b, trail = lead===s.a ? s.b : s.a, lw=Math.max(aw,bw), tw=Math.min(aw,bw);
-      const last3 = s.m.slice(-3);
-      const comeback = last3.length===3 && last3.every(g=>g.winner===trail) && lw>tw;
-      return {s, lead, trail, lw, tw, comeback, skew: lw-tw};
-    }).sort((x,y)=>(y.comeback-x.comeback)||y.skew-x.skew).slice(0,2).forEach(x=>{
-      if(x.lw===x.tw) push(`${x.lw}&ndash;${x.tw}`, `${_ffName(x.s.a)} and ${_ffName(x.s.b)} are dead even all-time at <b>${x.lw}&ndash;${x.tw}</b> heading into Week ${nxt.week}.`);
-      else push(`${x.lw}&ndash;${x.tw}`, `${_ffName(x.lead)} leads ${_ffName(x.trail)} <b>${x.lw}&ndash;${x.tw}</b> all-time${x.comeback?`, but ${currentTeamName(x.trail)} has won the last three`:''}.`);
-    });
-  });
-  safe(()=>{ // closest previous game between the two
-    slate.filter(s=>s.m.length).map(s=>({s, g:s.m.slice().sort((p,q)=>p.margin-q.margin)[0]}))
-      .sort((p,q)=>p.g.margin-q.g.margin).slice(0,2).forEach(x=>{
-        const w = x.g.winner ? currentTeamName(x.g.winner) : null;
-        push(x.g.margin.toFixed(2), `${_ffName(x.s.a)} vs. ${_ffName(x.s.b)}: their closest game was ${x.g.playoff?x.g.playoff+' of ':'Week '+x.g.week+', '}${x.g.year}, ${w?`<b>${w}</b> winning by`:'a tie, decided by'} <b>${x.g.margin.toFixed(2)}</b>.`);
-      });
-  });
-  safe(()=>{ // biggest previous blowout between the two
-    const lgMax = games.reduce((m,g)=>Math.max(m,Math.abs(g.sA-g.sB)),0);
-    slate.filter(s=>s.m.length).map(s=>({s, g:s.m.slice().sort((p,q)=>q.margin-p.margin)[0]}))
-      .sort((p,q)=>q.g.margin-p.g.margin).slice(0,2).forEach(x=>{
-        const w = x.g.winner, l = w===x.s.a ? x.s.b : x.s.a;
-        const record = Math.abs(x.g.margin-lgMax)<1e-9;
-        push(x.g.margin.toFixed(1), `${_ffName(w)} beat ${_ffName(l)} by <b>${x.g.margin.toFixed(1)}</b> in ${x.g.year} (Wk ${x.g.week}) &mdash; their biggest game ever${record?', and the largest margin in league history':''}.`);
-      });
-  });
-  safe(()=>{ // streak on the line
-    slate.map(s=>{
-      if(!s.m.length) return null;
-      const lastW0 = s.m[s.m.length-1].winner; if(!lastW0) return null;
-      let n=0; for(let i=s.m.length-1;i>=0;i--){ if(s.m[i].winner===lastW0) n++; else break; }
-      return {s, winner:lastW0, loser: lastW0===s.a?s.b:s.a, n};
-    }).filter(x=>x && x.n>=3).sort((p,q)=>q.n-p.n).slice(0,2).forEach(x=>{
-      push(`${x.n} straight`, `${_ffName(x.loser)} has lost <b>${x.n} straight</b> to ${_ffName(x.winner)}. A win this week ends it.`);
-    });
-  });
-  safe(()=>{ // playoff history
-    slate.map(s=>({s, p:s.m.filter(g=>g.playoff), last:s.m[s.m.length-1]})).filter(x=>x.p.length && !(x.last && x.last.playoff)).slice(0,2).forEach(x=>{
-      const g = x.p[x.p.length-1], w = g.winner;
-      push('Playoff history', `${_ffName(x.s.a)} and ${_ffName(x.s.b)} met in the ${g.year} playoffs (${g.playoff}). ${w?`<b>${currentTeamName(w)}</b> won by ${g.margin.toFixed(1)}.`:'It ended in a tie.'}`);
-    });
-  });
-  safe(()=>{ // revenge: last meeting was a playoff elimination
-    slate.map(s=>({s, g:s.m[s.m.length-1]})).filter(x=>x.g && x.g.playoff && x.g.winner).slice(0,2).forEach(x=>{
-      const w = x.g.winner, l = w===x.s.a ? x.s.b : x.s.a;
-      push('Playoff revenge', `Last time ${_ffName(w)} and ${_ffName(l)} played, in the ${x.g.year} playoffs (${x.g.playoff}), ${currentTeamName(w)} eliminated ${currentTeamName(l)}. ${currentTeamName(l)} gets another shot in Week ${nxt.week}.`);
-    });
-  });
-  safe(()=>{ // season scoring comparison, widest gap on the slate
-    const byOwner = {}; standings.forEach(r=>{ byOwner[r.owner] = r; });
-    const rows = slate.filter(s=>byOwner[s.a] && byOwner[s.b]).map(s=>{
-      const pa = byOwner[s.a].pf/byOwner[s.a].games, pb = byOwner[s.b].pf/byOwner[s.b].games;
-      return {hi: pa>=pb?s.a:s.b, lo: pa>=pb?s.b:s.a, ph: Math.max(pa,pb), pl: Math.min(pa,pb)};
-    }).sort((p,q)=>(q.ph-q.pl)-(p.ph-p.pl));
-    if(rows.length){ const x = rows[0];
-      push((x.ph-x.pl).toFixed(1), `${_ffName(x.hi)} averages <b>${x.ph.toFixed(1)}</b> points a game; ${_ffName(x.lo)} averages <b>${x.pl.toFixed(1)}</b>. That ${(x.ph-x.pl).toFixed(1)}-point gap is the widest on this week's slate.`); }
-  });
-  safe(()=>{ // luck check
-    const byPf = standings.slice().sort((p,q)=>q.pf-p.pf); const pfRank = {}; byPf.forEach((r,i)=>{ pfRank[r.owner]=i+1; });
-    const rec = {}; standings.forEach(r=>{ rec[r.owner] = r; });
-    const rows = slate.filter(s=>rec[s.a] && rec[s.b]).map(s=>{
-      const gap = o=>Math.abs(rec[o].rank-pfRank[o]);
-      const lucky = gap(s.a)>=gap(s.b) ? s.a : s.b, other = lucky===s.a ? s.b : s.a;
-      return {lucky, other, score: gap(s.a)+gap(s.b)};
-    }).sort((p,q)=>q.score-p.score);
-    if(rows.length && rows[0].score>=4){ const x = rows[0], A = rec[x.lucky], B = rec[x.other];
-      push('Luck check', `${_ffName(x.lucky)} is <b>${A.w}&ndash;${A.l}</b> with the <b>${_ffOrd(pfRank[x.lucky])}</b>-best points total. Their Week ${nxt.week} opponent, ${_ffName(x.other)}, is <b>${B.w}&ndash;${B.l}</b> with the <b>${_ffOrd(pfRank[x.other])}</b>-best.`); }
-  });
-
-  // ---------- close games and margins ----------
-  const seasonGames = games.filter(g=>g.year===year);
-  const margin = g=>Math.abs(g.sA-g.sB);
-  const fmtG = g=>{ const aw = g.sA>=g.sB; return `${currentTeamName(aw?g.oA:g.oB)} over ${currentTeamName(aw?g.oB:g.oA)}, ${Math.max(g.sA,g.sB).toFixed(2)} to ${Math.min(g.sA,g.sB).toFixed(2)}`; };
-  let closestSeason = null;
-  safe(()=>{
-    closestSeason = seasonGames.slice().sort((a,b)=>margin(a)-margin(b))[0];
-    if(closestSeason) push(margin(closestSeason).toFixed(2), `Closest game of ${year} so far: Week ${closestSeason.week}, <b>${fmtG(closestSeason)}</b>.`);
-  });
-  safe(()=>{
-    const c = games.slice().sort((a,b)=>margin(a)-margin(b))[0];
-    const pairInSlate = g=>slate.some(s=>(s.a===g.oA&&s.b===g.oB)||(s.a===g.oB&&s.b===g.oA));
-    if(c && c!==closestSeason && (c.year===year || pairInSlate(c))) push(margin(c).toFixed(2), `Closest finish in league history: <b>${fmtG(c)}</b> (${c.year} ${c.playoff||'Wk '+c.week}), a margin of ${margin(c).toFixed(2)}${c.year===year?'':'. Those two meet again in Week '+nxt.week}.`);
-  });
-  safe(()=>{ // highest-scoring loss
-    const losers = a=>a.filter(g=>g.sA!==g.sB).map(g=>({g, ls: g.sA>g.sB?g.sB:g.sA})).sort((p,q)=>q.ls-p.ls)[0];
-    const all = losers(games);
-    const pairIn = g=>slate.some(s=>(s.a===g.oA&&s.b===g.oB)||(s.a===g.oB&&s.b===g.oA));
-    if(all && (all.g.year===year || pairIn(all.g))){ const g = all.g, aw = g.sA>g.sB, L = aw?g.oB:g.oA, W = aw?g.oA:g.oB;
-      push(all.ls.toFixed(2), `Highest-scoring loss in league history: ${_ffName(L)} scored <b>${all.ls.toFixed(2)}</b> and still lost to ${currentTeamName(W)}'s ${Math.max(g.sA,g.sB).toFixed(2)} (${g.year} Wk ${g.week}).`); }
-    const cur = losers(seasonGames);
-    if(cur && (!all || cur.g!==all.g)){ const g = cur.g, aw = g.sA>g.sB, L = aw?g.oB:g.oA, W = aw?g.oA:g.oB;
-      push(cur.ls.toFixed(2), `Highest-scoring loss of ${year}: ${_ffName(L)} put up <b>${cur.ls.toFixed(2)}</b> in Week ${g.week} and lost to ${currentTeamName(W)}'s ${Math.max(g.sA,g.sB).toFixed(2)}.`); }
-  });
-  safe(()=>{ // lowest-scoring win this season
-    const w = seasonGames.filter(g=>g.sA!==g.sB && !(g.year===2024&&g.week===18)).map(g=>({g, ws: Math.max(g.sA,g.sB)})).sort((p,q)=>p.ws-q.ws)[0];
-    const lw = computeLowestScoringWin();
-    if(w && !(lw && lw.year===year && lw.week===w.g.week && Math.abs(lw.winnerScore-w.ws)<1e-9)){
-      const g = w.g, aw = g.sA>g.sB; push(w.ws.toFixed(2), `Lowest winning score of ${year}: ${_ffName(aw?g.oA:g.oB)} beat ${currentTeamName(aw?g.oB:g.oA)} with just <b>${w.ws.toFixed(2)}</b> in Week ${g.week}.`); }
-  });
-  safe(()=>{ // a bench player who outscored the margin (last week)
-    const wk = PLAYER_SCORES[year] && PLAYER_SCORES[year][String(lastW)];
-    const wkObj = (MATCHUPS[year]||[]).find(w=>w.w===lastW);
-    if(!wk || !wkObj) return;
-    const cands = [];
-    wkObj.g.forEach(([tA,sA,tB,sB])=>{
-      if(sA===sB) return;
-      const loser = sA<sB ? tA : tB, win = sA<sB ? tB : tA, m = Math.abs(sA-sB);
-      const bench = (wk[loser]||[]).filter(p=>p.bench && p.pts>m).sort((a,b)=>b.pts-a.pts)[0];
-      if(bench) cands.push({loser, win, m, bench});
-    });
-    cands.sort((a,b)=>(b.bench.pts-b.m)-(a.bench.pts-a.m)).slice(0,1).forEach(x=>{
-      push('Swing', `<b>${nm(x.loser)}</b> lost to ${nm(x.win)} by <b>${x.m.toFixed(2)}</b> in Week ${lastW} with <b>${x.bench.name}</b> (${x.bench.pos}) on the bench for <b>${x.bench.pts.toFixed(1)}</b>.`);
-    });
-  });
-
-  // ---------- the league this week ----------
-  safe(()=>{
-    if(!nxt.week || nxt.year!==year) return;
-    const lines = oddsWeekLines(year, nxt.week); if(!lines.length) return;
-    const tm = []; lines.forEach(l=>{ tm.push({o:l.oA, v:l.mA, opp:l.oB}); tm.push({o:l.oB, v:l.mB, opp:l.oA}); });
-    tm.sort((a,b)=>b.v-a.v);
-    const hi = tm[0], lo = tm[tm.length-1];
-    push(hi.v.toFixed(1), `Highest projected score on the Week ${nxt.week} slate: ${_ffName(hi.o)} at <b>${hi.v.toFixed(1)}</b>. Lowest: ${_ffName(lo.o)} at <b>${lo.v.toFixed(1)}</b>.`);
-    const bySpread = lines.slice().sort((a,b)=>Math.abs(b.diff)-Math.abs(a.diff));
-    const big = bySpread[0], close = bySpread[bySpread.length-1];
-    const fav = l=>l.favIsA?l.oA:l.oB, dog = l=>l.favIsA?l.oB:l.oA;
-    push(Math.abs(big.diff).toFixed(1), `Biggest projected mismatch in Week ${nxt.week}: ${_ffName(fav(big))} is favored over ${_ffName(dog(big))} by <b>${Math.abs(big.diff).toFixed(1)}</b>. Closest: ${_ffName(fav(close))} over ${_ffName(dog(close))} by just <b>${Math.abs(close.diff).toFixed(1)}</b>.`);
-  });
-  safe(()=>{ // bye-week impact on last week's lineups
-    if(!nxt.week || nxt.year!==year) return;
-    const wk = PLAYER_SCORES[year] && PLAYER_SCORES[year][String(lastW)]; if(!wk) return;
-    const byTeam = {}, qbMissing = [];
-    Object.keys(wk).forEach(team=>{
-      const o = ownerForTeam(year, team); if(!o || o==='rm2') return;
-      wk[team].filter(p=>!p.bench).forEach(p=>{
-        if(isOnByeWeek(year, nxt.week, p.name)){
-          (byTeam[o] = byTeam[o]||[]).push(p);
-          if(p.pos==='QB') qbMissing.push(o);
-        }
-      });
-    });
-    const total = Object.values(byTeam).reduce((a,l)=>a+l.length,0);
-    if(qbMissing.length) push(`${qbMissing.length} QB`, `<b>${qbMissing.length} team${qbMissing.length===1?' is':'s are'}</b> missing a starting QB to the Week ${nxt.week} bye: ${qbMissing.map(currentTeamName).join(', ')}.`);
-    const worst = Object.entries(byTeam).sort((a,b)=>b[1].length-a[1].length)[0];
-    if(worst && worst[1].length>=2) push(`${worst[1].length}`, `${_ffName(worst[0])} has <b>${worst[1].length} of last week's starters</b> on bye in Week ${nxt.week} (${worst[1].map(p=>p.name).join(', ')}) &mdash; the most in the league. ${total} starters league-wide are off.`);
-  });
-  safe(()=>{ // same week in earlier seasons
-    if(!nxt.week) return;
-    const same = games.filter(g=>g.year<year && g.week===nxt.week && !g.playoff);
-    if(!same.length) return;
-    let best = null; same.forEach(g=>{ [[g.oA,g.sA,g.tA],[g.oB,g.sB,g.tB]].forEach(([o,s])=>{ if(o && (!best || s>best.s)) best = {o, s, year:g.year}; }); });
-    const leagueMax = games.reduce((m,g)=>Math.max(m,g.sA,g.sB),0);
-    const ago = year-best.year;
-    push(best.s.toFixed(1), `${ago===1?'One year':ago+' years'} ago this week (${best.year} Wk ${nxt.week}), ${_ffName(best.o)} scored <b>${best.s.toFixed(2)}</b>, the highest score in any Week ${nxt.week}${Math.abs(best.s-leagueMax)<1e-9?' and still the league record':''}.`);
-  });
-  safe(()=>{ // career points milestones
-    const tot = {}; games.forEach(g=>{ if(g.oA && g.oA!=='rm2') tot[g.oA]=(tot[g.oA]||0)+g.sA; if(g.oB && g.oB!=='rm2') tot[g.oB]=(tot[g.oB]||0)+g.sB; });
-    Object.entries(tot).map(([o,v])=>{ const next = (Math.floor(v/1000)+1)*1000; return {o, v, next, need: next-v}; })
-      .filter(x=>x.need<=300).sort((a,b)=>a.need-b.need).slice(0,2).forEach(x=>{
-        push(x.need.toFixed(1), `${_ffName(x.o)} needs <b>${x.need.toFixed(1)}</b> points to pass <b>${x.next.toLocaleString('en-US')}</b> career points (${x.v.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1})} so far).`);
-      });
-  });
-  safe(()=>{ // active streaks
-    const log = _ffOwnerLog();
-    const best = {};
-    [[100,'100'],[110,'110'],[120,'120']].forEach(([thr])=>{
-      Object.entries(log).forEach(([o,arr])=>{
-        const n = _ffActiveRun(arr, g=>g.pts>thr);
-        if(n>=3 && (!best[thr] || n>best[thr].n)) best[thr] = {o, n, thr};
-      });
-    });
-    const seen = new Set();
-    Object.values(best).sort((a,b)=>b.thr-a.thr).filter(x=>{ if(seen.has(x.o)) return false; seen.add(x.o); return true; }).slice(0,2).forEach(x=>{
-      push(`${x.n} straight`, `${_ffName(x.o)} has scored over <b>${x.thr}</b> in <b>${x.n} straight</b> weeks.`);
-    });
-    const ws = Object.entries(log).map(([o,arr])=>({o, n:_ffActiveRun(arr, g=>g.won)})).filter(x=>x.n>=3).sort((a,b)=>b.n-a.n)[0];
-    if(ws) push(`W${ws.n}`, `${_ffName(ws.o)} carries the longest active winning streak in the league: <b>${ws.n} straight</b>.`);
-    const ls = Object.entries(log).map(([o,arr])=>({o, n:_ffActiveRun(arr, g=>!g.won)})).filter(x=>x.n>=3).sort((a,b)=>b.n-a.n)[0];
-    if(ls) push(`L${ls.n}`, `${_ffName(ls.o)} has dropped <b>${ls.n} straight</b>, the longest active losing streak.`);
-  });
-
-  // ---------- last week ----------
-  const wkP = PLAYER_SCORES[year] && PLAYER_SCORES[year][String(lastW)];
-  const wkM = (MATCHUPS[year]||[]).find(w=>w.w===lastW);
-  safe(()=>{ // best and worst player
-    if(!wkP) return;
-    const starters = []; Object.entries(wkP).forEach(([team,list])=>list.forEach(p=>{ if(!p.bench) starters.push({...p, team}); }));
-    const best = starters.slice().sort((a,b)=>b.pts-a.pts)[0];
-    const worst = starters.filter(p=>['QB','RB','WR','TE'].includes(p.pos) && !isOnByeWeek(year, lastW, p.name)).sort((a,b)=>a.pts-b.pts)[0];
-    if(best) push(best.pts.toFixed(1), `Top player of Week ${lastW}: <b>${best.name}</b> (${best.pos}) with <b>${best.pts.toFixed(1)}</b> for ${nm(best.team)}.`);
-    if(worst) push(worst.pts.toFixed(1), `Worst starter of Week ${lastW}: <b>${worst.name}</b> (${worst.pos}) gave ${nm(worst.team)} just <b>${worst.pts.toFixed(1)}</b>.`);
-  });
-  safe(()=>{ // best/worst team, most/fewest points in a win or loss
-    if(!wkM) return;
-    const rows = []; wkM.g.forEach(([tA,sA,tB,sB])=>{ rows.push({t:tA,s:sA,o:tB,os:sB}); rows.push({t:tB,s:sB,o:tA,os:sA}); });
-    const best = rows.slice().sort((a,b)=>b.s-a.s)[0], worst = rows.slice().sort((a,b)=>a.s-b.s)[0];
-    push(best.s.toFixed(1), `Top team score of Week ${lastW}: <b>${nm(best.t)}</b> with <b>${best.s.toFixed(2)}</b>. Lowest: <b>${nm(worst.t)}</b> with <b>${worst.s.toFixed(2)}</b>.`);
-    const losses = rows.filter(r=>r.s<r.os).sort((a,b)=>b.s-a.s)[0], wins = rows.filter(r=>r.s>r.os).sort((a,b)=>a.s-b.s)[0];
-    if(losses && wins) push(losses.s.toFixed(1), `Week ${lastW}: <b>${nm(losses.t)}</b> scored the most points in a loss (<b>${losses.s.toFixed(2)}</b>, beaten by ${losses.os.toFixed(2)} from ${nm(losses.o)}), while <b>${nm(wins.t)}</b> won with the fewest (<b>${wins.s.toFixed(2)}</b>).`);
-  });
-  safe(()=>{ // bench regret and manager of the week
-    if(!wkP || !wkM) return;
-    const opt = {}; Object.entries(wkP).forEach(([team,list])=>{
-      const byPos = {}; list.forEach(p=>{ (byPos[p.pos]=byPos[p.pos]||[]).push(p); });
-      let actual=0, optimal=0;
-      Object.values(byPos).forEach(pl=>{ const n = pl.filter(p=>!p.bench).length; if(!n) return;
-        actual += pl.filter(p=>!p.bench).reduce((a,p)=>a+p.pts,0);
-        optimal += pl.slice().sort((a,b)=>b.pts-a.pts).slice(0,n).reduce((a,p)=>a+p.pts,0); });
-      opt[team] = {actual, optimal, left: optimal-actual};
-    });
-    const regrets = [];
-    wkM.g.forEach(([tA,sA,tB,sB])=>{ [[tA,sA,tB,sB],[tB,sB,tA,sA]].forEach(([t,s,o,os])=>{
-      if(opt[t] && s<os) regrets.push({t, o, left:opt[t].left, flips: opt[t].optimal>os, optimal:opt[t].optimal, os}); }); });
-    const flip = regrets.filter(r=>r.flips).sort((a,b)=>b.left-a.left)[0];
-    if(flip) push(flip.left.toFixed(1), `<b>${nm(flip.t)}</b> left <b>${flip.left.toFixed(1)}</b> points on the bench in Week ${lastW}. Their best possible lineup (${flip.optimal.toFixed(1)}) would have beaten the ${flip.os.toFixed(2)} from ${nm(flip.o)}.`);
-    else { const top = Object.entries(opt).sort((a,b)=>b[1].left-a[1].left)[0]; if(top) push(top[1].left.toFixed(1), `<b>${nm(top[0])}</b> left the most on the bench in Week ${lastW}: <b>${top[1].left.toFixed(1)}</b> points.`); }
-    const mgr = Object.entries(opt).sort((a,b)=>a[1].left-b[1].left)[0];
-    if(mgr) push('Manager', `Manager of Week ${lastW}: <b>${nm(mgr[0])}</b>, whose lineup finished within <b>${mgr[1].left.toFixed(1)}</b> points of the best possible one${mgr[1].left<0.05?' (a perfect lineup)':''}.`);
-  });
-  safe(()=>{ // biggest upset by scoring average
-    if(!wkM || lastW<2) return;
-    const prior = {}; (MATCHUPS[year]||[]).filter(w=>!w.playoff && w.w<lastW).forEach(w=>w.g.forEach(([tA,sA,tB,sB])=>{
-      const a = ownerForTeam(year,tA), b = ownerForTeam(year,tB);
-      if(a){ prior[a]=prior[a]||{p:0,n:0}; prior[a].p+=sA; prior[a].n++; } if(b){ prior[b]=prior[b]||{p:0,n:0}; prior[b].p+=sB; prior[b].n++; } }));
-    const avg = t=>{ const o = ownerForTeam(year,t); return o && prior[o] ? prior[o].p/prior[o].n : null; };
-    const ups = []; wkM.g.forEach(([tA,sA,tB,sB])=>{ if(sA===sB) return; const w = sA>sB?tA:tB, l = sA>sB?tB:tA, ws = Math.max(sA,sB), ls = Math.min(sA,sB), aw = avg(w), al = avg(l);
-      if(aw!=null && al!=null && al>aw) ups.push({w,l,ws,ls,aw,al,gap:al-aw}); });
-    const u = ups.sort((a,b)=>b.gap-a.gap)[0];
-    if(u) push(u.gap.toFixed(1), `Biggest upset of Week ${lastW}: <b>${nm(u.w)}</b> (averaging ${u.aw.toFixed(1)}) beat <b>${nm(u.l)}</b> (averaging ${u.al.toFixed(1)}), ${u.ws.toFixed(2)} to ${u.ls.toFixed(2)}. That's a ${u.gap.toFixed(1)}-point gap in scoring average.`);
-  });
-  safe(()=>{ // projection vs. actual, when ESPN's team projections are on file for last week
-    const espn = oddsEspn(year, lastW); if(!espn || !espn.teams || !wkM) return;
-    const rows = []; wkM.g.forEach(([tA,sA,tB,sB])=>{ [[tA,sA],[tB,sB]].forEach(([t,s])=>{ if(espn.teams[t]!=null) rows.push({t, s, proj:espn.teams[t], d:s-espn.teams[t]}); }); });
-    if(rows.length<4) return;
-    rows.sort((a,b)=>b.d-a.d);
-    const hi = rows[0], lo = rows[rows.length-1];
-    push(hi.d.toFixed(1), `Against ESPN's Week ${lastW} projections, <b>${nm(hi.t)}</b> beat the number by the most (<b>${hi.s.toFixed(1)}</b> vs. ${hi.proj.toFixed(1)} projected, +${hi.d.toFixed(1)}). <b>${nm(lo.t)}</b> missed by the most (${lo.s.toFixed(1)} vs. ${lo.proj.toFixed(1)}, ${lo.d.toFixed(1)}).`);
-  });
-  // ---------- last week in league context (records and rankings; shown only when notable) ----------
-  // Regular season, all seasons on record, with 2024 Week 18 left out (starters sit that week).
-  safe(()=>{
-    if(!lastW) return;
-    const reg = games.filter(g=>!g.playoff && !(g.year===2024 && g.week===18));
-    const inLast = g=>g.year===year && g.week===lastW;
-    const lastGames = reg.filter(inLast);
-    if(!lastGames.length) return;
-    const SINCE = 'since ' + Math.min(...Object.keys(MATCHUPS).map(Number));
-    // rank of `v` among `vals` (1 = best by `dir`); ties share the better rank
-    const rank = (vals, v, dir)=> 1 + vals.filter(x=> dir==='asc' ? x < v-1e-9 : x > v+1e-9).length;
-    const ordWord = (n, dir)=> `${_ffOrd(n)}-${dir==='asc'?'lowest':'highest'}`;
-    const tname = o=>currentTeamName(o);
-
-    // ----- week-level table
-    const byWeek = {};
-    reg.forEach(g=>{ const k = g.year+'-'+g.week; (byWeek[k]=byWeek[k]||[]).push(g); });
-    const weeks = Object.keys(byWeek).map(k=>{
-      const gs = byWeek[k], sc = gs.flatMap(g=>[g.sA,g.sB]);
-      return {year:gs[0].year, week:gs[0].week, n:gs.length,
-        avg: sc.reduce((a,b)=>a+b,0)/sc.length,
-        n100: sc.filter(x=>x>=100).length, teams: sc.length,
-        blow: gs.filter(g=>margin(g)>=30).length, close: gs.filter(g=>margin(g)<5).length,
-        under100: gs.filter(g=>g.sA<100 && g.sB<100).length, over130: gs.filter(g=>g.sA>130 && g.sB>130).length};
-    }).sort((a,b)=>a.year-b.year||a.week-b.week);
-    const cur = weeks.find(w=>w.year===year && w.week===lastW);
-    const seasonWeeks = weeks.filter(w=>w.year===year);
-    if(!cur) return;
-
-    // 1 & 2: lowest / highest-scoring week
-    ['asc','desc'].forEach(dir=>{
-      const rAll = rank(weeks.map(w=>w.avg), cur.avg, dir), rSeason = rank(seasonWeeks.map(w=>w.avg), cur.avg, dir);
-      const word = dir==='asc' ? 'lowest' : 'highest';
-      if(rAll<=5){
-        push(cur.avg.toFixed(1), `Week ${lastW} averaged <b>${cur.avg.toFixed(1)}</b> points per team, ${rAll===1?`the <b>${word}-scoring</b> regular-season week ${SINCE}`:`the <b>${ordWord(rAll,dir)}</b> of ${weeks.length} regular-season weeks ${SINCE}`}${rSeason===1&&seasonWeeks.length>=4?` and the ${word} of ${year}`:''}.`);
-      } else if(rSeason<=2 && seasonWeeks.length>=4){
-        push(cur.avg.toFixed(1), `Week ${lastW} averaged <b>${cur.avg.toFixed(1)}</b> per team, the <b>${rSeason===1?word:'2nd-'+word}</b>-scoring week of ${year} so far.`);
-      }
-    });
-
-    // 4: scoring streak ending last week
-    (()=>{
-      const sw = seasonWeeks; let down = 0, up = 0;
-      for(let i=sw.length-1;i>0;i--){ if(sw[i].avg < sw[i-1].avg) down++; else break; }
-      for(let i=sw.length-1;i>0;i--){ if(sw[i].avg > sw[i-1].avg) up++; else break; }
-      if(down>=3) push(`${down} straight`, `League scoring has <b>fallen ${down} weeks in a row</b>, from ${sw[sw.length-1-down].avg.toFixed(1)} in Week ${sw[sw.length-1-down].week} to ${cur.avg.toFixed(1)} in Week ${lastW}.`);
-      if(up>=3) push(`${up} straight`, `League scoring has <b>risen ${up} weeks in a row</b>, from ${sw[sw.length-1-up].avg.toFixed(1)} in Week ${sw[sw.length-1-up].week} to ${cur.avg.toFixed(1)} in Week ${lastW}.`);
-    })();
-
-    // 5: blowouts / nail-biters in a week
-    [['blow','decided by 30 or more'],['close','decided by under 5']].forEach(([k,txt])=>{
-      const others = weeks.filter(w=>w!==cur).map(w=>w[k]), mx = Math.max(...others), seasonMx = Math.max(0,...seasonWeeks.filter(w=>w!==cur).map(w=>w[k]));
-      if(cur[k]>=3 && cur[k]>mx) push(`${cur[k]}`, `Week ${lastW} had <b>${cur[k]} games ${txt}</b>, the most in any week ${SINCE}.`);
-      else if(cur[k]>=3 && cur[k]===mx) push(`${cur[k]}`, `Week ${lastW} had <b>${cur[k]} games ${txt}</b>, tying the most in any week ${SINCE}.`);
-      else if(cur[k]>=3 && cur[k]>seasonMx) push(`${cur[k]}`, `Week ${lastW} had <b>${cur[k]} games ${txt}</b>, the most of ${year} so far.`);
-    });
-
-    // 6: teams over 100 in a week
-    (()=>{
-      const o = weeks.filter(w=>w!==cur).map(w=>w.n100), lo = Math.min(...o), hi = Math.max(...o);
-      if(cur.n100<lo) push(`${cur.n100}`, `Only <b>${cur.n100} of ${cur.teams}</b> teams reached 100 points in Week ${lastW}, the fewest in any week ${SINCE}.`);
-      else if(cur.n100===lo && cur.n100<cur.teams*0.6) push(`${cur.n100}`, `Only <b>${cur.n100} of ${cur.teams}</b> teams reached 100 points in Week ${lastW}, tying the fewest in any week ${SINCE}.`);
-      else if(cur.n100>hi) push(`${cur.n100}`, `<b>${cur.n100} of ${cur.teams}</b> teams topped 100 points in Week ${lastW}, the most in any week ${SINCE}.`);
-    })();
-
-    // team-game scores (8, 9)
-    const teamScores = reg.flatMap(g=>[{s:g.sA, o:g.oA, g},{s:g.sB, o:g.oB, g}]).filter(x=>x.o);
-    const lastTeam = teamScores.filter(x=>inLast(x.g)), seasonTeam = teamScores.filter(x=>x.g.year===year);
-    const low = lastTeam.slice().sort((a,b)=>a.s-b.s)[0], high = lastTeam.slice().sort((a,b)=>b.s-a.s)[0];
-    (()=>{ // 8: lowest team score
-      const rAll = rank(teamScores.map(x=>x.s), low.s, 'asc'), rS = rank(seasonTeam.map(x=>x.s), low.s, 'asc');
-      if(rAll<=5) push(low.s.toFixed(2), `${_ffName(low.o)} scored <b>${low.s.toFixed(2)}</b> in Week ${lastW}, ${rAll===1?`the lowest team score ${SINCE}`:`the <b>${ordWord(rAll,'asc')}</b> team score ${SINCE}`}${rS===1&&rAll!==1?` and the lowest of ${year}`:''}.`);
-      else if(rS===1 && seasonWeeks.length>=4) push(low.s.toFixed(2), `${_ffName(low.o)}'s <b>${low.s.toFixed(2)}</b> in Week ${lastW} is the lowest team score of ${year} so far.`);
-    })();
-    (()=>{ // 9: highest team score
-      const rAll = rank(teamScores.map(x=>x.s), high.s, 'desc'), rS = rank(seasonTeam.map(x=>x.s), high.s, 'desc');
-      if(rAll<=10) push(high.s.toFixed(2), `${_ffName(high.o)} put up <b>${high.s.toFixed(2)}</b> in Week ${lastW}, the <b>${ordWord(rAll,'desc')}</b> team score ${SINCE}${rS===1?` and the best of ${year}`:''}.`);
-      else if(rS<=2 && seasonWeeks.length>=4) push(high.s.toFixed(2), `${_ffName(high.o)}'s <b>${high.s.toFixed(2)}</b> in Week ${lastW} is the ${rS===1?'highest':'2nd-highest'} team score of ${year} so far.`);
-    })();
-
-    // 14: biggest blowout, 15: combined score extremes
-    const lastDone = lastGames.filter(g=>g.sA!==g.sB);
-    (()=>{
-      const bo = lastDone.slice().sort((a,b)=>margin(b)-margin(a))[0]; if(!bo) return;
-      const rAll = rank(reg.map(margin), margin(bo), 'desc'), rS = rank(reg.filter(g=>g.year===year).map(margin), margin(bo), 'desc');
-      const w = bo.sA>bo.sB ? bo.oA : bo.oB, l = w===bo.oA ? bo.oB : bo.oA;
-      if(rAll<=5) push(margin(bo).toFixed(1), `${_ffName(w)} beat ${_ffName(l)} by <b>${margin(bo).toFixed(1)}</b> in Week ${lastW}, the <b>${rAll===1?'biggest margin':ordWord(rAll,'desc')+' margin'}</b> ${SINCE}${rS===1&&rAll!==1?` and the biggest of ${year}`:''}.`);
-      else if(rS<=2 && seasonWeeks.length>=4) push(margin(bo).toFixed(1), `${_ffName(w)}'s <b>${margin(bo).toFixed(1)}</b>-point win over ${_ffName(l)} in Week ${lastW} is the ${rS===1?'biggest':'2nd-biggest'} blowout of ${year} so far.`);
-    })();
-    ['desc','asc'].forEach(dir=>{
-      const comb = g=>g.sA+g.sB;
-      const pick = lastGames.slice().sort((a,b)=> dir==='desc' ? comb(b)-comb(a) : comb(a)-comb(b))[0]; if(!pick) return;
-      const rAll = rank(reg.map(comb), comb(pick), dir), rS = rank(reg.filter(g=>g.year===year).map(comb), comb(pick), dir);
-      const word = dir==='desc' ? 'highest' : 'lowest';
-      const label = `${_ffName(pick.oA)} (${pick.sA.toFixed(2)}) and ${_ffName(pick.oB)} (${pick.sB.toFixed(2)})`;
-      if(rAll<=5) push(comb(pick).toFixed(1), `${label} combined for <b>${comb(pick).toFixed(1)}</b> in Week ${lastW}, the <b>${rAll===1?word+' combined score':ordWord(rAll,dir)+' combined score'}</b> in a game ${SINCE}.`);
-      else if(rS<=2 && seasonWeeks.length>=4) push(comb(pick).toFixed(1), `${label} combined for <b>${comb(pick).toFixed(1)}</b> in Week ${lastW}, the ${rS===1?word:'2nd-'+word} combined score of ${year} so far.`);
-    });
-
-    // 17: both teams under 100 / both over 130
-    if(cur.under100>=2) push(`${cur.under100}`, `In <b>${cur.under100} games</b> in Week ${lastW}, neither team reached 100 points. That is ${cur.under100>Math.max(...weeks.filter(w=>w!==cur).map(w=>w.under100))?`more than any other week ${SINCE}`:`${seasonWeeks.reduce((a,w)=>a+(w===cur?0:w.under100),0)} such games in the other ${Math.max(0,seasonWeeks.length-1)} weeks of ${year}`}.`);
-    if(cur.over130>=2) push(`${cur.over130}`, `In <b>${cur.over130} games</b> in Week ${lastW}, both teams scored over 130.`);
-    else if(cur.over130===1 && cur.over130>Math.max(...weeks.filter(w=>w!==cur).map(w=>w.over130))) push('1', `Week ${lastW} had the first game ${SINCE} where both teams scored over 130.`);
-
-    // 18: wins/losses extremes with all-time context (adds to the existing last-week fact)
-    (()=>{
-      const wins = lastDone.map(g=>({ws:Math.max(g.sA,g.sB), g})).sort((a,b)=>a.ws-b.ws)[0];
-      const loss = lastDone.map(g=>({ls:Math.min(g.sA,g.sB), g})).sort((a,b)=>b.ls-a.ls)[0];
-      if(!wins) return;
-      const rW = rank(reg.filter(g=>g.sA!==g.sB).map(g=>Math.max(g.sA,g.sB)), wins.ws, 'asc');
-      const rL = rank(reg.filter(g=>g.sA!==g.sB).map(g=>Math.min(g.sA,g.sB)), loss.ls, 'desc');
-      if(rW<=5){ const g = wins.g, w = g.sA>g.sB?g.oA:g.oB;
-        push(wins.ws.toFixed(2), `${_ffName(w)} won Week ${lastW} with just <b>${wins.ws.toFixed(2)}</b>, the <b>${rW===1?'lowest winning score':ordWord(rW,'asc')+' winning score'}</b> ${SINCE}.`); }
-      if(rL<=5){ const g = loss.g, l = g.sA<g.sB?g.oA:g.oB, w = l===g.oA?g.oB:g.oA;
-        push(loss.ls.toFixed(2), `${_ffName(l)} lost Week ${lastW} despite scoring <b>${loss.ls.toFixed(2)}</b> (to ${tname(w)}), the <b>${rL===1?'highest-scoring loss':ordWord(rL,'desc')+' losing score'}</b> ${SINCE}.`); }
-    })();
-
-    // 19: top individual player score
-    (()=>{
-      const wkP2 = PLAYER_SCORES[year] && PLAYER_SCORES[year][String(lastW)]; if(!wkP2) return;
-      const all = [];
-      Object.keys(PLAYER_SCORES).forEach(y=>Object.keys(PLAYER_SCORES[y]).forEach(w=>{
-        if(+y===2024 && +w===18) return;
-        Object.entries(PLAYER_SCORES[y][w]).forEach(([team,list])=>list.forEach(p=>{ if(!p.bench) all.push({...p, year:+y, week:+w, team}); }));
-      }));
-      const lastP = all.filter(p=>p.year===year && p.week===lastW).sort((a,b)=>b.pts-a.pts)[0]; if(!lastP) return;
-      const rAll = rank(all.map(p=>p.pts), lastP.pts, 'desc'), rS = rank(all.filter(p=>p.year===year).map(p=>p.pts), lastP.pts, 'desc');
-      if(rAll<=10) push(lastP.pts.toFixed(1), `<b>${lastP.name}</b> (${lastP.pos}) scored <b>${lastP.pts.toFixed(1)}</b> for ${nm(lastP.team)} in Week ${lastW}, the <b>${ordWord(rAll,'desc')}</b> starter score ${SINCE}${rS===1?` and the best of ${year}`:''}.`);
-      else if(rS<=3 && seasonWeeks.length>=4) push(lastP.pts.toFixed(1), `<b>${lastP.name}</b>'s <b>${lastP.pts.toFixed(1)}</b> for ${nm(lastP.team)} in Week ${lastW} is the ${rS===1?'highest':_ffOrd(rS)+'-highest'} starter score of ${year} so far.`);
-    })();
-  });
-
-  return out;
-}
-
-function computeFunFactPool(year){
-  const pool = [];
-  const push = (value, label) => { if(value!=null && label) pool.push({value, label}); };
-  const safe = fn => { try{ return fn(); }catch(e){ return null; } };
-  // Relevance filter: a historical fact only goes in the rotation when it ties to now --
-  // it happened this season, or it is about two teams meeting in the upcoming week.
-  const _nx = nextUnplayedWeek();
-  const slatePairs = new Set((_nx.week && _nx.year===year ? _nx.games : []).map(([a,b])=>{
-    const oa = ownerForTeam(year,a), ob = ownerForTeam(year,b);
-    return (oa && ob) ? [currentTeamName(oa), currentTeamName(ob)].map(n=>n.toLowerCase()).sort().join('|') : null; }).filter(Boolean));
-  const inSlate = (n1, n2)=> slatePairs.has([String(n1), String(n2)].map(n=>n.toLowerCase()).sort().join('|'));
-
-  safe(()=>{
-    const x = computeCloseHighScoringGames(5, 200).filter(g=>g.year===year)[0];
-    if(x) push(`${x.combined}`, `<b>${x.tA} ${x.sA} &ndash; ${x.sB} ${x.tB}</b> (${x.year} Wk${x.week}) combined for <b>${x.combined} points</b> in a game decided by just ${x.margin}.`);
-  });
-  safe(()=>{
-    const x = computeShootouts().filter(g=>g.year===year);
-    if(x.length) push('150+', `<b>${x[0].tA} ${x[0].sA} &ndash; ${x[0].sB} ${x[0].tB}</b> (Wk${x[0].week}) is the game this season where both teams cleared <b>150 points</b>.`);
-  });
-  safe(()=>{
-    const x = computeSlugfests().filter(g=>g.year===year);
-    if(x.length) push('<80', `<b>${x[0].tA} ${x[0].sA} &ndash; ${x[0].sB} ${x[0].tB}</b> (Wk${x[0].week}) is the game this season where both teams stayed under <b>80 points</b>.`);
-  });
-  safe(()=>{
-    const x = computeClosestRematchPair().find(p=>inSlate(p.teamA,p.teamB));
-    if(x) push(`${x.avgMargin}`, `<b>${x.teamA} vs. ${x.teamB}</b> meet this week in the league's closest rivalry &mdash; ${x.meetings} meetings decided by an average of <b>${x.avgMargin} points</b>.`);
-  });
-  safe(()=>{
-    // Best qualifying outlier PER POSITION (not just the single loudest result
-    // overall) -- K/D-ST/TE naturally post the most extreme percentage swings
-    // since they're driven by one player, so taking only the global top result
-    // would crowd out QB/RB/WR every time. This way every position gets a fair
-    // shot at showing up in the fun-fact rotation.
-    const all = computePositionVsOpponentOutliers();
-    ['QB','RB','WR','TE','K','D/ST'].forEach(pos=>{
-      const x = all.find(r=>r.pos===pos && r.pctVsOthers>0 && inSlate(r.team, r.opponent));
-      if(x) push(`+${x.pctVsOthers}%`, `<b>${x.team}'s ${x.pos}</b> production runs <b>${x.pctVsOthers}% hotter</b> against ${x.opponent} (${x.vsOppAvg}/gm) than against everyone else (${x.vsOthersAvg}/gm) across their ${x.meetings} meetings &mdash; ${x.pctVsLeague}% above the league average at that position.`);
-    });
-  });
-  safe(()=>{
-    const x = computeSameScriptRepeats().find(r=>inSlate(r.winner, r.loser));
-    if(x) push(`${x.curMargin}`, `<b>${x.winner}</b> beat <b>${x.loser}</b> by almost the same margin twice in a row (${x.prevYear} Wk${x.prevWeek}: ${x.prevMargin}, then ${x.curYear} Wk${x.curWeek}: <b>${x.curMargin}</b>).`);
-  });
-  safe(()=>{
-    const x = computeRosterChurn(year)[0];
-    if(x) push(`${x.pct}%`, `<b>${x.team}</b> has already replaced <b>${x.pct}%</b> of its Week 1 starting lineup this season.`);
-  });
-  safe(()=>{
-    const x = computeNeverBeaten().find(r=>inSlate(r.winner, r.loser));
-    if(x) push(`0&ndash;${x.tries}`, `<b>${x.loser}</b> is still winless all&#8209;time against <b>${x.winner}</b> (<b>0&ndash;${x.tries}</b>), and they play this week.`);
-  });
-  safe(()=>{
-    const x = computeFirstTimeMatchupsThisWeek(year)[0];
-    if(x) push('1st meeting', `<b>${x.teamA}</b> and <b>${x.teamB}</b> play each other for the very first time this week (Week ${x.week}).`);
-  });
-  safe(()=>{
-    const x = computeRevengeGames(year)[0];
-    if(x) push('Revenge game', `<b>${x.seeker}</b> lost to <b>${x.opponent}</b> last time out (${x.lastYear} Wk${x.lastWeek}, by ${x.lastMargin}) and gets another shot this week.`);
-  });
-  safe(()=>{
-    const x = computeLowestScoringWin();
-    if(x && x.year===year) push(`${x.winnerScore}`, `The lowest score to ever win a game is <b>${x.winnerScore}</b>, by <b>${x.winner}</b> over ${x.loser} (${x.year} Wk${x.week}).`);
-  });
-  safe(()=>{
-    const x = computeBigScoringWins(120, year)[0];
-    if(x) push(`${x.count}`, `<b>${x.team}</b> has <b>${x.count} win${x.count===1?'':'s'} of 120+ points</b> this season &mdash; the most in the league.`);
-  });
-  safe(()=>{
-    const x = computeMostLeadChanges(year)[0];
-    if(x) push(`${x.rankChanges}`, `<b>${x.team}'s</b> standings rank has moved <b>${x.rankChanges} times</b> this season, more than anyone else.`);
-  });
-  safe(()=>{
-    const x = computePlayoffImplicationGames(year)[0];
-    if(x) push(`Wk ${x.week}`, `<b>${x.teamA}</b> (#${x.rankA}) vs. <b>${x.teamB}</b> (#${x.rankB}) in Week ${x.week} carries the most combined playoff stakes left on the schedule.`);
-  });
-
-  safe(()=>{ computeWeekFunFacts(year).forEach(f=>pool.push(f)); });
-
-  return pool;
-}
-
-function pickRandomFunFacts(pool, n=5){
-  const shuffled = [...pool].sort(()=>Math.random()-0.5);
-  return shuffled.slice(0, n);
-}
 
 // Queue-based draw used by the Dashboard's "Interesting This Week" card so
 // clicking through for more never repeats a fact until the whole pool has
@@ -15917,36 +14376,7 @@ function pickRandomFunFacts(pool, n=5){
 // above, still used elsewhere) can hand back the same fact you just saw.
 // The queue is page-lifetime state (reset on reload), not persisted.
 let _funFactQueue = [];
-function drawFunFacts(year, n=5){
-  if(_funFactQueue.length < n){
-    const pool = computeFunFactPool(year);
-    const shuffled = [...pool].sort(()=>Math.random()-0.5);
-    _funFactQueue = _funFactQueue.concat(shuffled);
-  }
-  const batch = _funFactQueue.slice(0, n);
-  _funFactQueue = _funFactQueue.slice(n);
-  return batch;
-}
-// Re-renders just the fact list in place (click handler for the "Show Me
-// More" button) so the rest of the Dashboard doesn't re-render/scroll.
-function cycleFunFacts(){
-  const years = Object.keys(MATCHUPS).map(Number);
-  if(!years.length) return;
-  const year = Math.max(...years);
-  const body = document.getElementById('funFactsBody');
-  if(body) body.innerHTML = renderFunFactsHtml(drawFunFacts(year, 5));
-}
 
-function renderFunFactsHtml(facts){
-  if(!facts.length) return `<p class="note">Not enough data yet for a fun fact.</p>`;
-  return `<div style="display:flex;flex-direction:column;gap:9px">
-    ${facts.map(f=>`
-      <div style="display:flex;gap:9px;align-items:baseline">
-        <span style="flex-shrink:0;line-height:1;color:var(--gold-deep);font-size:14px">&bull;</span>
-        <span style="font-size:12.5px;line-height:1.4">${f.label}</span>
-      </div>`).join("")}
-  </div>`;
-}
 
 // ---- Dashboard: "Season Snapshot" tiles -------------------------------------
 // A second KPI band in different formats from the number-pair tiles above:
@@ -16322,11 +14752,6 @@ function renderLastPlaceRaceHtml(year){
   </tbody></table>
   <p class="note" style="margin-top:6px;font-size:10.5px">Chance to finish with the worst regular-season record, from 6,000 simulated finishes. A tie for worst is settled by the losers bracket, not points scored (Bylaws Article VI). That bracket hasn't been played, so a tie is split evenly among the tied teams. (+N W) is how many wins above the current last-place team.</p>`;
 }
-function fillDashboardRaces(year){
-  const a = document.getElementById('dashPlayoffRace'), b = document.getElementById('dashLastPlace');
-  try{ if(a) a.innerHTML = renderPlayoffRaceStripHtml(year); }catch(e){ if(a) a.innerHTML = '<p class="note">Playoff race unavailable.</p>'; }
-  try{ if(b) b.innerHTML = renderLastPlaceRaceHtml(year); }catch(e){ if(b) b.innerHTML = '<p class="note">Last-place race unavailable.</p>'; }
-}
 
 let _dashWeek = null;   // null = latest played week
 // NFL Thursday-night kickoff for a given week (8:15 pm ET). Week 1's Thursday is the anchor.
@@ -16685,46 +15110,6 @@ function computeMagicNumbers(year){
   return out;
 }
 
-// ---- Current Season: "This Week" matchup card -------------------------------
-// The next unplayed week from FULL_SCHEDULE, one row per game with a projected
-// winner and win probability (same model as the Dashboard matchup bars), plus a
-// "Game of the week" tag on the matchup that matters most: a close game
-// between two teams sitting near the playoff line.
-function renderThisWeekCardHtml(year, standings){
-  const nxt = nextUnplayedWeek();
-  if(!nxt.week || nxt.year!==year){
-    return `<p class="note">No upcoming week on the schedule yet.</p>`;
-  }
-  const rankBy = {}, recBy = {};
-  standings.forEach(r=>{ rankBy[r.owner] = r.rank; recBy[r.owner] = `${r.w}-${r.l}`; });
-  const spots = CURRENT_SEASON_PLAYOFF_SPOTS;
-  const games = nxt.games.map(([tA,tB])=>{
-    const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-    if(!oA || !oB) return null;
-    const {pA, pB} = matchupWinProb(oA, oB, year);
-    const closeness = 1 - Math.abs(pA-0.5)*2;                 // 1 = coin flip
-    const bubble = 1 - Math.min(1, (Math.abs((rankBy[oA]||spots)-(spots+0.5)) + Math.abs((rankBy[oB]||spots)-(spots+0.5)))/2/6);
-    return {oA, oB, pA, pB, score: closeness*2 + bubble};
-  }).filter(Boolean);
-  if(!games.length) return `<p class="note">No upcoming week on the schedule yet.</p>`;
-  const top = games.reduce((a,b)=>b.score>a.score?b:a, games[0]);
-  const rows = games.map(g=>{
-    const favA = g.pA>=g.pB;
-    const fav = favA ? g.oA : g.oB, favP = Math.round((favA?g.pA:g.pB)*100);
-    const pctA = Math.round(g.pA*100);
-    return `<div class="tw-game${g===top?' tw-top':''}">
-      <div class="tw-teams">
-        <span class="tw-team" style="color:${ownerColor(g.oA)}">${currentTeamName(g.oA)} <span class="tw-rec">${recBy[g.oA]||''}</span></span>
-        <span class="tw-vs">vs</span>
-        <span class="tw-team tw-right" style="color:${ownerColor(g.oB)}"><span class="tw-rec">${recBy[g.oB]||''}</span> ${currentTeamName(g.oB)}</span>
-      </div>
-      <div class="winprob-bar"><div class="winprob-fill" style="width:${pctA}%;background:${ownerColor(g.oA)}"></div></div>
-      <div class="tw-foot">${g===top?'<span class="tw-badge">Game of the week</span>':''}<span>Projected: <b>${currentTeamName(fav)}</b> ${favP}%</span></div>
-    </div>`;
-  }).join("");
-  return `<p class="note" style="margin-bottom:10px">Week ${nxt.week} matchups with projected win probability (this season's scoring blended with roster strength). The tagged game is the closest one between teams near the playoff line.</p>
-    <div class="tw-grid">${rows}</div>`;
-}
 
 // ---- Current Season: playoff scenarios in plain English ---------------------
 // Once 3 or fewer regular-season weeks remain, every combination of the
@@ -18194,18 +16579,6 @@ function draftSkillTable(){
   }).filter(Boolean).sort((a,b)=>b.avgValue-a.avgValue);
 }
 
-function round1HitRates(){
-  const all = allDraftPicksWithValue();
-  const byOwner = {};
-  all.filter(p=>p.round===1).forEach(p=>{
-    (byOwner[p.teamOwner] = byOwner[p.teamOwner] || []).push(p);
-  });
-  return Object.keys(byOwner).map(owner=>{
-    const picks = byOwner[owner];
-    const hits = picks.filter(p=>p.value > 0).length;
-    return {owner, picks, hitRate: hits/picks.length, avgValue: picks.reduce((a,p)=>a+p.value,0)/picks.length};
-  }).sort((a,b)=>b.avgValue-a.avgValue);
-}
 
 function valueByPhase(){
   const phases = [
@@ -18382,31 +16755,6 @@ function valueByPosition(){
   }).filter(p=>p.rows.length);
 }
 
-// The single best-value pick at each position, league-wide, regardless of round
-// (Diamonds in the Rough is round-restricted; this isn't).
-// Top players at each position for a given season, by real total points scored
-// that year -- not tied to draft round at all, unlike Diamonds by Position.
-function leagueLeadersByPosition(year){
-  const weeks = PLAYER_SCORES[year] || {};
-  const totals = {};
-  Object.keys(weeks).forEach(weekStr=>{
-    const teams = weeks[weekStr];
-    Object.keys(teams).forEach(team=>{
-      teams[team].forEach(p=>{
-        if(!totals[p.name]) totals[p.name] = {name:p.name, pos:p.pos, total:0, games:0};
-        totals[p.name].total += p.pts;
-        totals[p.name].games += 1;
-      });
-    });
-  });
-  const players = Object.values(totals);
-  const posOrder = ["QB","RB","WR","TE","K"];
-  const positions = posOrder.filter(pos=>players.some(p=>p.pos===pos));
-  return positions.map(pos=>{
-    const inPos = players.filter(p=>p.pos===pos).sort((a,b)=>b.total-a.total);
-    return {position:pos, leaders: inPos.slice(0,5).map(p=>({...p, ppg: p.total/p.games}))};
-  });
-}
 
 // Every position that has ever shown up in PLAYER_SCORES, in a fixed display order.
 function allLeagueLeaderPositions(){
@@ -18538,31 +16886,6 @@ function benchPointsLeftByOwner(years=Object.keys(PLAYER_SCORES).map(Number)){
   }).filter(Boolean).sort((a,b)=>a.left-b.left);
 }
 
-// Strength of schedule, 2024-25 regular season only: each team's average
-// opponent final standing (1=best) across every regular-season game they
-// played. A lower number means they faced tougher competition on average;
-// playoff games are excluded since who you face there depends on your own
-// seed, not a fixed schedule.
-// League-wide SOS table on Analytics: combines each owner's per-season SOS
-// index (computeSOS, indexed to 100 = that year's league-average schedule)
-// across every season with weekly data (2024-2025). Deliberately reuses
-// computeSOS() rather than a separate calculation, so the site
-// only has one definition of "strength of schedule" -- this same number is
-// what shows on the History page's Season by Season cards and in each
-// owner's Career Report.
-function strengthOfSchedule(years){
-  const owners = ownersForYears(years);
-  const indicesByOwner = {};
-  owners.forEach(o=>indicesByOwner[o]=[]);
-  (years || Object.keys(MATCHUPS).map(Number)).forEach(year=>{
-    computeSOS(year).forEach(r=>{ if(indicesByOwner[r.id]) indicesByOwner[r.id].push(r.index); });
-  });
-  return owners.map(owner=>{
-    const arr = indicesByOwner[owner];
-    if(!arr.length) return null;
-    return {owner, avgIndex: arr.reduce((a,b)=>a+b,0)/arr.length, seasons: arr.length};
-  }).filter(Boolean).sort((a,b)=>b.avgIndex-a.avgIndex);
-}
 
 // Team Leaderboards: one metric, one scope, every team ranked. Scope is
 // either "career" (all years with any data), a single year number, or an
@@ -19262,33 +17585,6 @@ function managerGradeFor(id){
   return Math.max(0, Math.min(100, tGrade*0.65 + dGrade*0.35));
 }
 
-function compareTeamsHtml(idA, idB){
-  if(idA===idB) return `<p class="note">Pick two different teams.</p>`;
-  const cs = careerStats();
-  const csA = cs[idA], csB = cs[idB];
-  const h2h = h2hRecord(idA, idB);
-  const meetings = h2h.aWins + h2h.bWins;
-
-  const row = (label, a, b) => `<tr><td class="num-cell" style="text-align:right;font-weight:700;width:33%;padding:3px 6px;font-size:13px;">${a}</td><td style="text-align:center;color:var(--muted);font-size:11px;padding:3px 4px;">${label}</td><td class="num-cell" style="font-weight:700;width:33%;padding:3px 6px;font-size:13px;">${b}</td></tr>`;
-
-  return `
-    <div class="card" style="padding:10px 14px">
-      <div style="display:flex;justify-content:space-between;margin-bottom:4px">
-        <div class="team-name" style="font-size:13px">${currentTeamName(idA)}</div>
-        <div class="team-name" style="font-size:13px">${currentTeamName(idB)}</div>
-      </div>
-      <table style="width:100%;border-collapse:collapse">
-        <tbody>
-          ${row('All-Time Record', `${csA.w}-${csA.l}`, `${csB.w}-${csB.l}`)}
-          ${row('All-Time Win%', csA.w+csA.l?pctFmt(csA.w/(csA.w+csA.l)):'&mdash;', csB.w+csB.l?pctFmt(csB.w/(csB.w+csB.l)):'&mdash;')}
-          ${row('Head-to-Head Record', meetings?h2h.aWins:'&mdash;', meetings?h2h.bWins:'&mdash;')}
-          ${row('Head-to-Head Points', meetings?h2h.aPts.toFixed(1):'&mdash;', meetings?h2h.bPts.toFixed(1):'&mdash;')}
-        </tbody>
-      </table>
-      <div class="note" style="text-align:center;margin-top:4px;font-size:11px">${meetings>0 ? `${meetings} all-time meeting${meetings>1?'s':''} &mdash; ${h2h.aWins===h2h.bWins?'series tied':`${currentTeamName(h2h.aWins>h2h.bWins?idA:idB)} leads the series`} ${h2h.aWins===h2h.bWins?'':`${Math.max(h2h.aWins,h2h.bWins)}-${Math.min(h2h.aWins,h2h.bWins)}`}` : 'No head-to-head meetings on record.'}</div>
-    </div>
-  `;
-}
 
 // Franchise rank-over-time sparkline (Team Hub). points = [{year, rank, final}],
 // sorted ascending by year. A point with final:false is the latest season's

@@ -332,15 +332,6 @@ function renderBracketHtml(year){
   return champHtml + consolationHtml + renderLosersBracketHtml(year);
 }
 
-function allWeeksList(){
-  const list = [];
-  Object.keys(MATCHUPS).map(Number).sort((a,b)=>b-a).forEach(year=>{
-    [...MATCHUPS[year]].sort((a,b)=>b.w-a.w).forEach(week=>{
-      list.push({year, week:week.w, playoff:week.playoff||null});
-    });
-  });
-  return list;
-}
 
 function teamNameInYear(year, id){
   const t = SEASONS[year] && SEASONS[year].find(s=>s.owner===id);
@@ -621,11 +612,6 @@ function renderBenchManagementHtml(year){
 function gbLeader(list){
   const pct = r => (r.w+r.l) ? r.w/(r.w+r.l) : 0;
   return list.reduce((b,r)=> (pct(r)>pct(b) || (pct(r)===pct(b) && r.w>b.w)) ? r : b, list[0]);
-}
-function gbText(r, lead){
-  if(!lead) return '&mdash;';
-  const g = ((lead.w-r.w)+(r.l-lead.l))/2;
-  return g<=0 ? '&mdash;' : (Number.isInteger(g) ? String(g) : g.toFixed(1));
 }
 const GB_TIP = 'Games behind the leader: half the sum of the wins gap and the losses gap.';
 const GB_DIV_TIP = 'Games back of the division leader (half the wins gap plus the losses gap). A dash means this team leads its division.';
@@ -977,10 +963,6 @@ function trophyItemsHtml(all, uid){
       <div class="trophy-plaque" style="border-top:2px solid ${g.type.color}"><div class="trophy-year" style="color:#FFF1C9">${n>1?n+'x':g.rows[0].year}</div><div class="trophy-type">${g.type.label}</div>${n>1?`<div class="trophy-years">${g.rows.map(r=>r.year).join(' &middot; ')}</div>`:''}</div></div>`; }).join('');
 }
 const TROPHY_RULES = {league:'Won the league championship game.', cup:"Won the Commissioner's Cup.", division:'Finished first in the division.', scoring:'Scored the most points in the regular season.', runner:'Lost the championship game.', worst:'Finished last in the regular season.', besttrade:'Made the best trade on record, by net PAR received.', worsttrade:'Made the worst trade on record, by net PAR given up.', perfect:'Won every game of the regular season.', moty:'Highest season grade in the league (Franchise Grades).'};
-function trophyLegendHtml(all){
-  if(!all.length) return '';
-  return `<div class="trophy-legend">${trophyGroups(all).map(g=>`<div class="tl-row"><span class="tl-dot" style="background:${g.type.color}"></span><div><b>${g.type.label}</b> <span class="note">${TROPHY_RULES[g.type.key]||''}</span><div class="note" style="font-size:12px">${g.rows.map(r=>`${r.year}${r.detail?' ('+r.detail+')':''}`).join(' &middot; ')}</div></div></div>`).join('')}</div>`;
-}
 function renderTrophyCaseHtml(id){
   const all = TROPHY_TYPES.flatMap(t=>t.getAll().filter(r=>r.owner===id).map(r=>({...r, type:t})))
     .sort((a,b)=>b.year-a.year || a.type.key.localeCompare(b.type.key));
@@ -1058,106 +1040,6 @@ function computeAllPlayRecord(year){
   }).sort((a,b)=>b.pct-a.pct);
 }
 
-// Bayesian-blended SOS: each opponent's "true strength" is estimated on TWO
-// signals -- win% and points-for-per-game (PF/g, normalized to that season's
-// own league-average PF/g so 2024 and 2025's different scoring levels don't
-// throw things off) -- each blended between this season and last season the
-// same shrinkage way: weight = gamesPlayed/(gamesPlayed+priorGamesWeight), so
-// it takes about `priorGamesWeight` games of real current-season evidence to
-// outweigh last season's full record. Early in a season this leans almost
-// entirely on last year's finish; as more games pile up it shifts toward
-// what's actually happening now. Each signal is turned into its own index
-// (100=league average) by averaging blended opponent strength across the
-// FULL schedule (played+upcoming), then the two indices are averaged into
-// one combined SOS Index. Degrades gracefully (falls back to whichever
-// signal/season is actually available) rather than failing outright.
-function computeBayesianSOS(year, priorGamesWeight=6){
-  const prevYear = year-1;
-  const owners = ownersForYears([year]);
-
-  const priorPct = {}, priorPFPG = {};
-  let priorPFSum=0, priorGamesSum=0;
-  if(SEASONS[prevYear]){
-    SEASONS[prevYear].filter(t=>t.owner!=="rm2" || owners.includes("rm2")).forEach(t=>{
-      priorPct[t.owner] = t.pct;
-      const g = t.w+t.l;
-      if(g && t.pf!=null){ priorPFPG[t.owner] = t.pf/g; priorPFSum += t.pf; priorGamesSum += g; }
-    });
-  }
-  const priorLeaguePFPG = priorGamesSum ? priorPFSum/priorGamesSum : null;
-
-  const current = computeCurrentStandings(year);
-  const currentById = {};
-  current.forEach(r=>{ currentById[r.owner] = r; });
-  let curPFSum=0, curGamesSum=0;
-  current.forEach(r=>{ if(r.games){ curPFSum += r.pf; curGamesSum += r.games; } });
-  const currentLeaguePFPG = curGamesSum ? curPFSum/curGamesSum : null;
-
-  const blendedWinPct = {}, blendedPFRatio = {}, weightUsed = {};
-  owners.forEach(owner=>{
-    const cur = currentById[owner];
-    const gamesPlayed = cur ? cur.games : 0;
-    const curPct = (cur && gamesPlayed) ? cur.pct : null;
-    const priorPctVal = priorPct[owner];
-    let w;
-    if(curPct!=null && priorPctVal!=null) w = gamesPlayed/(gamesPlayed+priorGamesWeight);
-    else if(curPct!=null) w = 1;
-    else if(priorPctVal!=null) w = 0;
-    else w = null;
-    weightUsed[owner] = w;
-
-    if(curPct!=null && priorPctVal!=null) blendedWinPct[owner] = w*curPct + (1-w)*priorPctVal;
-    else if(curPct!=null) blendedWinPct[owner] = curPct;
-    else if(priorPctVal!=null) blendedWinPct[owner] = priorPctVal;
-    else blendedWinPct[owner] = .5;
-
-    const curPFPG = (cur && gamesPlayed) ? cur.pf/gamesPlayed : null;
-    const curRatio = (curPFPG!=null && currentLeaguePFPG) ? curPFPG/currentLeaguePFPG : null;
-    const priorRatio = (priorPFPG[owner]!=null && priorLeaguePFPG) ? priorPFPG[owner]/priorLeaguePFPG : null;
-    if(curRatio!=null && priorRatio!=null) blendedPFRatio[owner] = (w!=null?w:1)*curRatio + (1-(w!=null?w:1))*priorRatio;
-    else if(curRatio!=null) blendedPFRatio[owner] = curRatio;
-    else if(priorRatio!=null) blendedPFRatio[owner] = priorRatio;
-    else blendedPFRatio[owner] = 1;
-  });
-
-  const fullWeeks = (FULL_SCHEDULE[year]||[]).filter(w=>!w.playoff).sort((a,b)=>a.w-b.w);
-  const totalGames = fullWeeks.length;
-  let leagueWinSum=0, leaguePFSum=0, leagueCount=0;
-  const rows = owners.map(owner=>{
-    let winSum=0, pfSum=0, count=0;
-    fullWeeks.forEach(wk=>{
-      wk.g.forEach(([tA,tB])=>{
-        const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-        let opp = null;
-        if(oA===owner) opp = oB; else if(oB===owner) opp = oA;
-        if(!opp) return;
-        winSum += blendedWinPct[opp]!=null ? blendedWinPct[opp] : .5;
-        pfSum += blendedPFRatio[opp]!=null ? blendedPFRatio[opp] : 1;
-        count++;
-      });
-    });
-    leagueWinSum += winSum; leaguePFSum += pfSum; leagueCount += count;
-    return {owner, totalGames, winSum, pfSum, count};
-  });
-
-  const leagueAvgWin = leagueCount ? leagueWinSum/leagueCount : .5;
-  const leagueAvgPF = leagueCount ? leaguePFSum/leagueCount : 1;
-
-  return rows.map(r=>{
-    const winIndex = r.count ? (r.winSum/r.count)/leagueAvgWin*100 : null;
-    const pfIndex = r.count ? (r.pfSum/r.count)/leagueAvgPF*100 : null;
-    let sosIndex = null;
-    if(winIndex!=null && pfIndex!=null) sosIndex = (winIndex+pfIndex)/2;
-    else if(winIndex!=null) sosIndex = winIndex;
-    else if(pfIndex!=null) sosIndex = pfIndex;
-    return {
-      owner: r.owner, totalGames: r.totalGames,
-      winIndex, pfIndex, sosIndex,
-      gamesPlayedSoFar: currentById[r.owner] ? currentById[r.owner].games : 0,
-      currentWeight: weightUsed[r.owner]
-    };
-  }).sort((a,b)=>(b.sosIndex||0)-(a.sosIndex||0));
-}
 
 // The live "Current Season" tab -- everything derivable from a season still
 // in progress (no SEASONS[year]/PLAYOFF_QUALIFIERS[year] required): standings
@@ -1532,41 +1414,6 @@ function renderRankSparkline(ranks, totalTeams){
   return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" role="img"><title>${title}</title><path d="${d}" fill="none" stroke="${color}" stroke-width="1.6"/><circle cx="${xFor(last.i)}" cy="${yFor(last.r)}" r="2.2" fill="${color}"/></svg>`;
 }
 
-// Strength-of-schedule for what's LEFT on the schedule (as opposed to
-// computeSOS, which looks at games already played). Opponent strength is each
-// team's own points-per-game so far this season, falling back to last
-// season's PF/game for any team that hasn't played yet. Indexed to 100 =
-// league-average remaining schedule.
-function computeRemainingSOS(year){
-  const played = new Set((MATCHUPS[year]||[]).filter(w=>!w.playoff).map(w=>w.w));
-  const full = FULL_SCHEDULE[year];
-  if(!full) return [];
-  const remainingWeeks = full.filter(fw=>!played.has(fw.w));
-  if(!remainingWeeks.length) return [];
-  const standings = computeCurrentStandings(year);
-  const ppgNow = {};
-  standings.forEach(r=>{ if(r.games>0) ppgNow[r.owner] = r.pf/r.games; });
-  const ppgPrior = {};
-  if(SEASONS[year-1]){
-    SEASONS[year-1].forEach(t=>{ if(t.pf!=null) ppgPrior[t.owner] = t.pf/(t.w+t.l); });
-  }
-  function ppgFor(oid){ return ppgNow[oid]!=null ? ppgNow[oid] : (ppgPrior[oid]!=null ? ppgPrior[oid] : null); }
-  const oppSum={}, oppCount={};
-  remainingWeeks.forEach(fw=>{
-    fw.g.forEach(([tA,tB])=>{
-      const oA = ownerForTeam(year,tA), oB = ownerForTeam(year,tB);
-      const pA = oA!=null ? ppgFor(oA) : null;
-      const pB = oB!=null ? ppgFor(oB) : null;
-      if(oA && pB!=null){ oppSum[oA]=(oppSum[oA]||0)+pB; oppCount[oA]=(oppCount[oA]||0)+1; }
-      if(oB && pA!=null){ oppSum[oB]=(oppSum[oB]||0)+pA; oppCount[oB]=(oppCount[oB]||0)+1; }
-    });
-  });
-  const raw = Object.keys(oppSum).map(oid=>({id:oid, avgOppPPG: oppSum[oid]/oppCount[oid], gamesLeft: oppCount[oid]}));
-  if(!raw.length) return [];
-  const leagueAvg = raw.reduce((a,r)=>a+r.avgOppPPG,0)/raw.length;
-  return raw.map(r=>({id:r.id, avgOppPPG:r.avgOppPPG, gamesLeft:r.gamesLeft, index: leagueAvg ? (r.avgOppPPG/leagueAvg)*100 : 100}))
-    .sort((a,b)=>b.index-a.index);
-}
 
 // ---- Championship Probability (Monte Carlo) ----
 function randNormal(mean, sd){

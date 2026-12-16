@@ -770,22 +770,6 @@ function initAskCard(){
   inp.addEventListener('keydown', e=>{ if(e.key==='Enter') askLeagueRun(); });
 }
 
-// ---- Franchise directory ----
-function renderFranchiseDirectoryHtml(selected){
-  const ids = allOwnerIdsSorted().filter(i=>i!=="rm2");
-  const cs = careerStats();
-  const div = id=>Object.keys(CURRENT_DIVISIONS).find(k=>CURRENT_DIVISIONS[k].includes(id))||"";
-  return `<div class="dir-grid">${ids.map(id=>{
-    const c = cs[id]||{w:0,l:0,titles:0}; const g = c.w+c.l; const past = (typeof teamHistory==="function" ? teamHistory(id) : []).filter(n=>n!==currentTeamName(id));
-    const yrs = Object.keys(SEASONS).filter(y=>(SEASONS[y]||[]).some(s=>s.owner===id)).length;
-    return `<button type="button" class="dir-card${id===selected?" on":""}" onclick="_hubOwnerId='${id}';renderPage();window.scrollTo(0,0)">
-      <span class="dir-dot" style="background:${ownerColor(id)}"></span>
-      <span class="dir-name">${currentTeamName(id)}</span>
-      <span class="dir-owner">${ownerName(id)}${div(id)?` &middot; ${div(id)}`:""}</span>
-      <span class="dir-stats">${c.w}-${c.l}${g?` (${pctFmt(c.w/g)})`:""} &middot; ${c.titles||0} title${(c.titles||0)===1?"":"s"} &middot; ${yrs} season${yrs===1?"":"s"}</span>
-      ${past.length?`<span class="dir-past">Formerly ${past.join(", ")}</span>`:""}
-    </button>`; }).join("")}</div>`;
-}
 // ---- Rivalry flags ----
 let _rivalCache = null;
 function rivalPairs(){

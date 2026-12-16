@@ -284,29 +284,10 @@ let _alm = {q:'', type:'All', sel:null}, _almIdx = null, _almPlayers = null;
 const _almF1 = v=>(+v).toFixed(1);
 const _almOrd = k=>k+(["th","st","nd","rd"][(k%100>10&&k%100<14)?0:Math.min(k%10,4)%4]||"th");
 function almL(type, id, label){ return label; }
-function almPlayerMap(){
-  if(_almPlayers) return _almPlayers;
-  const m = new Map();
-  askPlayerRows().forEach(r=>{ let p = m.get(r.k); if(!p){ p = {k:r.k, n:r.n, pos:r.pos, starts:0, pts:0, rows:0}; m.set(r.k,p); } p.rows++; if(!r.bench){ p.starts++; p.pts+=r.pts; } });
-  return _almPlayers = m;
-}
 function almYears(){ const ys = new Set(Object.keys(SEASONS).map(Number)); const c = currentSeasonInProgressYear(); if(c) ys.add(c); return [...ys].sort((a,b)=>b-a); }
 function almPairGames(a,b){ return allGames().filter(g=>g.oA&&g.oB&&typeof g.sA==='number'&&g.sA!==g.sB&&((g.oA===a&&g.oB===b)||(g.oA===b&&g.oB===a))).sort((x,y)=>x.year-y.year||x.week-y.week); }
 function almTable(heads, rows){ return `<div class="table-wrap"><table class="table-compact"><thead><tr>${heads.map((h,i)=>`<th${i?' class="num-cell"':''}>${h}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="num-cell"':''}>${c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`; }
 
-function almIndex(){
-  if(_almIdx) return _almIdx;
-  const idx = [];
-  allOwnerIdsSorted().filter(i=>i!=='rm2').forEach(id=>idx.push({type:'owner', id, label:currentTeamName(id), sub:ownerName(id)+((typeof TEAM_LOCATIONS!=='undefined'&&TEAM_LOCATIONS[id])?' · '+TEAM_LOCATIONS[id].label:''), key:(currentTeamName(id)+' '+ownerName(id)).toLowerCase()}));
-  almYears().forEach(y=>idx.push({type:'season', id:String(y), label:y+' season', sub:SEASONS[y]?'champion '+(SEASONS[y].find(t=>t.titles>0)||{}).team:'in progress', key:(y+' season').toLowerCase()}));
-  const ids = allOwnerIdsSorted().filter(i=>i!=='rm2');
-  for(let i=0;i<ids.length;i++) for(let j=i+1;j<ids.length;j++){ const a=ids[i], b=ids[j]; if(almPairGames(a,b).length) idx.push({type:'rivalry', id:a+'|'+b, label:currentTeamName(a)+' vs '+currentTeamName(b), sub:'rivalry', key:(currentTeamName(a)+' '+currentTeamName(b)+' rivalry').toLowerCase()}); }
-  TRADES.forEach((t,i)=>{ if(t.teamA==='rm2'||t.teamB==='rm2') return; idx.push({type:'trade', id:String(i), label:`${t.year}: ${currentTeamName(t.teamA)} and ${currentTeamName(t.teamB)}`, sub:'trade', key:(t.year+' trade '+currentTeamName(t.teamA)+' '+currentTeamName(t.teamB)+' '+(t.sentA||[]).concat(t.sentB||[]).join(' ')).toLowerCase()}); });
-  idx.push({type:'record', id:'book', label:'Record book', sub:'single-game and season marks', key:'record book records highs lows'});
-  BYLAWS.forEach((a,i)=>idx.push({type:'rule', id:String(i), label:a.title.replace(/–/g,'-'), sub:'bylaws', key:(a.title+' '+a.items.map(almRuleTxt).join(' ')).toLowerCase()}));
-  almPlayerMap().forEach(p=>{ if(p.starts>=1) idx.push({type:'player', id:p.k, label:p.n, sub:p.pos+' · '+p.starts+' starts', key:p.n.toLowerCase(), w:p.pts}); });
-  return _almIdx = idx;
-}
 
 function almOwner(id){
   const cs = careerStats()[id]||{w:0,l:0,titles:0,years:0,ranks:[]};
@@ -421,38 +402,6 @@ function almEntry(type,id){
     if(type==='trade') return almTrade(id); if(type==='rivalry') return almRivalry(id); if(type==='record') return almRecords(); if(type==='rule') return almRule(id);
   }catch(e){ console.error(e); }
   return null;
-}
-function almEntryHtml(){
-  if(!_alm.sel) return '';
-  const e = almEntry(_alm.sel.type, _alm.sel.id); if(!e) return `<div class="card"><p class="note" style="margin:0">That entry is not available.</p></div>`;
-  const kick = {owner:'Team',player:'Player',season:'Season',trade:'Trade',rivalry:'Rivalry',record:'Records',rule:'Rules'}[_alm.sel.type];
-  return `<div class="card alm-entry" id="almEntry"><div class="alm-kick">${kick}</div><h3 style="margin:2px 0 0">${e.title}</h3><div class="note" style="margin-bottom:8px">${e.sub||''}</div><ul class="alm-facts">${e.facts.map(f=>`<li>${f}</li>`).join('')}</ul>${e.html}</div>`;
-}
-function almResultsHtml(){
-  const q = _alm.q.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean);
-  let list = almIndex().filter(x=>(_alm.type==='All'||x.type===_alm.type) && words.every(w=>x.key.includes(w)));
-  if(!q && _alm.type==='All') list = list.filter(x=>x.type!=='player' && x.type!=='trade' && x.type!=='rivalry');
-  list.sort((a,b)=>(b.w||0)-(a.w||0));
-  const more = list.length>60; list = list.slice(0,60);
-  if(!list.length) return `<p class="note">No entries match.</p>`;
-  const typeName = {owner:'Team',player:'Player',season:'Season',trade:'Trade',rivalry:'Rivalry',record:'Records',rule:'Rules'};
-  return `<div class="alm-list">${list.map(x=>`<a href="#" class="alm-item" data-alm="${x.type}:${String(x.id).replace(/"/g,'&quot;')}"><span class="alm-t">${typeName[x.type]}</span><span class="alm-l">${x.label}</span><span class="alm-s">${x.sub||''}</span></a>`).join('')}</div>${more?'<p class="note">Showing the first 60. Type more of the name to narrow the list.</p>':''}`;
-}
-function almSearch(v){ _alm.q = v; const r = document.getElementById('almRes'); if(r) r.innerHTML = almResultsHtml(); }
-function almType(t){ _alm.type = t; document.querySelectorAll('.alm-chip').forEach(b=>b.classList.toggle('active', b.dataset.t===t)); const r = document.getElementById('almRes'); if(r) r.innerHTML = almResultsHtml(); }
-function almanacOpen(type,id){
-  _alm.sel = {type,id};
-  if(currentPage!=='Almanac'){ currentPage='Almanac'; renderNav(); renderPage(); }
-  else { const h = document.getElementById('almEntryWrap'); if(h) h.innerHTML = almEntryHtml(); }
-  const el = document.getElementById('almEntryWrap'); if(el) el.scrollIntoView({behavior:'smooth', block:'start'});
-}
-function pageAlmanac(){
-  const types = ['All','owner','player','season','trade','rivalry','record','rule'], names = {All:'All',owner:'Teams',player:'Players',season:'Seasons',trade:'Trades',rivalry:'Rivalries',record:'Records',rule:'Rules'};
-  return `<div class="section-title">League Almanac <span class="sub">every team, player, season, trade, rivalry and rule in one place</span></div>
-  <p class="note" style="margin:0 0 8px">Entries are written from the league data and link to each other. Ask the bot the same questions on the Home page.</p>
-  <div class="alm-bar"><input id="almQ" type="search" placeholder="Search a team, player, season, trade or rule" value="${_alm.q.replace(/"/g,'&quot;')}" oninput="almSearch(this.value)" autocomplete="off"><div class="alm-chips">${types.map(t=>`<button type="button" class="alm-chip toggle-btn${_alm.type===t?' active':''}" data-t="${t}" onclick="almType('${t}')">${names[t]}</button>`).join('')}</div></div>
-  <div id="almEntryWrap">${almEntryHtml()}</div>
-  <div id="almRes">${almResultsHtml()}</div>`;
 }
 // ---- bot bridge: a short answer from an Almanac entry, or null ----
 function almanacBotAnswer(raw, t, oneEnt){

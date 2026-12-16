@@ -592,21 +592,6 @@ function homeCoverSlides(){
   if(em.mode==="champ") return [champSlide()].concat(first).slice(0,5);
   return first.slice(0,5);
 }
-function homeStories(){
-  const S = homeSeasonStories(), H = homeHistoryStories(), out = [];
-  const pattern = ['s','s','h','s','s','h','s','s','h','s','h','s','h','s','h'];
-  let si=0, hi=0;
-  pattern.forEach(p=>{ const x = p==='s' ? S[si++] : H[hi++]; if(x) out.push(x); });
-  while(si<S.length) out.push(S[si++]);
-  while(hi<H.length) out.push(H[hi++]);
-  return out;
-}
-function homeStoryHtml(s){
-  return `<a class="hc-story${s.tone==='bad'?' bad':''}" href="${s.href}">
-    ${teamIcon(s.owner,84)}
-    <div><div class="hc-stag">${s.tag}</div><div class="hc-shead">${s.head}</div><div class="hc-sdeck">${s.deck}</div></div>
-  </a>`;
-}
 function homeRecentScores(){
   const L = currentSeasonInProgressYear() || Math.max(...Object.keys(MATCHUPS).map(Number));
   const wks = (MATCHUPS[L]||[]).filter(w=>w.g.some(g=>g[1]>0||g[3]>0)).sort((a,b)=>a.w-b.w);

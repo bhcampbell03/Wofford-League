@@ -552,44 +552,6 @@ function pageDraftTrades(){
   `;
 }
 
-// Points a player scored while actually rostered by a given owner in a given
-// year -- resolved via PLAYER_SCORES team rosters (which already reflect
-// real trade timing) rather than any explicit date math, so a player who's
-// re-traded again later in the same season is automatically only counted
-// for the window they were actually on that roster.
-// Average PPG at each position (K and D/ST excluded, matching this site's
-// existing draft-value convention) across EVERY rostered instance that
-// season -- started or benched, any team -- used as the "replacement level"
-// a traded player's production gets measured against. Pooling every roster
-// slot rather than just starters is deliberate: it's what a typical
-// available player at that position actually produces, not what a good
-// team's starter produces. Cached per year since it's the same for every
-// Raw started points a player scored for a given owner in a given year --
-// resolved via PLAYER_SCORES team rosters (which already reflect real trade
-// timing), so a player who's re-traded again later in the same season is
-// automatically only counted for the window they were actually on that
-// roster. Bench weeks don't count toward points, but ARE counted separately
-// (benchWeeks) -- a player who never got started for you didn't deliver
-// value, but "traded for and never started" is itself worth knowing. Returns
-// week-by-week detail too, for drill-down displays.
-function playerGameLogForOwner(year, ownerId, playerName){
-  const weeks = PLAYER_SCORES[year];
-  if(!weeks) return {pts:0, games:0, byWeek:[], benchWeeks:0};
-  let pts = 0, benchWeeks = 0;
-  const byWeek = [];
-  Object.keys(weeks).map(Number).sort((a,b)=>a-b).forEach(wk=>{
-    const teams = weeks[wk];
-    Object.keys(teams).forEach(teamName=>{
-      if(ownerForTeam(year, teamName) !== ownerId) return;
-      const p = teams[teamName].find(pl=>pl.name===playerName);
-      if(!p || p.pts==null) return;
-      if(p.bench){ benchWeeks++; return; }
-      pts += p.pts;
-      byWeek.push({week:wk, pos:p.pos, pts:p.pts});
-    });
-  });
-  return {pts, games: byWeek.length, byWeek, benchWeeks};
-}
 
 // ===== Trade value, in points above replacement (PAR) =====
 // A trade is judged on what each side actually got from it versus what it
@@ -1422,26 +1384,6 @@ function isOnByeWeek(year, week, playerName){
   return !!(byes && byes[team]===week);
 }
 
-function recentlyInjuredFlag(year, playerName){
-  const weeksData = PLAYER_SCORES[year];
-  if(!weeksData) return false;
-  const weekNums = Object.keys(weeksData).map(Number).sort((a,b)=>a-b);
-  const latestWeek = weekNums[weekNums.length-1];
-  if(latestWeek == null) return false;
-  const idx = buildPlayerSeasonIndex(year)[playerName];
-  if(!idx || !idx.length) return false;
-  const firstAppearance = Math.min(...idx.map(e=>e.week));
-  const evalFrom = Math.max(latestWeek - RECENT_INJURY_WINDOW + 1, firstAppearance);
-  // A bye week is a known, team-wide, one-week absence -- it shouldn't by
-  // itself read as "hurt," so it's dropped out of the window entirely
-  // (neither a played week nor a missed one) rather than counted either way.
-  const evalWeeks = [];
-  for(let w=evalFrom; w<=latestWeek; w++){ if(!isOnByeWeek(year, w, playerName)) evalWeeks.push(w); }
-  const possibleWeeks = evalWeeks.length;
-  if(possibleWeeks < 2) return false; // too new to this season to judge (or it's all byes)
-  const playedWeeks = idx.filter(e=>evalWeeks.includes(e.week) && e.pts>0).length;
-  return (possibleWeeks - playedWeeks) / possibleWeeks >= 0.5;
-}
 
 // Is this player's current bench spot explained by availability rather than
 // quality? True when, in the latest week on file, they are (a) in an IR slot,
@@ -1452,26 +1394,6 @@ function recentlyInjuredFlag(year, playerName){
 // these should read as "a lesser bench piece" in the value math. A benched
 // player who simply scored points (a healthy bench choice) is NOT exempt.
 let _latestRowByName = null;
-function latestWeekRowFor(name){
-  if(!_latestRowByName){
-    _latestRowByName = {};
-    const year = Math.max(...Object.keys(PLAYER_SCORES).map(Number));
-    const weeks = PLAYER_SCORES[year] || {};
-    const latest = Math.max(...Object.keys(weeks).map(Number));
-    Object.values(weeks[latest] || {}).forEach(roster=>{
-      roster.forEach(pl=>{ _latestRowByName[pl.name] = {...pl, year, week:latest}; });
-    });
-  }
-  return _latestRowByName[name] || null;
-}
-function benchIsAvailabilityDriven(name){
-  const row = latestWeekRowFor(name);
-  if(!row) return false;
-  if(row.slotId===21) return true;                     // IR slot
-  if(isOnByeWeek(row.year, row.week, name)) return true; // NFL bye
-  if(row.bench && row.pts===0) return true;            // did not play (out/inactive)
-  return recentlyInjuredFlag(row.year, name);
-}
 
 // `asOfYear`, when given, freezes this at "as the market stood at the end
 // of that season" (used to grade a past draft class by what it was worth
@@ -1486,87 +1408,17 @@ function tradeCalcSiteValue(name, pos, asOfYear){
   return Math.max(10, Math.round(100 * (1 + scarcity*weighted) * 10) / 10);
 }
 
-// {value, rank}. `bench` (true if this player is on the owner's current
-// bench, not their starting lineup) applies TRADE_CALC_BENCH_DISCOUNT --
-// unless recentlyInjuredFlag says they're out hurt, in which case the
-// discount is skipped and they're valued at their full, healthy rate.
-function tradeCalcPlayerValueInfo(name, pos, bench){
-  let value = tradeCalcSiteValue(name, pos);
-  if(bench){
-    if(!benchIsAvailabilityDriven(name)) value = Math.max(10, Math.round(value * TRADE_CALC_BENCH_DISCOUNT * 10) / 10);
-  }
-  const {rankByName} = leaguePositionRanking(pos);
-  return {value, rank: rankByName[name] || null};
-}
 
-function tradeCalcPlayerValue(name, pos, bench){
-  return tradeCalcPlayerValueInfo(name,pos,bench).value;
-}
 
-// This season's roster for one owner, trade-calculator-eligible positions
-// only (no K/D-ST -- see note above).
-function tradeCalcRoster(ownerId){
-  const year = Math.max(...Object.keys(PLAYER_SCORES).map(Number));
-  const rosters = currentRosterByOwner(year);
-  const r = rosters.find(x=>x.owner===ownerId);
-  if(!r) return [];
-  return [...r.starters, ...r.bench].filter(p=>p.pos!=="K" && p.pos!=="D/ST").sort((a,b)=>tradeCalcPlayerValue(b.name,b.pos,b.bench)-tradeCalcPlayerValue(a.name,a.pos,a.bench));
-}
 
-// One team's depth at a position, in Site Model terms: every rostered
-// player there with their current value, sorted best to worst. Surplus and
-// Need (below) are both read off this.
-function teamPositionDepth(ownerId, pos){
-  return tradeCalcRoster(ownerId)
-    .filter(p=>p.pos===pos)
-    .map(p=>({name:p.name, bench:p.bench, value:tradeCalcPlayerValue(p.name,p.pos,p.bench)}))
-    .sort((a,b)=>b.value-a.value);
-}
 
 // A real trade-away surplus isn't just "has a good player" -- it's having
 // MORE above-average pieces at a position than a team needs to start one,
 // so every additional above-100 player beyond the first is genuine excess.
 // This sums how far above 100 each of those extra pieces sits.
 const TRADE_CALC_SURPLUS_THRESHOLD = 30; // roughly one extra above-average piece's worth
-function teamPositionSurplusValue(ownerId, pos){
-  const depth = teamPositionDepth(ownerId, pos);
-  return depth.filter(p=>p.value>100).slice(1).reduce((a,p)=>a+(p.value-100),0);
-}
 
-// {pos, depth, surplusValue, label}: "Surplus" (real depth beyond one
-// above-average starter), "Need" (not even one player priced above the
-// 100.0 baseline), or "Even" (one solid piece, no extra depth either way).
-function teamPositionReport(ownerId, pos){
-  const depth = teamPositionDepth(ownerId, pos);
-  const surplusValue = teamPositionSurplusValue(ownerId, pos);
-  const bestValue = depth.length ? depth[0].value : 0;
-  const label = surplusValue>=TRADE_CALC_SURPLUS_THRESHOLD ? "Surplus" : (bestValue<100 ? "Need" : "Even");
-  return {pos, depth, surplusValue, bestValue, label};
-}
 
-function renderPositionSurplusReportHtml(){
-  const owners = allOwnerIdsSorted().filter(id=>id!=="rm2");
-  const positions = ["QB","RB","WR","TE"];
-  const rows = owners.map(id=>({owner:id, byPos: positions.map(pos=>teamPositionReport(id,pos))}));
-  return `
-    <div class="table-wrap">
-    <table class="sortable">
-      <thead><tr><th>Team</th>${positions.map(p=>`<th class="num-cell">${p}</th>`).join("")}</tr></thead>
-      <tbody>
-        ${rows.map(r=>`<tr>
-          <td class="team-name">${currentTeamName(r.owner)}</td>
-          ${r.byPos.map(info=>{
-            const cls = info.label==="Surplus" ? "luck-pos" : (info.label==="Need" ? "luck-neg" : "");
-            const aboveAvgCount = info.depth.filter(p=>p.value>100).length;
-            const title = `${aboveAvgCount} above-average ${info.pos}${aboveAvgCount===1?'':'s'} &middot; best ${info.bestValue.toFixed(1)}`;
-            return `<td class="num-cell ${cls}" title="${title.replace(/&middot;/,'-')}">${info.label}</td>`;
-          }).join("")}
-        </tr>`).join("")}
-      </tbody>
-    </table>
-    </div>
-  `;
-}
 
 let _wvYear = null;
 

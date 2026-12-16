@@ -11,34 +11,6 @@ function lgxOwner(year,id){
 function lgxLabel(year,id){ const o = lgxOwner(year,id); const t = (LGX[year]&&LGX[year].teams&&LGX[year].teams[id])||{}; return lgxEsc(o ? currentTeamName(o) : (t.name||('Team '+id))); }
 function lgxSec(id,title,sub,icon){ return `<div id="${id}" class="section-title" style="margin-top:24px;">${icon?iconSvg(icon):''}${title} <span class="sub">${sub||''}</span></div>`; }
 
-// Starters who are hurt or on bye in the week now being played, from the roster snapshot saved on each refresh.
-function injuryByeHtml(year){
-  const b = LGX[year]; if(!b || !b.rosters) return '';
-  const wks = Object.keys(b.rosters).map(Number).sort((x,y)=>y-x); if(!wks.length) return '';
-  const w = wks[0], snap = b.rosters[w], byes = b.byes||{};
-  if((MATCHUPS[year]||[]).some(x=>x.w===w)) return '';                       // that week is already final: the snapshot is out of date
-  const SEV = {OUT:3,INJURY_RESERVE:3,SUSPENSION:3,DOUBTFUL:2,QUESTIONABLE:1};
-  const LAB = {OUT:'OUT',INJURY_RESERVE:'IR',SUSPENSION:'SUSP',DOUBTFUL:'DOUBTFUL',QUESTIONABLE:'QUESTIONABLE'};
-  const rows = Object.keys(snap).map(id=>{
-    const starters = snap[id].filter(p=>!p.bench);
-    const now = [], nextBye = [];
-    let score = 0;
-    starters.forEach(p=>{
-      if(byes[p.pro]===w){ now.push(`${lgxEsc(p.n)} <span class="note">${p.pos} &middot; BYE</span>`); score += 3; }
-      else if(p.inj && SEV[p.inj]){ now.push(`${lgxEsc(p.n)} <span class="note">${p.pos} &middot; ${LAB[p.inj]||p.inj}</span>`); score += SEV[p.inj]; }
-      if(byes[p.pro]===w+1) nextBye.push(`${lgxEsc(p.n)} <span class="note">${p.pos}</span>`);
-    });
-    return {id,now,nextBye,score};
-  }).sort((a,b)=>b.score-a.score);
-  const issues = rows.filter(r=>r.now.length), clean = rows.filter(r=>!r.now.length);
-  const nb = rows.filter(r=>r.nextBye.length);
-  const body = issues.length ? `<div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th>Starters at risk this week</th></tr></thead><tbody>${issues.map(r=>`<tr><td>${lgxLabel(year,r.id)}</td><td>${r.now.join('<br>')}</td></tr>`).join('')}</tbody></table></div>` : `<p class="note" style="margin:0">No starter is hurt or on bye this week.</p>`;
-  const extra = [
-    clean.length && issues.length ? `<p class="note" style="margin:8px 0 0">Clean lineups: ${clean.map(r=>lgxLabel(year,r.id)).join(', ')}.</p>` : '',
-    nb.length ? `<p class="note" style="margin:6px 0 0">Starters on bye in week ${w+1}: ${nb.map(r=>`${lgxLabel(year,r.id)} (${r.nextBye.join(', ')})`).join('; ')}.</p>` : ''
-  ].join('');
-  return lgxSec('jump-cs-injuries','Injury &amp; Bye Report',`week ${w} &middot; as of ${exDate(b.asOf)}`,'target') + `<div class="card" style="padding:12px 16px">${body}${extra}<p class="note" style="margin:8px 0 0">Injury status is ESPN's at the time of the last refresh. Check it again before kickoff.</p></div>`;
-}
 
 // ESPN's projection for each lineup next to what it scored, every week on file.
 function projAccuracyData(year){
@@ -147,34 +119,6 @@ function rosterConstructionHtml(year){
     <div class="mixrows">${sorted.map(o=>`<div class="mixrow"><div class="mixname">${currentTeamName(o)}</div>${mixBarHtml(d.poss.map(p=>({k:p,v:d.by[o].pos[p]||0,c:C[p]||'#999'})), d.by[o].tot)}<div class="mixnum">${Math.round(d.by[o].tot)}</div></div>`).join('')}</div></div>`;
 }
 
-// Draft value two ways: against ESPN's average draft position, and by season points over a replacement-level player.
-function draftValueData(year){
-  const pre = EXTRAS.pre && EXTRAS.pre[year]; const dr = DRAFTS[year];
-  if(!pre || !pre.players || !dr || !dr.picks) return null;
-  const idx = {}; pre.players.forEach(p=>{ idx[_nnm(p.n)] = p; });
-  const byPos = {}; pre.players.forEach(p=>{ if(p.pts!=null) (byPos[p.pos]=byPos[p.pos]||[]).push(p.pts); });
-  const slots = {QB:12,RB:30,WR:30,TE:12,K:12,'D/ST':12,DST:12};
-  const repl = {}; Object.keys(byPos).forEach(pos=>{ const a = byPos[pos].sort((x,y)=>y-x); const n = slots[pos]||12; repl[pos] = a[Math.min(n,a.length)-1]; });
-  const nTeams = (dr.order||[]).length || 12; const out = {};
-  dr.picks.forEach(pk=>{ const o = pk.teamOwner; if(!o||o==='rm2') return; const pl = idx[_nnm(pk.player)]; if(!pl) return;
-    const overall = (pk.round-1)*nTeams+pk.pick; const r = out[o] = out[o]||{n:0,adpN:0,adpGain:0,par:0,best:null,worst:null};
-    r.n++;
-    if(pl.adp!=null && pl.adp<900){ r.adpN++; r.adpGain += overall - pl.adp; }
-    if(pl.pts!=null && repl[pl.pos]!=null){ const par = pl.pts - repl[pl.pos]; r.par += par; const rec={name:pk.player,par,round:pk.round};
-      if(!r.best||par>r.best.par) r.best=rec; if(!r.worst||par<r.worst.par) r.worst=rec; }
-  });
-  return out;
-}
-function draftValueHtml(year){
-  const d = draftValueData(year); if(!d) return '';
-  const owners = Object.keys(d).filter(o=>d[o].n>=6); if(owners.length<6) return '';
-  const rows = owners.sort((a,b)=>d[b].par-d[a].par);
-  const sg = n=>(n>=0?'+':'')+n.toFixed(0);
-  return lgxSec('jump-cs-draftval','Draft Value',`${year} class, two ways`,'draft') +
-    `<div class="card" style="padding:12px 16px"><div class="table-wrap"><table class="sortable table-compact"><thead><tr><th>Team</th><th class="num-cell" data-tip="Sum of (pick number minus ESPN's average draft position) over the owner's picks. Positive means players went later than ESPN expected.">Draft-day value vs ADP</th><th class="num-cell" data-tip="Season points minus the points of a replacement-level player at the same position (12th QB, TE, K, D/ST; 30th RB, WR), summed over every pick.">Season pts over replacement</th><th>Best pick</th><th>Worst pick</th></tr></thead><tbody>
-    ${rows.map(o=>`<tr><td>${currentTeamName(o)}</td><td class="num-cell ${d[o].adpGain>=0?'luck-pos':'luck-neg'}">${d[o].adpN?sg(d[o].adpGain):'&mdash;'}</td><td class="num-cell ${d[o].par>=0?'luck-pos':'luck-neg'}">${sg(d[o].par)}</td><td>${d[o].best?`${lgxEsc(d[o].best.name)} <span class="note">(${sg(d[o].best.par)})</span>`:'&mdash;'}</td><td>${d[o].worst?`${lgxEsc(d[o].worst.name)} <span class="note">(${sg(d[o].worst.par)})</span>`:'&mdash;'}</td></tr>`).join('')}
-    </tbody></table></div><p class="note" style="margin:8px 0 0">ADP is FantasyPros' preseason average draft position where loaded; season totals come from ESPN's player pool. Both views cover the ${year} draft only, because ESPN keeps average draft position for the current season.</p></div>`;
-}
 
 // Biggest beats and misses against ESPN's projection, single team-games.
 function projBeatersHtml(year){
@@ -205,6 +149,7 @@ function storylinesData(){
   const wks = (MATCHUPS[year]||[]).filter(w=>!w.playoff).slice().sort((a,b)=>a.w-b.w);
   if(wks.length<3) return {year, items:[]};
   const nm = id=>currentTeamName(id), f1 = v=>v.toFixed(1);
+  const poss = n=>/s$/i.test(n) ? n+"'" : n+"'s";
   const res = {}, items = [];
   const push = (tag, text, weight)=>items.push({tag, text, weight});
   wks.forEach(wk=>wk.g.forEach(([tA,sA,tB,sB])=>{
@@ -258,6 +203,32 @@ function storylinesData(){
       if(n>=3) push('Rivalry', `${nm(who)} has beaten ${nm(who===a?b:a)} ${n} straight times and they meet in week ${next.w}.`, n*0.9);
     });
   }
+  // last week: scores that lost in the top three, and wins with a bottom-three score
+  if(lastG.length>=6){
+    const ranked = []; lastG.forEach(g=>{ ranked.push({t:g[0], s:g[1], won:g[1]>g[3], opp:g[3]}); ranked.push({t:g[2], s:g[3], won:g[3]>g[1], opp:g[1]}); });
+    ranked.sort((x,y)=>y.s-x.s);
+    ranked.slice(0,3).forEach((r,i)=>{ if(!r.won) push('Tough beat', `${nm(ownerForTeam(year,r.t))} had the No. ${i+1} score of week ${lastW}, ${f1(r.s)}, and still lost to a ${f1(r.opp)}.`, 3.2); });
+    const n = ranked.length;
+    ranked.slice(n-3).forEach((r,i)=>{ if(r.won) push('Steal', `${nm(ownerForTeam(year,r.t))} won week ${lastW} with ${f1(r.s)}, the No. ${n-(n-3+i)} lowest score of the week.`, 2.6); });
+  }
+  // points race: the gap at the top of the scoring table
+  { const pf = owners.map(o=>[o, res[o].reduce((x,r)=>x+r.s,0)]).sort((x,y)=>y[1]-x[1]);
+    if(pf.length>=2){ const gap = pf[0][1]-pf[1][1];
+      push('Points race', gap<40 ? `${nm(pf[0][0])} leads the league in points by just ${f1(gap)} over ${nm(pf[1][0])}.` : `${nm(pf[0][0])} leads the league in points by ${f1(gap)} over ${nm(pf[1][0])}.`, gap<40?2.8:1.8); } }
+  // swings: the most and least predictable scorers this season
+  { const sdOf = o=>{ const a = res[o].map(r=>r.s), m = a.reduce((x,y)=>x+y,0)/a.length; return Math.sqrt(a.reduce((x,y)=>x+(y-m)*(y-m),0)/a.length); };
+    const sd = owners.filter(o=>res[o].length>=8).map(o=>[o, sdOf(o)]).sort((x,y)=>y[1]-x[1]);
+    if(sd.length>=4){ push('Boom or bust', `${nm(sd[0][0])} is the league's streakiest scorer, with a typical swing of ${f1(sd[0][1])} points a week.`, 1.9);
+      push('Steady', `${nm(sd[sd.length-1][0])} is the league's steadiest scorer, swinging only ${f1(sd[sd.length-1][1])} points a week.`, 1.7); } }
+  // one player carrying a lineup, and a bench that cost a team
+  { const wkRows = (typeof PLAYER_SCORES!=='undefined' && PLAYER_SCORES[year] && PLAYER_SCORES[year][lastW]) || null;
+    if(wkRows) Object.keys(wkRows).forEach(team=>{ const o = ownerForTeam(year,team); if(!o||o==='rm2') return;
+      const rows = wkRows[team]||[], st = rows.filter(r=>!r.bench&&r.slotId!==20&&r.slotId!==21&&r.pts!=null), bn = rows.filter(r=>r.bench&&r.slotId!==21&&r.pts!=null);
+      const tot = st.reduce((x,r)=>x+r.pts,0); if(!st.length||tot<=0) return;
+      const top = st.slice().sort((x,y)=>y.pts-x.pts)[0];
+      if(top.pts/tot>=0.3 && top.pts>=35) push('Carried', `${top.name} produced ${Math.round(100*top.pts/tot)}% of ${poss(nm(o))} week ${lastW} score, ${f1(top.pts)} of ${f1(tot)}.`, 2.4);
+      bn.forEach(b=>{ const peer = st.filter(r=>r.pos===b.pos).sort((x,y)=>x.pts-y.pts)[0]; if(peer && b.pos!=='K' && b.pos!=='D/ST' && b.pts-peer.pts>=18) push('Bench regret', `${nm(o)} left ${b.name} (${f1(b.pts)}) on the bench in week ${lastW} while ${peer.name} scored ${f1(peer.pts)}.`, 2.5); });
+    }); }
   items.sort((a,b)=>b.weight-a.weight);
   return {year, week:lastW, items};
 }
@@ -341,16 +312,6 @@ function rivalryExtrasHtml(a,b){
   return `<div class="grid cols-2" style="margin-top:10px;align-items:start">${trHtml}${poHtml}</div>`;
 }
 
-// ESPN's own view of each team: logo, owner name, division, record, seed.
-function teamDirectoryHtml(year){
-  const b = LGX[year]; if(!b || !b.teams) return '';
-  const rows = Object.keys(b.teams).map(id=>({id,...b.teams[id]})).sort((x,y)=>(y.record.w-x.record.w)||(y.record.pf-x.record.pf));
-  if(!rows.length) return '';
-  return lgxSec('jump-cs-teams','Team Directory',`as ESPN lists the league &middot; ${exDate(b.asOf)}`,'target') +
-    `<div class="card" style="padding:12px 16px"><div class="table-wrap"><table class="sortable table-compact"><thead><tr><th></th><th>Team</th><th>ESPN owner name</th><th>Division</th><th class="num-cell">Record</th><th class="num-cell">PF</th><th class="num-cell">PA</th><th class="num-cell">Seed</th></tr></thead><tbody>
-    ${rows.map(t=>`<tr><td style="width:30px">${t.logo?`<img src="${lgxEsc(t.logo)}" alt="" width="22" height="22" loading="lazy" referrerpolicy="no-referrer" style="border-radius:50%;object-fit:cover;vertical-align:middle" onerror="this.style.display='none'">`:''}</td><td>${lgxLabel(year,t.id)}${lgxEsc(t.name)!==lgxLabel(year,t.id)?` <span class="note">(ESPN: ${lgxEsc(t.name)})</span>`:''}</td><td>${lgxEsc((t.owners||[]).filter(n=>!/^espnfan/i.test(n)).join(', '))||'&mdash;'}</td><td>${lgxEsc(t.division)||'&mdash;'}</td><td class="num-cell">${t.record.w}-${t.record.l}${t.record.t?'-'+t.record.t:''}</td><td class="num-cell">${t.record.pf==null?'&mdash;':t.record.pf.toFixed(1)}</td><td class="num-cell">${t.record.pa==null?'&mdash;':t.record.pa.toFixed(1)}</td><td class="num-cell">${t.seed||'&mdash;'}</td></tr>`).join('')}
-    </tbody></table></div></div>`;
-}
 
 // The winners' bracket as ESPN has it: seeds, scores, winners, byes.
 function playoffBracketHtml(year){

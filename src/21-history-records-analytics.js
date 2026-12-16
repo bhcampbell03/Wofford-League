@@ -160,24 +160,6 @@ function playoffPodium(year){
   return out.every(Boolean) ? out : fallback;
 }
 
-// The same podium visual the Home page's Year-by-Year Podium uses, reused
-// here for a single season's final standings inside its History recap card.
-function renderSeasonPodiumHtml(roster){
-  const [first,second,third] = roster;
-  if(!first || !second || !third) return '';
-  return `
-    <div class="podium-bars" style="margin:12px 0 4px;">
-      <div class="podium-col"><div class="podium-bar p2">2</div></div>
-      <div class="podium-col"><div class="podium-bar p1">1</div></div>
-      <div class="podium-col"><div class="podium-bar p3">3</div></div>
-    </div>
-    <div class="podium-bars" style="height:auto;margin-bottom:16px;">
-      <div class="podium-col" style="height:auto"><div class="podium-name">${second.team}</div></div>
-      <div class="podium-col" style="height:auto"><div class="podium-name"><b>${first.team}</b></div></div>
-      <div class="podium-col" style="height:auto"><div class="podium-name">${third.team}</div></div>
-    </div>
-  `;
-}
 
 function fmtPts(n){ return n.toLocaleString('en-US',{minimumFractionDigits:1,maximumFractionDigits:1}); }
 // ===================== QUEUE PACK 1: waiver value, worst beats, dynasty, franchise grades v2 =====================
@@ -1009,24 +991,6 @@ const STATS_LAB_METRICS = {
     get:(id,year)=>{ const row = computePowerRankingsV2(year).find(r=>r.owner===id); return row ? row.powerScore : null; } }
 };
 
-// Single-season Stats Lab view: a percentile-rank strip in the same visual
-// language as the Franchise page's Percentile Rankings (blue-to-red track,
-// Baseball-Savant style) -- one row per team, sorted best to worst, with the
-// percentile computed among whichever teams are currently selected.
-function buildStatsLabPercentileRows(teamIds, year, metricKey){
-  const metric = STATS_LAB_METRICS[metricKey];
-  const vals = teamIds.map(id=>({id, v: metric.get(id,year)})).filter(r=>r.v!=null);
-  if(!vals.length) return [];
-  const sorted = vals.map(r=>r.v).slice().sort((a,b)=>a-b);
-  const n = sorted.length;
-  return vals.map(r=>{
-    const rankAsc = sorted.indexOf(r.v);
-    let pct = n>1 ? Math.round((rankAsc/(n-1))*100) : 50;
-    if(!metric.higherBetter) pct = 100-pct;
-    pct = Math.max(1, Math.min(99, pct));
-    return {label: currentTeamName(r.id), percentile:pct, display: metric.format(r.v), _raw:r.v};
-  }).sort((a,b)=>b._raw-a._raw);
-}
 
 // Shared percentile-among-the-selected-set helper -- every Stats Lab display
 // below ranks teams against only the teams currently picked (not the full
