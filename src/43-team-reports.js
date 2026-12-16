@@ -331,18 +331,8 @@ function pageTeamHub(selectedId){
   const firstYear = seasons.length ? Math.min(...seasons.map(s=>s.year)) : "";
 
   const reportHtml = `
-    <div id="jump-th-report" class="section-title" style="margin-top:28px;">${iconSvg('careerReport')}Career Report <span class="sub">export or print the report</span></div>
-    <div class="view-toggle no-print" style="margin-bottom:16px">
-      <button type="button" id="reportViewBtn" class="toggle-btn active">Full Report</button>
-      <button type="button" id="exportReportBtn" class="toggle-btn">Export / Print</button>
-    </div>
-
     <div id="reportView">
     <div class="report-card">
-      <div class="report-head">
-        <div class="rname">${currentTeamName(id)}</div>
-        <div class="rteam">${ownerName(id)}${past.length?' &middot; formerly '+past.join(', '):''}</div>
-      </div>
       <div class="report-body">
         <div class="report-stat-row">
           <div class="report-stat"><div class="v">${cs.w}-${cs.l}</div><div class="l">Career record</div></div>
@@ -394,6 +384,7 @@ function pageTeamHub(selectedId){
     </div>
   `;
 
+  window._careerExtras = window._careerExtras || {}; window._careerExtras[id] = reportHtml;
   const historyHtml = `
     <div id="jump-th-draft" class="section-title" style="margin-top:28px;">${iconSvg('draft')}Draft History <span class="sub">click to expand</span></div>
     <details class="th-collapse"><summary>Show draft picks</summary>${franchiseDraftHistoryHtml(id)}</details>
@@ -441,7 +432,6 @@ function pageTeamHub(selectedId){
       ...(trophyCaseHtml ? [{id:'jump-th-trophies', label:'Trophy Case'}] : []),
       {id:'jump-th-timeline', label:'Rank Over Time'},
       {id:'jump-th-percentiles', label:'Percentiles'},
-      {id:'jump-th-report', label:'Career Report'},
       {id:'jump-th-draft', label:'Draft History'},
       {id:'jump-th-trades', label:'Trade History'},
       {id:'jump-th-profile', label:'Profile'}
@@ -453,7 +443,6 @@ function pageTeamHub(selectedId){
     ${trophyCaseHtml}
     ${timelineHtml}
     ${percentileHtml}
-    ${reportHtml}
     ${ownerProfileHtml(id)}
     ${historyHtml}
     ${profileHtml}

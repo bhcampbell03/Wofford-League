@@ -287,7 +287,7 @@ function dynastyHtml(){
   return `<div id="jump-dynasty" class="section-title" style="margin-top:32px">${iconSvg('timeline')}Dynasty Tracker <span class="sub">playoff streaks and title droughts, ${FINAL_YEARS}</span></div>
   <div class="card" style="padding:12px 16px">
     <p style="margin:0 0 8px">${streak.cur>0?`<b>${currentTeamName(streak.id)}</b> has the longest active playoff run at ${streak.cur} season${streak.cur>1?'s':''}. `:''}${drought?`<b>${currentTeamName(drought.id)}</b> last won a title in ${drought.lastTitle}, ${drought.drought===0?'the most recent season':drought.drought+' season'+(drought.drought>1?'s':'')+' ago'}. `:''}${never.length?`${never.length} team${never.length>1?'s have':' has'} played every season without a title.`:''}</p>
-    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Titles</th><th class="num-cell">Last title</th><th class="num-cell">Drought</th><th class="num-cell">Active streak</th><th class="num-cell">Longest streak</th><th class="num-cell">Playoffs</th><th>${years.join(' ')}</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Titles</th><th class="num-cell">Last title</th><th class="num-cell">Drought</th><th class="num-cell">Active streak</th><th class="num-cell">Longest streak</th><th class="num-cell">Playoffs</th><th><span class="dy-strip">${years.map(y=>`<span class="dy dy-h">${y}</span>`).join('')}</span></th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="note" style="margin:8px 0 0">&#127942; champion &nbsp; &#9679; playoffs &nbsp; &#9675; missed &nbsp; &#9660; last place. Completed seasons only; ${currentSeasonInProgressYear()||'the current season'} joins once it ends.</p>
   </div>`;
 }
@@ -367,7 +367,6 @@ function pageHistory(){
     </div>
     <p class="note" style="margin-top:6px">**Bench Left is career total points left on the bench, ${DATA_YEARS} only (see the Records &amp; Awards page for the full explanation and per-week rate).${currentSeasonInProgressYear()?` Grade, Titles, Avg. finish, and Avg. PF/PA are season-final stats and don't include ${currentSeasonInProgressYear()} until it's complete.`:''}</p>
 
-    ${pointsSourceHtml()}
     <div class="section-title" style="margin-top:32px">${iconSvg('timeline')}League History Timeline <span class="sub">champions, franchise changes, and all-time records</span></div>
     ${renderTimelineHtml()}
 
@@ -1828,6 +1827,8 @@ function pageAnalytics(){
     ${extrasSectionsHtml2()}
 
     ${healthSectionsHtml()}
+
+    ${pointsSourceHtml()}
 
     ${renderLeaderboardsSectionHtml()}
 

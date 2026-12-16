@@ -18,9 +18,23 @@ function tscEvidence(id, y){
   try{ const b = benchPointsLeftByOwner([y]).find(r=>r.owner===id); if(b && b.optimal>0) ev.lineup = `Started ${(100*b.actual/b.optimal).toFixed(1)}% of the best possible lineup, ${(b.optimal-b.actual).toFixed(0)} points left on the bench`; }catch(e){}
   return ev;
 }
+function tscEvidenceCareer(id){
+  const ys = fgYears().filter(y=>fgGrades(y).byId[id]), ev = {}; if(!ys.length) return ev;
+  const ts = ys.map(y=>(SEASONS[y]||[]).find(x=>x.owner===id)).filter(Boolean);
+  if(ts.length){ const w = ts.reduce((a,t)=>a+t.w,0), l = ts.reduce((a,t)=>a+t.l,0), av = ts.reduce((a,t)=>a+t.rank,0)/ts.length;
+    ev.results = `${w}&ndash;${l} across ${ts.length} finished seasons, average finish ${av.toFixed(1)}`;
+    const pfs = ys.map(y=>fgPlayoffFlags(y,id)).filter(Boolean); ev.playoffs = `${pfs.filter(f=>f.made).length} playoff trips in ${pfs.length} seasons, ${pfs.filter(f=>f.title).length} title${pfs.filter(f=>f.title).length===1?'':'s'}`;
+    const g = w+l, pf = ts.reduce((a,t)=>a+(t.pf||0),0); if(g) ev.scoring = `${(pf/g).toFixed(1)} per game over ${ts.length} seasons`; }
+  try{ let n = 0, tot = 0; ys.forEach(y=>{ (adpValueRows(y)||[]).filter(r=>r.owner===id).forEach(r=>{ n++; tot += r.jump; }); }); if(n) ev.drafting = `Average ADP jump ${tot/n>=0?'+':''}${(tot/n).toFixed(1)} spots across ${n} picks`; }catch(e){}
+  try{ let n = 0, net = 0; ys.forEach(y=>waiverValues().filter(r=>r.year===y&&r.owner===id).forEach(r=>{ n++; net += r.net; })); if(n) ev.waivers = `${n} claims, ${net>=0?'+':''}${net.toFixed(0)} net points above what was dropped`; }catch(e){}
+  try{ let n = 0, net = 0; TRADES.filter(x=>x.teamA===id||x.teamB===id).forEach(x=>{ const r = gradeTradeByPoints(x); if(!r) return; net += x.teamA===id ? r.aNet : r.bNet; n++; }); ev.trades = n ? `${n} trade${n>1?'s':''}, ${net>=0?'+':''}${net.toFixed(0)} net points since the deals` : 'No trades'; }catch(e){}
+  try{ const b = benchPointsLeftByOwner(ys).find(r=>r.owner===id); if(b && b.optimal>0) ev.lineup = `Started ${(100*b.actual/b.optimal).toFixed(1)}% of the best possible lineup, ${(b.optimal-b.actual).toFixed(0)} points left on the bench`; }catch(e){}
+  return ev;
+}
 function tscHtml(id, y){
+  const career = y==='career';
   const g = fgGrades(y), me = g.byId[id]; if(!me) return '<p class="note">No grade for this season.</p>';
-  const ev = tscEvidence(id, y), lk = tscLuckGrades(y)[id], hue = s=>Math.max(0, Math.min(120, (s-55)*2.4));
+  const ev = career ? tscEvidenceCareer(id) : tscEvidence(id, y), lk = career ? null : tscLuckGrades(y)[id], hue = s=>Math.max(0, Math.min(120, (s-55)*2.4));
   const rows = me.parts.map(p=>({label:p.label, score:p.score, letter:p.letter, rank:p.rank, of:p.of, text:ev[p.key]||''}));
   if(lk){ const wk = lk.luck; rows.push({label:'Luck', score:lk.score, letter:letterGrade(lk.score), rank:lk.rank, of:lk.of, text:`${wk>=0?'+':''}${wk.toFixed(1)} wins against expectation (not part of the overall grade)`}); }
   const bar = r=>`<div style="height:6px;background:var(--panel2);border-radius:3px;min-width:70px"><div style="height:6px;border-radius:3px;width:${Math.round((r.score-45)/55*100)}%;background:hsl(${hue(r.score)} 55% 42%)"></div></div>`;
@@ -29,16 +43,16 @@ function tscHtml(id, y){
   return `<div class="card" style="padding:12px 14px">
     <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px">
       <div class="fg-badge" style="background:hsl(${hue(me.score)} 55% 38%);width:46px;height:46px;font-size:22px">${me.letter}</div>
-      <div><div style="font-weight:700">${y} season grade ${me.score.toFixed(1)}</div><div class="note">${fgOrd(me.rank)} of ${me.of} teams. ${me.why}</div></div>${trend}
+      <div><div style="font-weight:700">${career?'Career':y+' season'} grade ${me.score.toFixed(1)}</div><div class="note">${fgOrd(me.rank)} of ${me.of} teams. ${me.why}</div></div>${trend}
     </div>
-    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Area</th><th>Grade</th><th></th><th>Rank</th><th>What it came from</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${r.label}</b></td><td class="num-cell">${r.letter}</td><td>${bar(r)}</td><td class="num-cell">${r.rank}/${r.of}</td><td class="note" style="font-size:12px">${r.text}</td></tr>`).join('')}</tbody></table></div></div>`;
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Area</th><th>Grade</th><th></th><th>Rank</th><th>What it came from</th></tr></thead><tbody>${rows.map(r=>`<tr><td><b>${r.label}</b></td><td class="num-cell">${r.letter}</td><td>${bar(r)}</td><td class="num-cell">${r.rank}/${r.of}</td><td class="note" style="font-size:12px">${r.text}</td></tr>`).join('')}</tbody></table></div></div>${career && window._careerExtras && window._careerExtras[id] ? `<div style="margin-top:14px">${window._careerExtras[id]}</div>` : ''}`;
 }
-function tscSet(id, y){ _tscYear[id] = +y; const w = document.getElementById('tscWrap'); if(w) w.innerHTML = tscHtml(id, +y); document.querySelectorAll('#tscToggle .toggle-btn').forEach(b=>b.classList.toggle('active', b.dataset.v===String(y))); }
+function tscSet(id, y){ y = y==='career' ? 'career' : +y; _tscYear[id] = y; const w = document.getElementById('tscWrap'); if(w) w.innerHTML = tscHtml(id, y); document.querySelectorAll('#tscToggle .toggle-btn').forEach(b=>b.classList.toggle('active', b.dataset.v===String(y))); }
 function seasonCardSectionHtml(id){
   const ys = fgYears().filter(y=>fgGrades(y).byId[id]).sort((a,b)=>b-a); if(!ys.length) return '';
-  const y0 = _tscYear[id] && ys.includes(_tscYear[id]) ? _tscYear[id] : ys[0];
-  return `<div id="jump-th-seasoncard" class="section-title" style="margin-top:28px">${iconSvg('grade')}Season Report Card <span class="sub">every area graded against the league, one season at a time</span></div>
-    <div class="view-toggle" id="tscToggle" style="margin-bottom:10px">${ys.map(y=>`<button type="button" class="toggle-btn${y===y0?' active':''}" data-v="${y}" onclick="tscSet('${id}',${y})">${y}</button>`).join('')}</div>
+  const y0 = _tscYear[id]==='career' ? 'career' : (_tscYear[id] && ys.includes(_tscYear[id]) ? _tscYear[id] : ys[0]);
+  return `<div id="jump-th-seasoncard" class="section-title" style="margin-top:28px">${iconSvg('grade')}Season Report Card <span class="sub">every area graded against the league, by season or across the whole career</span></div>
+    <div class="view-toggle" id="tscToggle" style="margin-bottom:10px"><button type="button" class="toggle-btn${y0==='career'?' active':''}" data-v="career" onclick="tscSet('${id}','career')">Career</button>${ys.map(y=>`<button type="button" class="toggle-btn${y===y0?' active':''}" data-v="${y}" onclick="tscSet('${id}',${y})">${y}</button>`).join('')}</div>
     <div id="tscWrap">${tscHtml(id, y0)}</div>`;
 }
 

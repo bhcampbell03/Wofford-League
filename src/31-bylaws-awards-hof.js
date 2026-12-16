@@ -174,10 +174,11 @@ function computeHallOfFame(from, to){
   return (_hofCache[ckey] = {list, classes, ballot, future, base, lastYear, from, to});
 }
 function pageHallOfFame(){
+  if(_hofPlayer) return playerPageHtml(_hofPlayer);
   const H = computeHallOfFame(_hofFrom, _hofTo), cfg = HOF_CFG;
   const _hy = hofYears(), _full = H.from===_hy[0] && H.to===_hy[_hy.length-1];
   
-  const nm = p=>`<span class="team-name">${p.name}</span> <span class="aw-pos">${p.pos}</span>`;
+  const nm = p=>`${plLink(p.name,p.pos)} <span class="aw-pos">${p.pos}</span>`;
   const row = (p,i)=>`<tr><td class="num-cell">${i!=null?i+1:""}</td><td>${nm(p)}${p.eligibleYear>H.lastYear?` <span class="note">eligible ${p.eligibleYear}${p.active?", active":""}</span>`:""}</td><td class="num-cell">${p.firstYear===p.lastYear?p.firstYear:p.firstYear+"&ndash;"+String(p.lastYear).slice(-2)}</td>
     <td class="num-cell">${p.pts.toFixed(0)}</td><td class="num-cell">${p.titles}</td><td class="num-cell">${p.war.toFixed(2)}</td>
     <td class="num-cell">${p.starterSeasons}</td><td class="num-cell">${p.starts}</td><td class="num-cell">${p.bestWeek.toFixed(1)}</td><td class="num-cell"><b>${p.score.toFixed(0)}</b></td></tr>`;
@@ -206,7 +207,7 @@ function pageHallOfFame(){
   return `<div class="section-title">${iconSvg('grade')}Player Hall of Fame <span class="sub">${H.list.length} players judged${_full?'':' &middot; '+(H.from===H.to?H.from:H.from+'&ndash;'+H.to)}</span></div>
     <p class="note" style="max-width:820px;margin-bottom:12px">Players are judged against their own position on four things: points scored for league owners, championships won by owners who started them, their best single season (WAR), and seasons as a league starter. A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, and becomes eligible ${cfg.waitYears} seasons after his last start. Each year the top ${cfg.classSize} eligible players go in. Team defenses (D/ST) are not eligible.</p>
     ${_hofView==='awards'?'':rangeBar}
-    <div class="chart-toolbar" style="margin-bottom:12px">${tabs.map(([k,l])=>`<button type="button" class="toggle-btn${_hofView===k?" active":""}" onclick="_hofView='${k}';window._hofTouched=true;renderPage()">${l}</button>`).join("")}</div>
+    <div class="chart-toolbar" style="margin-bottom:12px">${tabs.map(([k,l])=>`<button type="button" class="toggle-btn${_hofView===k?" active":""}" onclick="_hofPlayer=null;_hofView='${k}';window._hofTouched=true;renderPage()">${l}</button>`).join("")}</div>
     ${body}`;
 }
 
@@ -269,6 +270,6 @@ function renderAchievementsHtml(id){
   const items = ACHIEVEMENT_DEFS.map(d=>({d, got:!!d.test(c)}));
   const n = items.filter(x=>x.got).length;
   return `<div id="jump-th-achievements" class="section-title">${iconSvg('grade')}Achievements <span class="sub">${n} of ${items.length} earned</span></div>
-    <div class="ach-grid">${items.map(({d,got})=>`<div class="ach${got?" got":""}" title="${d.tip}"><div class="ach-name">${d.name}</div><div class="ach-note">${got ? (d.detail?d.detail(c):"Earned") : "Not yet"}</div></div>`).join("")}</div>`;
+    <div class="ach-grid">${items.map(({d,got})=>`<div class="ach${got?" got":""}" title="${d.tip}"><div class="ach-name">${d.name}</div><div class="ach-note">${got ? (d.detail?d.detail(c):"Earned") : "Not yet"}</div><div class="ach-tip">${d.tip}</div></div>`).join("")}</div>`;
 }
 

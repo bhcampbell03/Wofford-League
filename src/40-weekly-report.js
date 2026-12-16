@@ -963,6 +963,12 @@ function trophyShapeSvg(shape, color, uid){
 // single glass shelf holding every trophy at a common baseline regardless of
 // type (three division titles is three shields, not a number next to one
 // icon). Newest first; ties broken by type so same-year trophies group.
+const TROPHY_RULES = {league:'Won the league championship game.', cup:"Won the Commissioner's Cup.", division:'Finished first in the division.', scoring:'Scored the most points in the regular season.', runner:'Lost the championship game.', worst:'Finished last in the regular season.', besttrade:'Made the best trade on record, by net PAR received.', worsttrade:'Made the worst trade on record, by net PAR given up.', perfect:'Won every game of the regular season.', moty:'Highest season grade in the league (Franchise Grades).'};
+function trophyLegendHtml(all){
+  if(!all.length) return '';
+  const by = {}; all.forEach(r=>{ (by[r.type.key] = by[r.type.key] || {type:r.type, rows:[]}).rows.push(r); });
+  return `<div class="trophy-legend">${Object.values(by).map(g=>`<div class="tl-row"><span class="tl-dot" style="background:${g.type.color}"></span><div><b>${g.type.label}</b> <span class="note">${TROPHY_RULES[g.type.key]||''}</span><div class="note" style="font-size:12px">${g.rows.map(r=>`${r.year}${r.detail?' ('+r.detail+')':''}`).join(' &middot; ')}</div></div></div>`).join('')}</div>`;
+}
 function renderTrophyCaseHtml(id){
   const all = TROPHY_TYPES.flatMap(t=>t.getAll().filter(r=>r.owner===id).map(r=>({...r, type:t})))
     .sort((a,b)=>b.year-a.year || a.type.key.localeCompare(b.type.key));
@@ -980,8 +986,8 @@ function renderTrophyCaseHtml(id){
             ${all.map((r,i)=>`
               <div class="trophy-item" title="${r.type.label}${r.detail?' · '+r.detail:''}">
                 <div class="trophy-icon-box">${trophyShapeSvg(r.type.shape, r.type.color, id+'-'+i)}</div>
-                <div class="trophy-plaque">
-                  <div class="trophy-year" style="color:${r.type.color}">${r.year}</div>
+                <div class="trophy-plaque" style="border-top:2px solid ${r.type.color}">
+                  <div class="trophy-year" style="color:#FFF1C9">${r.year}</div>
                   <div class="trophy-type">${r.type.label}</div>
                 </div>
               </div>
@@ -991,6 +997,7 @@ function renderTrophyCaseHtml(id){
         <div class="trophy-shelf-floor"></div>
       </div>
     </div>
+    ${trophyLegendHtml(all)}
   `;
 }
 
