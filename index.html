@@ -150,7 +150,7 @@ if(typeof MATCHUPS==="undefined"){
   header.top{position:sticky;top:0;z-index:50;background:var(--black);border-bottom:3px solid var(--gold);}
   .topbar{display:flex;align-items:center;padding:12px 20px;max-width:1120px;margin:0 auto;gap:16px;}
   .topbar-spacer{flex:1 1 auto;}
-  .search-wrap{position:relative;flex:0 1 220px;}
+  .search-wrap{position:relative;flex:0 1 200px;min-width:90px;}
   .search-wrap input{width:100%;background:#1C1C1D;border:1px solid #3A3A3B;color:#F7F3E8;padding:7px 12px;border-radius:6px;font-family:var(--font-body);font-size:14px;}
   .search-wrap input:focus{outline:none;border-color:var(--gold);}
   .search-wrap input::placeholder{color:#8A8A8B;}
@@ -1210,6 +1210,7 @@ if(typeof MATCHUPS==="undefined"){
     </div>
     <div class="topbar-spacer"></div>
     <button type="button" class="m-menu" id="mobileMenuBtn" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button>
+    <a class="top-link" id="hofLink" href="#/hall-of-fame" onclick="currentPage='Hall of Fame';renderNav();renderPage();window.scrollTo(0,0);return false;">Hall of Fame</a>
     <a class="top-link" id="glossaryLink" href="#/glossary" onclick="currentPage='Glossary';renderNav();renderPage();window.scrollTo(0,0);return false;">Glossary</a>
     <a class="top-link" id="bylawsLink" href="#/bylaws" onclick="currentPage='Bylaws';renderNav();renderPage();window.scrollTo(0,0);return false;">Bylaws</a>
     <div class="search-wrap">
@@ -3680,7 +3681,7 @@ const LAUREL_SVG = `<svg width="150" height="58" viewBox="0 0 150 58" fill="none
 
 // Set SHOW_ODDS to true to bring the Odds tab (and its menu, directory and search entries) back.
 const SHOW_ODDS = false;
-const PAGES = ["Home","Dashboard","Current Season","Odds","Analytics","History","Rivalries","Transactions","Franchise","Bylaws","Glossary","Playoffs"].filter(p=>SHOW_ODDS || p!=="Odds");
+const PAGES = ["Home","Dashboard","Current Season","Odds","Analytics","History","Rivalries","Transactions","Franchise","Bylaws","Glossary","Playoffs","Hall of Fame"].filter(p=>SHOW_ODDS || p!=="Odds");
 // Shorter label for the nav bar only -- the page id (routing, search index,
 // PLAYOFF_QUALIFIERS lookups, etc.) stays "Records & Awards" everywhere else.
 const NAV_LABELS = {};
@@ -3710,7 +3711,7 @@ const NAV_ICONS = {
   "Bylaws": '<path d="M4 4.5A2.5 2.5 0 016.5 2H20v17H6.5A2.5 2.5 0 004 21.5v-17z"/><path d="M20 19H6.5a2.5 2.5 0 00-2.5 2.5"/>',
   "Franchise": '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>',
   "Glossary": '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4z"/><path d="M9 9h6M9 13h6"/>',
-  "Almanac": '<path d="M4 4h12a3 3 0 013 3v13H7a3 3 0 01-3-3z"/><path d="M4 17a3 3 0 013-3h12"/>',
+  "Hall of Fame": '<circle cx="12" cy="8" r="6"/><path d="M9 13.5L7 22l5-3 5 3-2-8.5"/>',
   "Playoffs": '<path d="M3 5h5v4H3zM3 15h5v4H3zM16 10h5v4h-5z"/><path d="M8 7h3v10H8M11 12h5"/>',
   "Guide": '<path d="M4 4.5A2.5 2.5 0 016.5 2H20v17H6.5A2.5 2.5 0 004 21.5v-17z"/><path d="M20 19H6.5a2.5 2.5 0 00-2.5 2.5"/>'
 };
@@ -3774,8 +3775,8 @@ function wireSubTabBar(groupClass, getActive, setActive){
 
 function pageHistoryHub(){
   return `
-    ${renderSubTabBarHtml("history", ["Timeline","Records & Awards","Season Awards","Hall of Fame","Season Race"], _historySubTab)}
-    ${_historySubTab==="Timeline" ? pageHistory() : _historySubTab==="Season Awards" ? pageSeasonAwards() : _historySubTab==="Hall of Fame" ? pageHallOfFame() : _historySubTab==="Season Race" ? pageSeasonRace() : pageAwards()}
+    ${renderSubTabBarHtml("history", ["Timeline","Records & Awards","Season Awards","Season Race"], _historySubTab)}
+    ${_historySubTab==="Timeline" ? pageHistory() : _historySubTab==="Season Awards" ? pageSeasonAwards() : _historySubTab==="Season Race" ? pageSeasonRace() : pageAwards()}
   `;
 }
 
@@ -3852,7 +3853,7 @@ function closeMobileMoreSheet(){
 
 /* ---- URL routing: #/page[/sub-tab-or-team] so refresh, back/forward, and shared links land on the right tab ---- */
 const ROUTE_PAGES = [...PAGES];
-const ROUTE_HISTORY_TABS = ["Timeline","Records & Awards","Season Awards","Hall of Fame","Season Race"];
+const ROUTE_HISTORY_TABS = ["Timeline","Records & Awards","Season Awards","Season Race"];
 const ROUTE_TRANSACTIONS_TABS = ["Draft","Trades","Waivers","Draft Room"];
 function routeSlug(s){ return String(s).toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); }
 let _hubOwnerId = null;
@@ -3880,6 +3881,7 @@ function applyRouteFromHash(){
   const m = (location.hash||'').match(/^#\/([^/]+)(?:\/(.+))?$/);
   if(!m) return false;
   if(m[1]==="team-hub") m[1]="franchise"; // old links keep working
+  if(m[1]==="history" && m[2]==="hall-of-fame"){ m[1]="hall-of-fame"; m[2]=undefined; }
   const page = ROUTE_PAGES.find(p=>routeSlug(p)===m[1]);
   if(!page) return false;
   currentPage = page;
@@ -3915,6 +3917,8 @@ function renderPage(){
   else if(currentPage==="Bylaws") app.innerHTML = pageBylaws();
   else if(currentPage==="Glossary") app.innerHTML = pageGlossary();
   else if(currentPage==="Playoffs") app.innerHTML = pagePlayoffs();
+  else if(currentPage==="Hall of Fame") app.innerHTML = pageHallOfFame();
+  { const hl = document.getElementById("hofLink"); if(hl) hl.classList.toggle("on", currentPage==="Hall of Fame"); }
   attachPageHandlers();
   if(document.getElementById('pfOut')){ try{ pfRun(); }catch(e){} }
   const brandText = document.getElementById("brandText");
@@ -24301,7 +24305,7 @@ const FEATURE_INDEX = [
   {label:"Dynasty Tracker", page:"History", keywords:["dynasty","playoff streak","title drought"]},
   {label:"Waiver Value", page:"Transactions", subTab:"Waivers", keywords:["waiver value","best pickups","waiver skill"]},
   {label:"Worst Beats & Best Steals", page:"Analytics", keywords:["worst beat","best steal","unlucky loss"]},
-  {label:"Player Hall of Fame", page:"History", subTab:"Hall of Fame", keywords:["hall of fame","hof","inducted","ballot"]},
+  {label:"Player Hall of Fame", page:"Hall of Fame", keywords:["hall of fame","hof","inducted","ballot"]},
   {label:"Season Awards", page:"History", subTab:"Season Awards", keywords:["awards","player of the year","all-league"]},
   {label:"Trades", page:"Transactions", keywords:["trade","trades","trade partner map"]},
   {label:"Waivers", page:"Transactions", keywords:["waiver","waivers","free agents","pickups"]},
@@ -25045,7 +25049,7 @@ function condenseNotes(root){
 :root[data-theme="gridiron"] .toggle-btn.active,:root[data-theme="gridiron"] .chart-pill.active{box-shadow:0 2px 5px rgba(60,40,10,.28);}
 :root[data-theme="gridiron"] header.top{box-shadow:0 3px 10px rgba(40,25,5,.25);}
 :root[data-theme="gridiron"] .brand .crest{filter:drop-shadow(0 2px 3px rgba(0,0,0,.35));}
-:root[data-theme="gridiron"] .top-link{font:700 12px/1 var(--f-body);letter-spacing:.1em;text-transform:uppercase;color:#fff;text-decoration:none;padding:9px 14px;border:1px solid rgba(255,255,255,.55);white-space:nowrap;transition:background .15s ease;}
+:root[data-theme="gridiron"] .top-link{font:700 12px/1 var(--f-body);letter-spacing:.07em;text-transform:uppercase;color:#fff;text-decoration:none;padding:9px 10px;border:1px solid rgba(255,255,255,.55);white-space:nowrap;transition:background .15s ease;}
 :root[data-theme="gridiron"] .top-link:hover{background:rgba(255,255,255,.18);color:#fff;}
 :root[data-theme="gridiron"] .top-link.on{background:#fff;color:#5A4630;}
 

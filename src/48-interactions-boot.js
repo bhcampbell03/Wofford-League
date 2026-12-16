@@ -1004,7 +1004,7 @@ const FEATURE_INDEX = [
   {label:"Dynasty Tracker", page:"History", keywords:["dynasty","playoff streak","title drought"]},
   {label:"Waiver Value", page:"Transactions", subTab:"Waivers", keywords:["waiver value","best pickups","waiver skill"]},
   {label:"Worst Beats & Best Steals", page:"Analytics", keywords:["worst beat","best steal","unlucky loss"]},
-  {label:"Player Hall of Fame", page:"History", subTab:"Hall of Fame", keywords:["hall of fame","hof","inducted","ballot"]},
+  {label:"Player Hall of Fame", page:"Hall of Fame", keywords:["hall of fame","hof","inducted","ballot"]},
   {label:"Season Awards", page:"History", subTab:"Season Awards", keywords:["awards","player of the year","all-league"]},
   {label:"Trades", page:"Transactions", keywords:["trade","trades","trade partner map"]},
   {label:"Waivers", page:"Transactions", keywords:["waiver","waivers","free agents","pickups"]},

@@ -2,7 +2,7 @@
 
 // Set SHOW_ODDS to true to bring the Odds tab (and its menu, directory and search entries) back.
 const SHOW_ODDS = false;
-const PAGES = ["Home","Dashboard","Current Season","Odds","Analytics","History","Rivalries","Transactions","Franchise","Bylaws","Glossary","Playoffs"].filter(p=>SHOW_ODDS || p!=="Odds");
+const PAGES = ["Home","Dashboard","Current Season","Odds","Analytics","History","Rivalries","Transactions","Franchise","Bylaws","Glossary","Playoffs","Hall of Fame"].filter(p=>SHOW_ODDS || p!=="Odds");
 // Shorter label for the nav bar only -- the page id (routing, search index,
 // PLAYOFF_QUALIFIERS lookups, etc.) stays "Records & Awards" everywhere else.
 const NAV_LABELS = {};
@@ -32,7 +32,7 @@ const NAV_ICONS = {
   "Bylaws": '<path d="M4 4.5A2.5 2.5 0 016.5 2H20v17H6.5A2.5 2.5 0 004 21.5v-17z"/><path d="M20 19H6.5a2.5 2.5 0 00-2.5 2.5"/>',
   "Franchise": '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-8 8-8s8 3.6 8 8"/>',
   "Glossary": '<path d="M5 4h11a3 3 0 013 3v13H8a3 3 0 01-3-3V4z"/><path d="M9 9h6M9 13h6"/>',
-  "Almanac": '<path d="M4 4h12a3 3 0 013 3v13H7a3 3 0 01-3-3z"/><path d="M4 17a3 3 0 013-3h12"/>',
+  "Hall of Fame": '<circle cx="12" cy="8" r="6"/><path d="M9 13.5L7 22l5-3 5 3-2-8.5"/>',
   "Playoffs": '<path d="M3 5h5v4H3zM3 15h5v4H3zM16 10h5v4h-5z"/><path d="M8 7h3v10H8M11 12h5"/>',
   "Guide": '<path d="M4 4.5A2.5 2.5 0 016.5 2H20v17H6.5A2.5 2.5 0 004 21.5v-17z"/><path d="M20 19H6.5a2.5 2.5 0 00-2.5 2.5"/>'
 };
@@ -96,8 +96,8 @@ function wireSubTabBar(groupClass, getActive, setActive){
 
 function pageHistoryHub(){
   return `
-    ${renderSubTabBarHtml("history", ["Timeline","Records & Awards","Season Awards","Hall of Fame","Season Race"], _historySubTab)}
-    ${_historySubTab==="Timeline" ? pageHistory() : _historySubTab==="Season Awards" ? pageSeasonAwards() : _historySubTab==="Hall of Fame" ? pageHallOfFame() : _historySubTab==="Season Race" ? pageSeasonRace() : pageAwards()}
+    ${renderSubTabBarHtml("history", ["Timeline","Records & Awards","Season Awards","Season Race"], _historySubTab)}
+    ${_historySubTab==="Timeline" ? pageHistory() : _historySubTab==="Season Awards" ? pageSeasonAwards() : _historySubTab==="Season Race" ? pageSeasonRace() : pageAwards()}
   `;
 }
 
@@ -174,7 +174,7 @@ function closeMobileMoreSheet(){
 
 /* ---- URL routing: #/page[/sub-tab-or-team] so refresh, back/forward, and shared links land on the right tab ---- */
 const ROUTE_PAGES = [...PAGES];
-const ROUTE_HISTORY_TABS = ["Timeline","Records & Awards","Season Awards","Hall of Fame","Season Race"];
+const ROUTE_HISTORY_TABS = ["Timeline","Records & Awards","Season Awards","Season Race"];
 const ROUTE_TRANSACTIONS_TABS = ["Draft","Trades","Waivers","Draft Room"];
 function routeSlug(s){ return String(s).toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); }
 let _hubOwnerId = null;
@@ -202,6 +202,7 @@ function applyRouteFromHash(){
   const m = (location.hash||'').match(/^#\/([^/]+)(?:\/(.+))?$/);
   if(!m) return false;
   if(m[1]==="team-hub") m[1]="franchise"; // old links keep working
+  if(m[1]==="history" && m[2]==="hall-of-fame"){ m[1]="hall-of-fame"; m[2]=undefined; }
   const page = ROUTE_PAGES.find(p=>routeSlug(p)===m[1]);
   if(!page) return false;
   currentPage = page;
@@ -237,6 +238,8 @@ function renderPage(){
   else if(currentPage==="Bylaws") app.innerHTML = pageBylaws();
   else if(currentPage==="Glossary") app.innerHTML = pageGlossary();
   else if(currentPage==="Playoffs") app.innerHTML = pagePlayoffs();
+  else if(currentPage==="Hall of Fame") app.innerHTML = pageHallOfFame();
+  { const hl = document.getElementById("hofLink"); if(hl) hl.classList.toggle("on", currentPage==="Hall of Fame"); }
   attachPageHandlers();
   if(document.getElementById('pfOut')){ try{ pfRun(); }catch(e){} }
   const brandText = document.getElementById("brandText");
