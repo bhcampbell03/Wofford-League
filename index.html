@@ -14754,6 +14754,20 @@ function scoringTitleChampions(){
     return {year, owner:leader.owner, detail:`${leader.pf.toFixed(1)} pts`};
   }).filter(Boolean);
 }
+// Perfect Season: an unbeaten regular season. Finished seasons only.
+function perfectSeasonTrophies(){
+  const out = [];
+  Object.keys(SEASONS).map(Number).forEach(year=>(SEASONS[year]||[]).forEach(t=>{ if(t.owner!=='rm2' && t.w>0 && t.l===0) out.push({year, owner:t.owner, detail:`${t.w}-${t.l}`}); }));
+  return out;
+}
+// Manager of the Year: the highest overall season grade (Franchise Grades for that year). Finished seasons only.
+function managerOfYearTrophies(){
+  return Object.keys(SEASONS).map(Number).map(year=>{
+    let g; try{ g = fgGrades(year); }catch(e){ return null; }
+    const top = g && g.order && g.order.filter(r=>r.id!=='rm2')[0]; if(!top) return null;
+    return {year, owner:top.id, detail:`${top.letter} (${top.score.toFixed(1)})`};
+  }).filter(Boolean);
+}
 // Every kind of literal trophy a franchise can have on its shelf. A
 // "title" always means a FINISHED season -- the one in progress never adds
 // a trophy yet, however good the current record looks (same rule the
@@ -14808,7 +14822,9 @@ const TROPHY_TYPES = [
   {key:'runner', label:'Runner-Up', getAll:runnerUpTrophies, color:'#9AA3AD', shape:'chalice'},
   {key:'worst', label:'Last Place', getAll:lastPlaceTrophies, color:'#D2A867', shape:'spoon'},
   {key:'besttrade', label:'Best Trade Ever', getAll:bestTradeTrophies, color:'#2E9E6B', shape:'gem'},
-  {key:'worsttrade', label:'Worst Trade Ever', getAll:worstTradeTrophies, color:'#8C3B2E', shape:'crackedgem'}
+  {key:'worsttrade', label:'Worst Trade Ever', getAll:worstTradeTrophies, color:'#8C3B2E', shape:'crackedgem'},
+  {key:'perfect', label:'Perfect Season', getAll:perfectSeasonTrophies, color:'#D9B44A', shape:'crown'},
+  {key:'moty', label:'Manager of the Year', getAll:managerOfYearTrophies, color:'#2F6F8F', shape:'laurel'}
 ];
 // Lighten (positive amt) or darken (negative amt) a #rrggbb hex color by amt
 // per channel (0-255), for building a metallic highlight/shadow gradient out
@@ -14904,6 +14920,30 @@ function trophyShapeSvg(shape, color, uid){
       <path d="M17,5 L27,8.5 V19 C27,27.5 22,32.5 17,35.5 C12,32.5 7,27.5 7,19 V8.5 Z" fill="none" stroke="${light}" stroke-width="1" opacity="0.55"/>
       <path d="M10,17 L17,23 L24,17" fill="none" stroke="${light}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" opacity="0.8"/>
       <polygon points="${starPoints(17,13,4.2,1.8)}" fill="${light}" opacity="0.85"/>
+    </svg>`;
+  }
+  if(shape==='crown'){
+    // Perfect Season: a jeweled crown on a pedestal.
+    return `<svg width="38" height="44" viewBox="0 0 40 46" xmlns="http://www.w3.org/2000/svg">
+      <defs>${grad}</defs>
+      <path d="M4,28 L2,8 L12,17 L20,4 L28,17 L38,8 L36,28 Z" fill="url(#${g})" stroke="${deep}" stroke-width="1.2" stroke-linejoin="round"/>
+      <rect x="4" y="28" width="32" height="6" rx="1.5" fill="url(#${g})" stroke="${deep}" stroke-width="1"/>
+      <circle cx="2" cy="8" r="2.2" fill="${light}"/><circle cx="20" cy="4" r="2.4" fill="${light}"/><circle cx="38" cy="8" r="2.2" fill="${light}"/>
+      <path d="M8,26 L7,15" ${shine}/>
+      <rect x="18" y="34" width="4" height="5" fill="url(#${g})"/>
+      <rect x="9" y="39" width="22" height="5" rx="1.2" fill="url(#${g})" stroke="${deep}" stroke-width="0.9"/>
+    </svg>`;
+  }
+  if(shape==='laurel'){
+    // Manager of the Year: a laurel wreath around a clipboard-shaped plaque.
+    const leaves = [0,1,2,3,4,5].map(i=>{ const t = (100+i*26)*Math.PI/180, x = 20+15*Math.cos(t), y = 21+15*Math.sin(t), rot = 100+i*26+90; const lf = (cx,r)=>`<ellipse cx="${cx.toFixed(1)}" cy="${y.toFixed(1)}" rx="2.1" ry="4.2" transform="rotate(${r.toFixed(0)} ${cx.toFixed(1)} ${y.toFixed(1)})" fill="url(#${g})" stroke="${deep}" stroke-width="0.6"/>`; return lf(x, rot)+lf(40-x, 180-rot+180); }).join('');
+    return `<svg width="38" height="44" viewBox="0 0 40 46" xmlns="http://www.w3.org/2000/svg">
+      <defs>${grad}</defs>${leaves}
+      <circle cx="20" cy="21" r="9" fill="url(#${g})" stroke="${deep}" stroke-width="1.1"/>
+      <circle cx="20" cy="21" r="6.4" fill="none" stroke="${light}" stroke-width="0.8" opacity="0.7"/>
+      <polygon points="${starPoints(20,20.6,4.4,1.9)}" fill="${light}" opacity="0.95"/>
+      <rect x="17" y="37" width="6" height="3" fill="url(#${g})"/>
+      <rect x="9" y="40" width="22" height="5" rx="1.2" fill="url(#${g})" stroke="${deep}" stroke-width="0.9"/>
     </svg>`;
   }
   return `<svg width="32" height="42" viewBox="0 0 34 46" xmlns="http://www.w3.org/2000/svg">
