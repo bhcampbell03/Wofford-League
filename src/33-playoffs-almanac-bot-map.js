@@ -707,6 +707,7 @@ function draftRoomHtml(){
     <p style="margin:0 0 6px">Draft position for ${nextYear} comes from the March Madness bracket pool (Article VII): the pool winner picks a slot first, then each team has 24 hours from the prior selection. Until it is set, use the tools below to plan for any slot.</p>
     <p class="note" style="margin:0">Player values below are ${pool.length?'the ' + Object.keys(EXTRAS.pre).sort().pop() + ' season points':'not loaded yet'}. Next year's ADP is added when ESPN opens the new season.</p>
   </div>
+  ${draftRoomLive()?previewPowerHtml()+'<div style="height:16px"></div>':''}
   <div class="section-title minor" style="margin-top:16px">Mock draft</div>
   <div class="card" style="padding:12px 16px">
     <div class="pf-bar"><label>Your slot<select id="mdSlot">${Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('')}</select></label><label>Rounds<select id="mdRounds">${[8,12,16].map(n=>`<option${n===16?' selected':''}>${n}</option>`).join('')}</select></label><label>Chaos<select id="mdChaos"><option value="1">Low</option><option value="2" selected>Normal</option><option value="3">High</option></select></label><label>&nbsp;<button type="button" class="toggle-btn active" onclick="mockDraftRun()">Run a mock</button></label></div>

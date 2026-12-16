@@ -10882,7 +10882,8 @@ function offseasonStripHtml(){
 function offseasonSlides(){
   const out = [], last = reigningChampion();
   if(last){ const t = (SEASONS[last.year]||[]).find(x=>x.owner===last.owner);
-    out.push({tag:`${last.year} &middot; League champion`, head:`${currentTeamName(last.owner)} Wears the Crown`, deck: t?`${t.w}-${t.l} in ${last.year}. The crown stays on the name until the next kickoff.`:"The crown stays on the name until the next kickoff.", href:"#/history", owner:last.owner, art:trophyArt()}); }
+    out.push({tag:`${last.year} &middot; League champion`, head:`${currentTeamName(last.owner)} Wears the Crown`, deck: t?`${t.w}-${t.l} in ${last.year}. The crown stays on the name until the next kickoff.`:"The crown stays on the name until the next kickoff.", href:"#/history/season-recap", owner:last.owner, art:trophyArt()}); }
+  try{ const P = previewRows(); if(P && P.rows.length) out.push({tag:`${P.next} &middot; Preview`, head:`${currentTeamName(P.rows[0].id)} Opens ${P.next} as the Favorite`, deck:`Preview power rankings built from the ${P.year} finish. Draft prep is open.`, href:"#/transactions/draft-room", owner:P.rows[0].id, art:trophyArt()}); }catch(e){}
   const H = homeHistoryStories(), day = Math.floor(Date.now()/86400000), seen = new Set();
   for(let i=0;i<H.length && out.length<6;i++){ const x = H[(day+i)%H.length]; if(seen.has(x.head)) continue; seen.add(x.head); out.push(x); }
   return out;
@@ -11934,6 +11935,7 @@ function draftRoomHtml(){
     <p style="margin:0 0 6px">Draft position for ${nextYear} comes from the March Madness bracket pool (Article VII): the pool winner picks a slot first, then each team has 24 hours from the prior selection. Until it is set, use the tools below to plan for any slot.</p>
     <p class="note" style="margin:0">Player values below are ${pool.length?'the ' + Object.keys(EXTRAS.pre).sort().pop() + ' season points':'not loaded yet'}. Next year's ADP is added when ESPN opens the new season.</p>
   </div>
+  ${draftRoomLive()?previewPowerHtml()+'<div style="height:16px"></div>':''}
   <div class="section-title minor" style="margin-top:16px">Mock draft</div>
   <div class="card" style="padding:12px 16px">
     <div class="pf-bar"><label>Your slot<select id="mdSlot">${Array.from({length:12},(_,i)=>`<option value="${i+1}">${i+1}</option>`).join('')}</select></label><label>Rounds<select id="mdRounds">${[8,12,16].map(n=>`<option${n===16?' selected':''}>${n}</option>`).join('')}</select></label><label>Chaos<select id="mdChaos"><option value="1">Low</option><option value="2" selected>Normal</option><option value="3">High</option></select></label><label>&nbsp;<button type="button" class="toggle-btn active" onclick="mockDraftRun()">Run a mock</button></label></div>
@@ -18930,6 +18932,35 @@ function mountInjOdds(body){
 }
 
 Object.assign(MODEL_MOUNTS, {'jump-reportcard':mountReportCard,'jump-projweek':mountThisWeek,'jump-projowner':mountProjOwner,'jump-projpos':mountProjPos,'jump-injodds':mountInjOdds});
+//@@ src/46-offseason-preview.js
+/* ============ OFFSEASON PREVIEW: next season's opening power rankings and draft order ============ */
+// Rosters reset in a redraft league, so the preview rests on what carries over: the Elo rating (pulled a third of the way back to 100,
+// the same rule the season uses between years), scoring per game, and how the season ended.
+function previewRows(){
+  const years = Object.keys(MATCHUPS).map(Number).filter(y=>SEASONS[y]).sort((a,b)=>a-b), y = years[years.length-1]; if(!y) return null;
+  const ids = allOwnerIdsSorted().filter(id=>id!=='rm2' && (SEASONS[y]||[]).some(r=>r.owner===id));
+  const elo = computeEloRatingsThrough(y), reg = {}; computeCurrentStandings(y).forEach(r=>{ reg[r.owner] = r; });
+  const fin = {}; SEASONS[y].forEach(r=>{ fin[r.owner] = r.rank; });
+  const z = (vals)=>{ const m = vals.reduce((s,v)=>s+v,0)/vals.length, sd = Math.sqrt(vals.reduce((s,v)=>s+(v-m)**2,0)/vals.length)||1; return v=>(v-m)/sd; };
+  const eloZ = z(ids.map(id=>elo[id])), pfZ = z(ids.map(id=>reg[id]?reg[id].pf/Math.max(1,reg[id].w+reg[id].l+(reg[id].t||0)):0)), finZ = z(ids.map(id=>-fin[id]));
+  const rows = ids.map(id=>{ const g = reg[id] ? reg[id].w+reg[id].l+(reg[id].t||0) : 1;
+    const score = 0.5*eloZ(elo[id]) + 0.3*pfZ(reg[id]?reg[id].pf/Math.max(1,g):0) + 0.2*finZ(-fin[id]);
+    return {id, score, elo: ELO_BASE + (elo[id]-ELO_BASE)*(1-ELO_SEASON_REGRESSION), fin: fin[id], ppg: reg[id]?reg[id].pf/Math.max(1,g):0, rec: reg[id]?`${reg[id].w}-${reg[id].l}`:''}; })
+    .sort((a,b)=>b.score-a.score);
+  rows.forEach((r,i)=>{ r.rank = i+1; });
+  return {year:y, next:y+1, rows};
+}
+function previewPowerHtml(){
+  const P = previewRows(); if(!P) return '';
+  const order = (DRAFTS[P.next] && DRAFTS[P.next].order) || null;
+  const rows = P.rows.map(r=>`<tr><td class="num-cell">${r.rank}</td><td class="team-name">${currentTeamName(r.id)}</td><td class="num-cell">${r.rec}</td><td class="num-cell">${r.ppg.toFixed(1)}</td><td class="num-cell">#${r.fin}</td><td class="num-cell">${r.elo.toFixed(1)}</td></tr>`).join('');
+  return `<div class="section-title minor">${P.next} Preview Power Rankings</div>
+    <div class="card" style="padding:12px 16px">
+      <p class="note" style="margin:0 0 8px">Rosters reset every year, so this ranks what carries over from ${P.year}: half Elo rating (already pulled a third of the way back to 100), 30% points per game, 20% final finish. It is a starting order, and the draft will reshuffle it.</p>
+      <div class="table-wrap"><table class="table-compact"><thead><tr><th class="num-cell">#</th><th>Team</th><th class="num-cell">${P.year} record</th><th class="num-cell">PPG</th><th class="num-cell">Finish</th><th class="num-cell" data-tip="Elo rating going into ${P.next}">Elo</th></tr></thead><tbody>${rows}</tbody></table></div>
+      <p style="margin:10px 0 0"><b>${P.next} draft order.</b> ${order ? order.map((o,i)=>`${i+1}. ${currentTeamName(o)}`).join(' &middot; ') : 'Not set yet. The March Madness pool winner picks a slot first (Article VII), and the order posts here once every team has chosen.'}</p>
+    </div>`;
+}
 //@@ src/46-season-recap.js
 /* ============ SEASON RECAP: one page per season, built from the data ============ */
 let _recapYear = null;

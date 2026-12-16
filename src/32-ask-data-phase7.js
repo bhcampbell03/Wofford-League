@@ -957,7 +957,8 @@ function offseasonStripHtml(){
 function offseasonSlides(){
   const out = [], last = reigningChampion();
   if(last){ const t = (SEASONS[last.year]||[]).find(x=>x.owner===last.owner);
-    out.push({tag:`${last.year} &middot; League champion`, head:`${currentTeamName(last.owner)} Wears the Crown`, deck: t?`${t.w}-${t.l} in ${last.year}. The crown stays on the name until the next kickoff.`:"The crown stays on the name until the next kickoff.", href:"#/history", owner:last.owner, art:trophyArt()}); }
+    out.push({tag:`${last.year} &middot; League champion`, head:`${currentTeamName(last.owner)} Wears the Crown`, deck: t?`${t.w}-${t.l} in ${last.year}. The crown stays on the name until the next kickoff.`:"The crown stays on the name until the next kickoff.", href:"#/history/season-recap", owner:last.owner, art:trophyArt()}); }
+  try{ const P = previewRows(); if(P && P.rows.length) out.push({tag:`${P.next} &middot; Preview`, head:`${currentTeamName(P.rows[0].id)} Opens ${P.next} as the Favorite`, deck:`Preview power rankings built from the ${P.year} finish. Draft prep is open.`, href:"#/transactions/draft-room", owner:P.rows[0].id, art:trophyArt()}); }catch(e){}
   const H = homeHistoryStories(), day = Math.floor(Date.now()/86400000), seen = new Set();
   for(let i=0;i<H.length && out.length<6;i++){ const x = H[(day+i)%H.length]; if(seen.has(x.head)) continue; seen.add(x.head); out.push(x); }
   return out;
