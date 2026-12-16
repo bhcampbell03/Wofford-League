@@ -770,8 +770,6 @@ function pagePlayoffs(){
     ${renderTiebreakerLiveHtml(year)}
   </div>
   ${tiebreakerExplainerHtml()}
-  ${playoffPathHtml()}
-  ${seedHistoryHtml()}
-  ${homeFieldEdgeHtml()}`;
+  ${playoffPathHtml()}`;
 }
 

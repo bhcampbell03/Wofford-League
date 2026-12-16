@@ -92,8 +92,8 @@ function wireSubTabBar(groupClass, getActive, setActive){
 
 function pageHistoryHub(){
   return `
-    ${renderSubTabBarHtml("history", ["Timeline","Season Recap","Records & Awards","Season Awards","Season Race"], _historySubTab)}
-    ${_historySubTab==="Timeline" ? pageHistory() : _historySubTab==="Season Recap" ? pageSeasonRecap() : _historySubTab==="Season Awards" ? pageSeasonAwards() : _historySubTab==="Season Race" ? pageSeasonRace() : pageAwards()}
+    ${renderSubTabBarHtml("history", ["Timeline","Season Recap","Playoffs","Records & Awards","Season Awards","Season Race"], _historySubTab)}
+    ${_historySubTab==="Timeline" ? pageHistory() : _historySubTab==="Season Recap" ? pageSeasonRecap() : _historySubTab==="Playoffs" ? pagePlayoffHistory() : _historySubTab==="Season Awards" ? pageSeasonAwards() : _historySubTab==="Season Race" ? pageSeasonRace() : pageAwards()}
   `;
 }
 
@@ -170,7 +170,7 @@ function closeMobileMoreSheet(){
 
 /* ---- URL routing: #/page[/sub-tab-or-team] so refresh, back/forward, and shared links land on the right tab ---- */
 const ROUTE_PAGES = [...PAGES, "Player"];   // "Player" is a route only: player pages are opened from links and search, not the nav
-const ROUTE_HISTORY_TABS = ["Timeline","Season Recap","Records & Awards","Season Awards","Season Race"];
+const ROUTE_HISTORY_TABS = ["Timeline","Season Recap","Playoffs","Records & Awards","Season Awards","Season Race"];
 const ROUTE_TRANSACTIONS_TABS = ["Draft","Trades","Waivers","Draft Room"];
 function routeSlug(s){ return String(s).toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); }
 let _hubOwnerId = null;

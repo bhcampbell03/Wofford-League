@@ -3651,8 +3651,8 @@ function wireSubTabBar(groupClass, getActive, setActive){
 
 function pageHistoryHub(){
   return `
-    ${renderSubTabBarHtml("history", ["Timeline","Season Recap","Records & Awards","Season Awards","Season Race"], _historySubTab)}
-    ${_historySubTab==="Timeline" ? pageHistory() : _historySubTab==="Season Recap" ? pageSeasonRecap() : _historySubTab==="Season Awards" ? pageSeasonAwards() : _historySubTab==="Season Race" ? pageSeasonRace() : pageAwards()}
+    ${renderSubTabBarHtml("history", ["Timeline","Season Recap","Playoffs","Records & Awards","Season Awards","Season Race"], _historySubTab)}
+    ${_historySubTab==="Timeline" ? pageHistory() : _historySubTab==="Season Recap" ? pageSeasonRecap() : _historySubTab==="Playoffs" ? pagePlayoffHistory() : _historySubTab==="Season Awards" ? pageSeasonAwards() : _historySubTab==="Season Race" ? pageSeasonRace() : pageAwards()}
   `;
 }
 
@@ -3729,7 +3729,7 @@ function closeMobileMoreSheet(){
 
 /* ---- URL routing: #/page[/sub-tab-or-team] so refresh, back/forward, and shared links land on the right tab ---- */
 const ROUTE_PAGES = [...PAGES, "Player"];   // "Player" is a route only: player pages are opened from links and search, not the nav
-const ROUTE_HISTORY_TABS = ["Timeline","Season Recap","Records & Awards","Season Awards","Season Race"];
+const ROUTE_HISTORY_TABS = ["Timeline","Season Recap","Playoffs","Records & Awards","Season Awards","Season Race"];
 const ROUTE_TRANSACTIONS_TABS = ["Draft","Trades","Waivers","Draft Room"];
 function routeSlug(s){ return String(s).toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); }
 let _hubOwnerId = null;
@@ -11998,9 +11998,7 @@ function pagePlayoffs(){
     ${renderTiebreakerLiveHtml(year)}
   </div>
   ${tiebreakerExplainerHtml()}
-  ${playoffPathHtml()}
-  ${seedHistoryHtml()}
-  ${homeFieldEdgeHtml()}`;
+  ${playoffPathHtml()}`;
 }
 
 //@@ src/34-bot-v3.js
@@ -18964,6 +18962,39 @@ function previewPowerHtml(){
       <div class="table-wrap"><table class="table-compact"><thead><tr><th class="num-cell">#</th><th>Team</th><th class="num-cell">${P.year} record</th><th class="num-cell">PPG</th><th class="num-cell">Finish</th><th class="num-cell" data-tip="Elo rating going into ${P.next}">Elo</th></tr></thead><tbody>${rows}</tbody></table></div>
       <p style="margin:10px 0 0"><b>${P.next} draft order.</b> ${order ? order.map((o,i)=>`${i+1}. ${currentTeamName(o)}`).join(' &middot; ') : 'Not set yet. The March Madness pool winner picks a slot first (Article VII), and the order posts here once every team has chosen.'}</p>
     </div>`;
+}
+//@@ src/46-playoff-history.js
+/* ============ HISTORY > PLAYOFFS: every bracket, each owner's playoff record, seed history, home-field edge ============ */
+let _phYear = null;
+function playoffHistoryYears(){
+  return Object.keys(PLAYOFF_QUALIFIERS).map(Number).filter(y=>{ try{ return buildChampionshipPath(y).rounds.length>0; }catch(e){ return false; } }).sort((a,b)=>b-a);
+}
+// Per owner: seasons in the bracket, games, titles and title games. Counts the championship bracket only.
+function playoffOwnerRows(){
+  const R = {};
+  const get = id=>R[id]||(R[id]={id, seasons:0, gw:0, gl:0, finals:0, titles:0, pf:0, n:0});
+  playoffHistoryYears().forEach(y=>{
+    (PLAYOFF_QUALIFIERS[y]||[]).forEach(id=>{ if(id!=='rm2') get(id).seasons++; });
+    const path = buildChampionshipPath(y), last = path.rounds.length-1;
+    path.rounds.forEach((r,ri)=>r.games.forEach(g=>{
+      [[g.oA,g.sA,g.sB],[g.oB,g.sB,g.sA]].forEach(([o,s,t])=>{ if(!o||o==='rm2') return; const x = get(o); s>t ? x.gw++ : x.gl++; x.pf += s; x.n++; if(g.isChamp||ri===last){ x.finals++; if(s>t) x.titles++; } });
+    }));
+  });
+  return Object.values(R).sort((a,b)=>b.titles-a.titles||b.finals-a.finals||b.gw-a.gw||b.seasons-a.seasons);
+}
+function pagePlayoffHistory(){
+  const ys = playoffHistoryYears(); if(!ys.length) return '<div class="section-title">Playoff History</div><p class="note">No playoffs on record yet.</p>';
+  if(!_phYear || !ys.includes(_phYear)) _phYear = ys[0];
+  const sel = `<label class="note">Season <select onchange="_phYear=+this.value;renderPage()">${ys.map(y=>`<option value="${y}" ${y===_phYear?'selected':''}>${y}</option>`).join('')}</select></label>`;
+  const ch = CHAMPIONS.find(c=>c.year===_phYear);
+  const rows = playoffOwnerRows().map(r=>`<tr><td class="team-name">${currentTeamName(r.id)}</td><td class="num-cell">${r.seasons}</td><td class="num-cell">${r.gw}-${r.gl}</td><td class="num-cell">${r.n?(r.gw/r.n*100).toFixed(0)+'%':'&mdash;'}</td><td class="num-cell">${r.n?(r.pf/r.n).toFixed(1):'&mdash;'}</td><td class="num-cell">${r.finals}</td><td class="num-cell">${r.titles||'&mdash;'}</td></tr>`).join('');
+  return `<div class="section-title">Playoff History <span class="sub">${ys[ys.length-1]}&ndash;${ys[0]}, championship bracket</span></div>
+    ${sel}${ch?`<p style="margin:8px 0 0">${_phYear} champion: <b>${currentTeamName(ch.owner)}</b></p>`:''}
+    <div style="margin-top:8px">${renderBracketHtml(_phYear)}</div>
+    <div class="section-title minor" style="margin-top:24px">Playoff record by owner</div>
+    <div class="card" style="padding:12px 16px"><div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Seasons</th><th class="num-cell">Game record</th><th class="num-cell">Win%</th><th class="num-cell">Avg score</th><th class="num-cell">Title games</th><th class="num-cell">Titles</th></tr></thead><tbody>${rows}</tbody></table></div></div>
+    ${seedHistoryHtml()}
+    ${homeFieldEdgeHtml()}`;
 }
 //@@ src/46-season-recap.js
 /* ============ SEASON RECAP: one page per season, built from the data ============ */
