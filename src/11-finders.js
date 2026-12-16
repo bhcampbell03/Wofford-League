@@ -431,8 +431,8 @@ function teamGradeLegacy(id){
 
 function teamGrade(id){ try{ const g = franchiseGradesV2().byId[id]; if(g) return g.score; }catch(e){} return teamGradeLegacy(id); }
 
-// Single-season Team Grade: the same eight categories and weights as the career grade (see fgGrades in 24-grades-sources.js),
-// scored against the other teams in that one season. One entry per team-SEASON; the season in progress has no entry until it ends.
+// Single-season Team Grade: the same nine categories and weights as the career grade (see fgGrades in 24-grades-sources.js),
+// each measured against the fixed 2022-2025 baseline. One entry per team-SEASON; the season in progress has no entry until it ends.
 // The season in progress, once its regular season is over: a provisional SEASONS-style entry built from the final standings, so it can sit in
 // the all-time team tables before the playoffs finish. Titles and playoff results do not exist yet, so those categories are equal for every team.
 // Returns null while the regular season is still running or once SEASONS has the year.
@@ -452,8 +452,8 @@ function chartSeasonRows(y){ if(SEASONS[y]) return SEASONS[y]; const pv = provis
 function isProvisionalYear(y){ return !SEASONS[y] && chartSeasonYears().includes(+y); }
 function withProvisionalSeason(fn){
   const pv = provisionalSeason(); if(!pv) return fn(null);
-  SEASONS[pv.year] = pv.rows; delete _fgCache[String(pv.year)]; delete _fgCache.career;
-  try{ return fn(pv); } finally { delete SEASONS[pv.year]; delete _fgCache[String(pv.year)]; delete _fgCache.career; }
+  SEASONS[pv.year] = pv.rows; delete _fgCache[String(pv.year)]; delete _fgCache.career; delete _fgSeasonRaw[pv.year];
+  try{ return fn(pv); } finally { delete SEASONS[pv.year]; delete _fgCache[String(pv.year)]; delete _fgCache.career; delete _fgSeasonRaw[pv.year]; }
 }
 function computeSeasonGrades(finishedOnly){
   const out = computeSeasonGradesCore(null);
@@ -468,7 +468,7 @@ function computeSeasonGradesCore(onlyYear){
   const rows = [];
   years.forEach(year=>{
     const g = fgGrades(year);
-    SEASONS[year].forEach(t=>{
+    SEASONS[year].filter(t=>t.owner!=='rm2').forEach(t=>{
       const games = t.w+t.l;
       const gr = g.byId[t.owner];
       const madePlayoffs = PLAYOFF_QUALIFIERS[year] ? PLAYOFF_QUALIFIERS[year].includes(t.owner) : (t.seed ? t.seed<=CURRENT_SEASON_PLAYOFF_SPOTS : t.titles>0);
@@ -599,7 +599,7 @@ function renderSeasonGradesSection(prefix){
     </div>
     <div class="fg-season-grade-wrap" id="${prefix}SeasonGradeWrap" data-prefix="${prefix}">${renderSeasonGradeTableHtml(prefix)}</div>
     ${rows.some(r=>r.prov)?`<p class="note" style="margin-top:8px">* ${rows.find(r=>r.prov).year} is provisional: the regular season is final and the playoffs are still to play, so titles and playoff results count the same for every team until they finish.</p>`:''}
-    <p class="note" style="margin-top:8px">One row per team, per season &mdash; the exact same formula as career Team Grade (Franchise page), just run on one season's inputs instead of a career's: win%, final standing, a top-3/bottom-3 finish, a title, making the playoffs, making the semifinal round, and points scored, weighted the same way. Click a column header to sort by it. A franchise's best and worst years can each show up here on their own, instead of blending into one career number.</p>
+    <p class="note" style="margin-top:8px">One row per team, per season &mdash; the same Team Grade formula as the Franchise Grades section, run on one season: nine categories against a fixed 2022&ndash;2025 baseline (record and finish, points scored, playoffs, draft, waivers, trades, roster strength, injury handling, consistency). Click a column header to sort by it. A franchise's best and worst years can each show up here on their own, instead of blending into one career number.</p>
   `;
 }
 

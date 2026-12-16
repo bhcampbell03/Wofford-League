@@ -16,6 +16,7 @@ function tscEvidence(id, y){
   try{ let net = 0, n = 0, bestT = null; TRADES.filter(x=>x.year===y&&(x.teamA===id||x.teamB===id)).forEach(x=>{ const r = gradeTradeByPoints(x); if(!r) return; const v = x.teamA===id ? r.aNet : r.bNet; net += v; n++; if(!bestT||v>bestT.v) bestT = {v}; });
     ev.trades = n ? `${n} trade${n>1?'s':''}, ${net>=0?'+':''}${net.toFixed(0)} net points since the deals` : 'No trades'; }catch(e){}
   try{ const b = benchPointsLeftByOwner([y]).find(r=>r.owner===id); if(b && b.optimal>0) ev.lineup = `Started ${(100*b.actual/b.optimal).toFixed(1)}% of the best possible lineup, ${(b.optimal-b.actual).toFixed(0)} points left on the bench`; }catch(e){}
+  try{ const R = fgSeasonRaw(y)[id]; if(R){ if(R.roster!=null) ev.roster = `${R.roster.toFixed(1)} points a week above replacement from the full roster, bench included`; if(R.injCov!=null) ev.injuries = `${(100*R.injCov).toFixed(0)}% of injured players' value kept out of the lineup; ${R.injLost.toFixed(1)} points a week lost to starters who did not play`; if(R.consistency!=null) ev.consistency = `Weekly score swings about ${(-100*R.consistency).toFixed(0)}% around its average`; } }catch(e){}
   return ev;
 }
 function tscEvidenceCareer(id){
@@ -29,6 +30,11 @@ function tscEvidenceCareer(id){
   try{ let n = 0, net = 0; ys.forEach(y=>waiverValues().filter(r=>r.year===y&&r.owner===id).forEach(r=>{ n++; net += r.net; })); if(n) ev.waivers = `${n} claims, ${net>=0?'+':''}${net.toFixed(0)} net points above what was dropped`; }catch(e){}
   try{ let n = 0, net = 0; TRADES.filter(x=>x.teamA===id||x.teamB===id).forEach(x=>{ const r = gradeTradeByPoints(x); if(!r) return; net += x.teamA===id ? r.aNet : r.bNet; n++; }); ev.trades = n ? `${n} trade${n>1?'s':''}, ${net>=0?'+':''}${net.toFixed(0)} net points since the deals` : 'No trades'; }catch(e){}
   try{ const b = benchPointsLeftByOwner(ys).find(r=>r.owner===id); if(b && b.optimal>0) ev.lineup = `Started ${(100*b.actual/b.optimal).toFixed(1)}% of the best possible lineup, ${(b.optimal-b.actual).toFixed(0)} points left on the bench`; }catch(e){}
+  try{ const Rs = ys.map(y=>fgSeasonRaw(y)[id]).filter(Boolean), av = k=>{ const v = Rs.map(r=>r[k]).filter(x=>x!=null); return v.length ? v.reduce((a,b)=>a+b,0)/v.length : null; };
+    const ro = av('roster'), ic = av('injCov'), il = av('injLost'), cn = av('consistency');
+    if(ro!=null) ev.roster = `${ro.toFixed(1)} points a week above replacement from the full roster, averaged over ${Rs.length} seasons`;
+    if(ic!=null) ev.injuries = `${(100*ic).toFixed(0)}% of injured players' value kept out of the lineup; ${il.toFixed(1)} points a week lost to starters who did not play`;
+    if(cn!=null) ev.consistency = `Weekly score swings about ${(-100*cn).toFixed(0)}% around its average`; }catch(e){}
   return ev;
 }
 function tscHtml(id, y){

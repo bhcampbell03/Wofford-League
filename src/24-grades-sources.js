@@ -1,37 +1,46 @@
 // ===================== Team grades v3, draft-slot value, waiver timing, points sources =====================
 
-// ---- Team (Franchise) Grades v3 ---------------------------------------------------------------
-// Eight categories, each scored against the other teams in the field (an average team lands near a C+).
-// The same code grades a career (every finished season) or a single season, so the per-season grades and the
-// career grade always agree on method.
-//   Results     win% (30%), all-play win% (30%) and average finish (40%). All-play win% is the share of the league's
-//               other teams a team outscored each week, so a lucky schedule moves it less than it moves record.
-//   Playoffs    made-playoffs rate, semifinal rate and titles per season (two titles in four seasons is full marks).
-//   Scoring     points per game as a share of that season's league average, so seasons with different scoring compare.
-//   Consistency weekly score swing relative to its average. Lower swings grade higher.
-//   Drafting    each draft class's grade (draftGradeByOwner), averaged over the seasons in the field.
-//   Waivers     started points over replacement from pickups. Shrunk toward the league middle until a team has
-//               enough pickups to judge (FG_SHRINK).
-//   Trades      net of the points-since-trade grade (gradeTradeByPoints), shrunk the same way.
-//   Lineup      share of the best possible lineup actually started.
+// ---- Team (Franchise) Grades v4 ---------------------------------------------------------------
+// Nine categories on a 100-point scale: Outcomes 60, Management 25, Roster and Health 15. Every category is
+// scored against a FIXED baseline, the team-seasons of 2022-2025 (FG_BASE_YEARS), not against whoever is in the
+// view. A category score is 76 + 11 z (clamped 45-100) where z measures a team-season against that baseline, so an
+// average historical team-season sits at a C+ and the grade does not move when a new season is added.
+//   Record and Finish  half win%, half regular-season finish. Luck only counts when it is large: wins above or
+//                      below expectation beyond FG_LUCK_FREE are halved in the win% part.
+//   Points Scored      points per game against that season's league average.
+//   Playoffs           missed 0, made 0.4, round-1 exit 0.45, semifinal exit 0.65, runner-up 0.85, title 1.
+//   Draft              how the drafted players performed that season against where they were picked (draftGradeByOwner).
+//   Waivers, Trades    average points over replacement per move, shrunk toward the baseline average until a team
+//                      has enough moves (FG_SHRINK), so activity alone neither helps nor hurts.
+//   Roster Strength    weekly points above replacement from everyone on the roster, bench included.
+//   Injury Handling    half "share of injured-player value kept out of the lineup", half points a team lost
+//                      to starters who did not play.
+//   Consistency        weekly score swing relative to its average. Lower swings grade higher.
+// Score = 76 + FG_SPREAD x (weighted category average - 76). A career is the mean of its season scores plus a
+// bonus for titles and elite seasons. The same code grades a provisional season while it is still being played.
 const FG_CATS = [
-  {key:'results',  label:'Results',     w:22, tip:'Win percentage, all-play win percentage (how often you beat the whole league each week) and average finish.'},
-  {key:'playoffs', label:'Playoffs',    w:20, tip:'Playoff trips, semifinals and titles per season.'},
-  {key:'scoring',  label:'Scoring',     w:14, tip:'Points per game as a share of the league average that season.'},
-  {key:'consistency', label:'Consistency', w:6, tip:'How steady the weekly score is. Lower swings grade higher.'},
-  {key:'drafting', label:'Drafting',    w:10, tip:'Draft class grade, averaged over the seasons graded.'},
-  {key:'waivers',  label:'Waivers',     w:6, tip:'Started points over replacement from pickups, pulled toward the league middle when a team has few pickups.'},
-  {key:'trades',   label:'Trades',      w:6, tip:'Net of the trade grade (points since the deal, with pre-trade production counted), pulled toward the league middle when a team has few trades.'},
-  {key:'lineup',   label:'Lineup',      w:10, tip:'Share of the best possible lineup actually started.'}
+  {key:'results',     label:'Record and Finish', w:20, grp:'Outcomes',        tip:'Win percentage and regular-season finish, half each. Luck is adjusted only when it is large.'},
+  {key:'scoring',     label:'Points Scored',     w:20, grp:'Outcomes',        tip:'Points per game as a share of the league average that season.'},
+  {key:'playoffs',    label:'Playoffs',          w:20, grp:'Outcomes',        tip:'Made it, reached the semifinals or final, or won the title.'},
+  {key:'drafting',    label:'Draft',             w:12, grp:'Management',      tip:'How the drafted players performed that season against where they were picked.'},
+  {key:'waivers',     label:'Waivers',           w:7,  grp:'Management',      tip:'Average points over replacement per pickup, pulled toward the baseline until a team has enough pickups.'},
+  {key:'trades',      label:'Trades',            w:6,  grp:'Management',      tip:'Average net points per trade, pulled toward the baseline until a team has enough trades.'},
+  {key:'roster',      label:'Roster Strength',   w:7,  grp:'Roster and Health', tip:'Weekly points above replacement from every player on the roster, bench included.'},
+  {key:'injuries',    label:'Injury Handling',   w:4,  grp:'Roster and Health', tip:'How much of the injured players\' value stayed out of the lineup, and points lost to starters who did not play.'},
+  {key:'consistency', label:'Consistency',       w:4,  grp:'Roster and Health', tip:'How steady the weekly score is. Lower swings grade higher.'}
 ];
-const FG_SHRINK = {waivers:8, trades:3};   // events at which a thin category counts for half of what its raw number says
-const FG_SPREAD = 1.25;                    // grade points per weighted-average category point; fixed, so a tight field gets tight grades
+const FG_BASE_YEARS = [2022, 2023, 2024, 2025];
+const FG_SHRINK = {waivers:8, trades:3};   // moves at which a thin sample counts for half of what its raw number says
+const FG_INJ_PRIOR = 40;                   // injured-player points at which the coverage share counts for half
+const FG_LUCK_FREE = 1.5;                  // wins of luck ignored before the record is adjusted
+const FG_SPREAD = 1.25;                    // grade points per weighted-average category point; fixed
+const FG_BONUS = {title:2, elite:1, eliteScore:90, cap:8};
 const fgOrd = k=>k+(["th","st","nd","rd"][(k%100>10&&k%100<14)?0:Math.min(k%10,4)%4]||"th");
-let _fgCache = {};
+let _fgCache = {}, _fgSeasonRaw = {}, _fgBaseCache = null;
 function fgYears(){ return Object.keys(SEASONS).map(Number).sort((a,b)=>a-b); }
 function fgPlayoffFlags(year, owner){
   const t = (SEASONS[year]||[]).find(x=>x.owner===owner); if(!t) return null;
-  const made = PLAYOFF_QUALIFIERS[year] ? PLAYOFF_QUALIFIERS[year].includes(owner) : (t.titles>0);
+  const made = PLAYOFF_QUALIFIERS[year] ? PLAYOFF_QUALIFIERS[year].includes(owner) : (t.titles>0 || (t.seed!=null && t.seed<=CURRENT_SEASON_PLAYOFF_SPOTS));
   let semi = t.titles>0;
   if(PLAYOFF_QUALIFIERS[year]){
     const {roundOut} = layoutChampionshipBracket(year);
@@ -42,100 +51,121 @@ function fgPlayoffFlags(year, owner){
   }
   return {made, semi, title:t.titles>0?1:0};
 }
-function fgRaw(years){
-  const yset = new Set(years);
-  const ids = allOwnerIdsSorted().filter(id=>id!=='rm2' && years.some(y=>(SEASONS[y]||[]).some(t=>t.owner===id)));
-  const games = allGamesForLow().filter(g=>yset.has(g.year)&&!g.playoff&&typeof g.sA==='number'&&typeof g.sB==='number'&&g.sA>0&&g.sB>0);
-  const lg = {}; games.forEach(g=>{ const r = lg[g.year]=lg[g.year]||{s:0,n:0}; r.s+=g.sA+g.sB; r.n+=2; });
-  const wk = {}; games.forEach(g=>{ const k=g.year+'|'+g.week; (wk[k]=wk[k]||[]).push(g); });
-  const ratio = {}, ap = {}, apN = {};
-  Object.values(wk).forEach(gs=>{
-    const all = []; gs.forEach(g=>all.push(g.sA,g.sB));
-    gs.forEach(g=>[[g.oA,g.sA],[g.oB,g.sB]].forEach(([o,s])=>{
-      if(!o||o==='rm2') return;
-      (ratio[o]=ratio[o]||[]).push(s/(lg[g.year].s/lg[g.year].n));
-      const lower = all.filter(x=>x<s).length, ties = all.filter(x=>x===s).length-1;
-      ap[o] = (ap[o]||0) + (lower+0.5*ties)/(all.length-1); apN[o] = (apN[o]||0)+1;
-    }));
-  });
-  const wv = waiverValueData(), wAdds = {}, wPar = {};
-  wv.adds.forEach(a=>{ if(!yset.has(a.year)||!a.owner||a.owner==='rm2') return; wAdds[a.owner]=(wAdds[a.owner]||0)+1; wPar[a.owner]=(wPar[a.owner]||0)+a.par; });
-  const tNet = {}, tN = {};
-  TRADES.forEach(t=>{
-    if(!yset.has(t.year)) return;
-    const g = gradeTradeByPoints(t); if(!g) return;
-    tNet[t.teamA]=(tNet[t.teamA]||0)+g.aNet; tN[t.teamA]=(tN[t.teamA]||0)+1;
-    tNet[t.teamB]=(tNet[t.teamB]||0)+g.bNet; tN[t.teamB]=(tN[t.teamB]||0)+1;
-  });
-  const bench = {}; benchPointsLeftByOwner(years.filter(y=>PLAYER_SCORES[y])).forEach(r=>{ bench[r.owner]=r; });
-  const dYears = years.filter(y=>draftValueYears().includes(y)), dScores = {};
-  dYears.forEach(y=>draftGradeByOwner(y).forEach(r=>{ (dScores[r.owner]=dScores[r.owner]||[]).push(r.score); }));
-  const raw = {}, n = {};
-  ids.forEach(id=>{
-    const r = raw[id] = {}, c = n[id] = {};
-    const ss = years.map(y=>(SEASONS[y]||[]).find(t=>t.owner===id)).filter(Boolean);
-    const w = ss.reduce((a,t)=>a+t.w,0), l = ss.reduce((a,t)=>a+t.l,0);
-    const avgRank = ss.reduce((a,t)=>a+t.rank,0)/ss.length;
-    if(apN[id]) r.results = 0.30*(w/(w+l||1)) + 0.30*(ap[id]/apN[id]) + 0.40*((12-avgRank)/11);
-    else r.results = 0.45*(w/(w+l||1)) + 0.55*((12-avgRank)/11);
-    let made=0, semi=0, titles=0;
-    years.forEach(y=>{ const f = fgPlayoffFlags(y,id); if(f){ made+=f.made?1:0; semi+=f.semi?1:0; titles+=f.title; } });
-    r.playoffs = 0.40*made/ss.length + 0.25*semi/ss.length + 0.35*Math.min(1, titles/Math.max(1, ss.length/2));
-    const s = ratio[id]||[];
-    if(s.length){ const m = s.reduce((a,b)=>a+b,0)/s.length; const sd = Math.sqrt(s.reduce((a,b)=>a+(b-m)*(b-m),0)/s.length); r.scoring = m; r.consistency = -(sd/m); }
-    if(dScores[id]) r.drafting = dScores[id].reduce((a,b)=>a+b,0)/dScores[id].length;
-    if(wAdds[id]){ r.waivers = wPar[id]; c.waivers = wAdds[id]; }
-    if(tN[id]){ r.trades = tNet[id]; c.trades = tN[id]; }
-    const b = bench[id]; if(b && b.optimal>0) r.lineup = b.actual/b.optimal;
-  });
-  ['waivers','trades'].forEach(key=>{
-    const have = ids.filter(id=>raw[id][key]!=null); if(!have.length) return;
-    const m = have.reduce((a,id)=>a+raw[id][key],0)/have.length;
-    have.forEach(id=>{ const k = n[id][key]; raw[id][key] = m + (raw[id][key]-m)*k/(k+FG_SHRINK[key]); });
-  });
-  return {ids, raw, n};
+function fgPlayoffValue(year, owner){
+  const t = (SEASONS[year]||[]).find(x=>x.owner===owner); if(!t) return 0;
+  if(!PLAYOFF_QUALIFIERS[year]) return t.seed!=null && t.seed<=CURRENT_SEASON_PLAYOFF_SPOTS ? 0.4 : 0;
+  const code = playoffAdvancement(year, owner).code;
+  return {champion:1, runnerup:0.85, exit1:0.65, exit0:0.45, qualified:0.4, missed:0}[code] || 0;
 }
+// Raw numbers for one season, before the baseline is applied. waivers/trades/injuries carry their sample sizes.
+function fgSeasonRaw(y){
+  if(_fgSeasonRaw[y]) return _fgSeasonRaw[y];
+  const rows = (SEASONS[y]||[]).filter(t=>t.owner!=='rm2'), N = rows.length, out = {};
+  const games = allGamesForLow().filter(g=>g.year===y && !g.playoff && typeof g.sA==='number' && typeof g.sB==='number' && g.sA>0 && g.sB>0);
+  let ls = 0, ln = 0; games.forEach(g=>{ ls += g.sA+g.sB; ln += 2; }); const lgAvg = ln ? ls/ln : 1;
+  const ratios = {}; games.forEach(g=>[[g.oA,g.sA],[g.oB,g.sB]].forEach(([o,s])=>{ if(o && o!=='rm2') (ratios[o] = ratios[o]||[]).push(s/lgAvg); }));
+  const drafts = {}; try{ draftGradeByOwner(y).forEach(r=>{ drafts[r.owner] = r.score; }); }catch(e){}
+  const wv = {}; waiverValueData().adds.forEach(a=>{ if(a.year!==y || !a.owner || a.owner==='rm2') return; const r = wv[a.owner] = wv[a.owner]||{n:0,par:0}; r.n++; r.par += a.par; });
+  const tr = {}; TRADES.forEach(t=>{ if(t.year!==y) return; const g = gradeTradeByPoints(t); if(!g) return;
+    [[t.teamA,g.aNet],[t.teamB,g.bNet]].forEach(([o,net])=>{ const r = tr[o] = tr[o]||{n:0,net:0}; r.n++; r.net += net; }); });
+  const regWeeks = (MATCHUPS[y]||[]).filter(w=>!w.playoff).map(w=>w.w);
+  const ros = {}, injE = {}, injD = {}, injG = {};
+  regWeeks.forEach(w=>{
+    const teams = (PLAYER_SCORES[y]||{})[w]; if(!teams) return; const line = tradeWeekRepl(y, w);
+    Object.keys(teams).forEach(team=>{ const o = ownerForTeam(y, team); if(!o || o==='rm2') return; injG[o] = (injG[o]||0)+1;
+      teams[team].forEach(p=>{ if(p.pos==='D/ST' || p.pts==null) return; const l = line[p.pos]; ros[o] = (ros[o]||0) + Math.max(0, p.pts - (l==null?0:l)); }); });
+  });
+  // injuries: a rostered QB/RB/WR/TE scoring 0 is out (hurt, held out or on bye); his value is his average when he did play
+  const byPl = {};
+  regWeeks.forEach(w=>{ const teams = (PLAYER_SCORES[y]||{})[w]; if(!teams) return;
+    Object.keys(teams).forEach(team=>{ const o = ownerForTeam(y, team); if(!o || o==='rm2') return;
+      teams[team].forEach(p=>{ if(!['QB','RB','WR','TE'].includes(p.pos) || p.pts==null) return; const k = o+'|'+p.name+'|'+p.pos, r = byPl[k] = byPl[k]||{o, pos:p.pos, play:[], out:[]};
+        if(p.pts>0) r.play.push(p.pts); else r.out.push(!p.bench && p.slotId!==21); }); }); });
+  Object.values(byPl).forEach(r=>{ if(r.play.length<2) return; const ppg = r.play.reduce((a,b)=>a+b,0)/r.play.length;
+    r.out.forEach(started=>{ injE[r.o] = (injE[r.o]||0)+ppg; if(started) injD[r.o] = (injD[r.o]||0)+ppg; }); });
+  rows.forEach(t=>{
+    const o = t.owner, r = out[o] = {}, g = ratios[o]||[];
+    const lk = (()=>{ try{ return luckRating(o,y).luck||0; }catch(e){ return 0; } })();
+    const adj = Math.sign(lk)*Math.max(0, Math.abs(lk)-FG_LUCK_FREE)*0.5;
+    r.results = 0.5*((t.w-adj)/((t.w+t.l)||1)) + 0.5*((N-t.rank)/Math.max(1,N-1));
+    if(g.length){ const m = g.reduce((a,b)=>a+b,0)/g.length, sd = Math.sqrt(g.reduce((a,b)=>a+(b-m)*(b-m),0)/g.length); r.scoring = m; r.consistency = -(sd/m); }
+    r.playoffs = fgPlayoffValue(y, o);
+    if(drafts[o]!=null) r.drafting = drafts[o];
+    r.wN = wv[o] ? wv[o].n : 0; if(wv[o]) r.wAvg = wv[o].par/wv[o].n;
+    r.tN = tr[o] ? tr[o].n : 0; if(tr[o]) r.tAvg = tr[o].net/tr[o].n;
+    if(injG[o]){ r.roster = (ros[o]||0)/injG[o]; r.injE = injE[o]||0; r.injLost = (injD[o]||0)/injG[o]; r.injCov = r.injE>0 ? 1-(injD[o]||0)/r.injE : null; }
+  });
+  return _fgSeasonRaw[y] = out;
+}
+// The fixed baseline: mean and spread of every metric over the base seasons' team-seasons, plus their scores.
+function fgBase(){
+  if(_fgBaseCache) return _fgBaseCache;
+  const yrs = FG_BASE_YEARS.filter(y=>SEASONS[y]);
+  const raws = []; yrs.forEach(y=>{ const R = fgSeasonRaw(y); Object.keys(R).forEach(o=>raws.push(R[o])); });
+  const avg = a=>a.length ? a.reduce((x,y)=>x+y,0)/a.length : 0;
+  const mW = avg(raws.filter(r=>r.wN>0).map(r=>r.wAvg)), mT = avg(raws.filter(r=>r.tN>0).map(r=>r.tAvg)), mC = avg(raws.filter(r=>r.injCov!=null).map(r=>r.injCov));
+  const stats = {};
+  const base = {mW, mT, mC, stats, scores:[]};
+  const metrics = r=>({results:r.results, scoring:r.scoring, playoffs:r.playoffs, drafting:r.drafting,
+    waivers: mW + ((r.wAvg==null?mW:r.wAvg)-mW)*r.wN/(r.wN+FG_SHRINK.waivers), trades: mT + ((r.tAvg==null?mT:r.tAvg)-mT)*r.tN/(r.tN+FG_SHRINK.trades),
+    roster:r.roster, consistency:r.consistency, injLost:r.injLost==null?null:-r.injLost,
+    injCov: r.injCov==null ? null : mC + (r.injCov-mC)*r.injE/(r.injE+FG_INJ_PRIOR)});
+  base.metrics = metrics;
+  const keys = ['results','scoring','playoffs','drafting','waivers','trades','roster','consistency','injLost','injCov'];
+  keys.forEach(k=>{ const v = raws.map(r=>metrics(r)[k]).filter(x=>x!=null && isFinite(x)); const m = avg(v); stats[k] = {m, sd: Math.sqrt(avg(v.map(x=>(x-m)*(x-m)))) || 1}; });
+  _fgBaseCache = base;
+  base.scores = []; yrs.forEach(y=>{ const R = fgSeasonRaw(y); Object.keys(R).forEach(o=>base.scores.push(fgSeasonScore(R[o]).score)); });
+  base.scores.sort((a,b)=>a-b);
+  return base;
+}
+function fgSeasonScore(r){
+  const B = _fgBaseCache, m = B.metrics(r), cs = {};
+  const z = k=>{ const v = m[k]; if(v==null || !isFinite(v)) return null; return 76 + 11*(v-B.stats[k].m)/B.stats[k].sd; };
+  const clamp = v=>v==null ? null : Math.max(45, Math.min(100, v));
+  ['results','scoring','playoffs','drafting','waivers','trades','roster','consistency'].forEach(k=>{ cs[k] = clamp(z(k)); });
+  const a = z('injLost'), b = z('injCov'); cs.injuries = a==null && b==null ? null : clamp(((a==null?b:a)+(b==null?a:b))/2);
+  let tw = 0, ts = 0; FG_CATS.forEach(c=>{ if(cs[c.key]!=null){ tw += c.w; ts += c.w*cs[c.key]; } });
+  const total = tw ? ts/tw : 76;
+  return {cs, score: Math.max(0, Math.min(100, 76 + FG_SPREAD*(total-76)))};
+}
+function fgPct(score){ const a = fgBase().scores; if(!a.length) return 50; let lo = 0, eq = 0; a.forEach(x=>{ if(x<score-1e-9) lo++; else if(Math.abs(x-score)<=1e-9) eq++; }); return Math.round(100*(lo+eq/2)/a.length); }
 function fgGrades(view){
   const key = String(view);
   if(_fgCache[key]) return _fgCache[key];
-  const all = fgYears();
-  const years = view==='career' ? all : [view];
-  const {ids, raw, n} = fgRaw(years);
-  const comp = {}, rankIn = {}, field = {};
-  ids.forEach(id=>{ comp[id] = {}; });
-  FG_CATS.forEach(c=>{
-    const have = ids.filter(id=>raw[id][c.key]!=null);
-    if(have.length<3) return;
-    const vals = have.map(id=>raw[id][c.key]);
-    const m = vals.reduce((a,b)=>a+b,0)/vals.length, sd = Math.sqrt(vals.reduce((a,b)=>a+(b-m)*(b-m),0)/vals.length) || 1;
-    have.forEach(id=>{ comp[id][c.key] = Math.max(45, Math.min(100, 76 + 11*(raw[id][c.key]-m)/sd)); });
-    const ord = have.slice().sort((a,b)=>comp[b][c.key]-comp[a][c.key]);
-    have.forEach(id=>{ rankIn[id+'|'+c.key] = ord.indexOf(id)+1; }); field[c.key] = have.length;
+  fgBase();
+  const all = fgYears(), years = view==='career' ? all : [+view];
+  const seasons = {}; years.forEach(y=>{ const R = fgSeasonRaw(y); Object.keys(R).forEach(o=>{ const s = fgSeasonScore(R[o]); (seasons[o] = seasons[o]||[]).push({y, cs:s.cs, score:s.score, owner:o}); }); });
+  const ids = Object.keys(seasons), ent = {};
+  ids.forEach(id=>{
+    const ss = seasons[id], cs = {}, n = {};
+    FG_CATS.forEach(c=>{ const v = ss.map(s=>s.cs[c.key]).filter(x=>x!=null); if(v.length) cs[c.key] = v.reduce((a,b)=>a+b,0)/v.length; });
+    let bonus = 0, titles = 0, elite = 0;
+    if(view==='career'){ ss.forEach(s=>{ const f = fgPlayoffFlags(s.y,id); if(f && f.title) titles++; if(s.score>=FG_BONUS.eliteScore) elite++; }); bonus = Math.min(FG_BONUS.cap, titles*FG_BONUS.title + elite*FG_BONUS.elite); }
+    const mean = ss.reduce((a,s)=>a+s.score,0)/ss.length;
+    ent[id] = {cs, score: Math.max(0, Math.min(100, mean+bonus)), bonus, titles, elite, ss};
+    const R0 = view==='career' ? null : fgSeasonRaw(+view)[id]; if(R0){ n.waivers = R0.wN; n.trades = R0.tN; }
+    ent[id].n = n;
   });
-  const wavg = {};
-  ids.forEach(id=>{ let tw=0, ts=0; FG_CATS.forEach(c=>{ if(comp[id][c.key]!=null){ tw+=c.w; ts+=c.w*comp[id][c.key]; } }); wavg[id] = tw? ts/tw : 76; });
-  const mean = ids.reduce((a,id)=>a+wavg[id],0)/(ids.length||1);
-  const byId = {}, rank = ids.slice().sort((a,b)=>wavg[b]-wavg[a]);
+  const rankIn = {}, field = {};
+  FG_CATS.forEach(c=>{ const have = ids.filter(id=>ent[id].cs[c.key]!=null).sort((a,b)=>ent[b].cs[c.key]-ent[a].cs[c.key]); have.forEach((id,i)=>{ rankIn[id+'|'+c.key] = i+1; }); field[c.key] = have.length; });
+  const order = ids.slice().sort((a,b)=>ent[b].score-ent[a].score), byId = {};
   const luck = luckByOwner(view==='career'?undefined:view);
   ids.forEach(id=>{
-    const score = Math.max(0, Math.min(100, 76 + FG_SPREAD*(wavg[id]-mean)));
-    const parts = FG_CATS.filter(c=>comp[id][c.key]!=null).map(c=>({key:c.key,label:c.label,score:comp[id][c.key],letter:letterGrade(comp[id][c.key]),w:c.w,rank:rankIn[id+'|'+c.key],of:field[c.key],n:n[id][c.key]}));
-    const up = parts.slice().sort((a,b)=>(b.score-76)*b.w-(a.score-76)*a.w).filter(p=>p.score>=82).slice(0,2);
-    const down = parts.slice().sort((a,b)=>(a.score-76)*a.w-(b.score-76)*b.w).filter(p=>p.score<=70).slice(0,2);
-    const fmt = a=>a.map(p=>`${p.label} (${p.letter})`).join(' and '); const vb = (a,s,pl)=>a.length>1?pl:s;
+    const e = ent[id];
+    const parts = FG_CATS.filter(c=>e.cs[c.key]!=null).map(c=>({key:c.key,label:c.label,grp:c.grp,score:e.cs[c.key],letter:letterGrade(e.cs[c.key]),w:c.w,pts:FG_SPREAD*c.w/100*(e.cs[c.key]-76),rank:rankIn[id+'|'+c.key],of:field[c.key],n:e.n[c.key]}));
+    const up = parts.slice().sort((a,b)=>b.pts-a.pts).filter(p=>p.pts>=1).slice(0,2), down = parts.slice().sort((a,b)=>a.pts-b.pts).filter(p=>p.pts<=-1).slice(0,2);
+    const fmt = a=>a.map(p=>`${p.label} (${p.letter})`).join(' and '), vb = (a,s,pl)=>a.length>1?pl:s;
     let why;
     if(up.length && down.length) why = `${fmt(up)} ${vb(up,'carries','carry')} the grade; ${fmt(down)} ${vb(down,'holds','hold')} it back.`;
     else if(up.length) why = `${fmt(up)} ${vb(up,'lifts','lift')} the grade, and nothing drags it down.`;
     else if(down.length) why = `${fmt(down)} ${vb(down,'pulls','pull')} the grade down, with no category standing out as a strength.`;
-    else why = 'Every category sits near the league middle.';
+    else why = 'Every category sits near the historical middle.';
     const sorted = parts.slice().sort((a,b)=>b.score-a.score);
-    byId[id] = {id, score, letter:letterGrade(score), parts, why, rank:rank.indexOf(id)+1, of:ids.length, best:sorted[0]||null, worst:sorted[sorted.length-1]||null};
+    const pct = view==='career' ? Math.round(100*(order.filter(o=>ent[o].score<e.score).length + 0.5*order.filter(o=>ent[o].score===e.score).length)/order.length) : fgPct(e.score);
+    byId[id] = {id, score:e.score, letter:letterGrade(e.score), pct, parts, bonus:e.bonus, titles:e.titles, elite:e.elite, why, rank:order.indexOf(id)+1, of:ids.length, best:sorted[0]||null, worst:sorted[sorted.length-1]||null};
+    if(view==='career') byId[id].seasons = e.ss.map(s=>({y:s.y, score:s.score, letter:letterGrade(s.score), rank:fgGrades(s.y).byId[id].rank}));
   });
-  const out = {byId, order: rank.map(id=>byId[id]), luck, view};
-  if(view==='career'){
-    all.forEach(y=>{ const g = fgGrades(y); ids.forEach(id=>{ const r = g.byId[id]; if(r) (byId[id].seasons = byId[id].seasons||[]).push({y, score:r.score, letter:r.letter, rank:r.rank}); }); });
-  }
-  return _fgCache[key] = out;
+  return _fgCache[key] = {byId, order: order.map(id=>byId[id]), luck, view};
 }
 function franchiseGradesV2(){ return fgGrades('career'); }
 
@@ -156,17 +186,18 @@ function fgInnerHtml(){
   const view = _fgView;
   const g = fgGrades(view); if(!g.order.length) return '';
   const hue = s=>Math.max(0, Math.min(120, (s-55)*2.4));
+  const sumLine = r=>{ const cat = r.parts.reduce((a,p)=>a+p.pts,0); return `<div class="fg-why" style="margin-top:6px"><span class="note" style="font-size:11px">76.0 baseline ${cat>=0?'+':'\u2212'} ${Math.abs(cat).toFixed(1)} from the categories${r.bonus?` + ${r.bonus.toFixed(0)} for ${r.titles?r.titles+' title'+(r.titles>1?'s':''):''}${r.titles&&r.elite?' and ':''}${r.elite?r.elite+' elite season'+(r.elite>1?'s':''):''}`:''} = ${r.score.toFixed(1)}</span></div>`; };
   const cards = g.order.map(r=>{
     const seasonsLine = view==='career' && r.seasons && r.seasons.length ? `<div class="fg-why" style="margin-top:4px">${fgSpark(r.seasons)}<br><span class="note" style="font-size:11px">${r.seasons.map(s=>`${s.y} ${s.letter}`).join(' &middot; ')}</span></div>` : '';
     const ends = r.best && r.worst && r.best!==r.worst ? `<div class="fg-why" style="margin-top:4px"><span class="note" style="font-size:11px">Best: ${r.best.label} ${r.best.letter}, ${fgOrd(r.best.rank)} of ${r.best.of}. Weakest: ${r.worst.label} ${r.worst.letter}, ${fgOrd(r.worst.rank)} of ${r.worst.of}.</span></div>` : '';
-    return `<div class="fg-card"><div class="fg-head"><div class="fg-badge" style="background:hsl(${hue(r.score)} 55% 38%)">${r.letter}</div><div><div class="fg-name">${currentTeamName(r.id)}</div><div class="fg-score">${r.score.toFixed(1)} &middot; ${r.rank} of ${r.of}</div></div></div><div class="fg-luck">Luck ${g.luck[r.id]==null?'n/a':(g.luck[r.id]>=0?'+':'')+g.luck[r.id].toFixed(1)+' wins vs expected'} <span class="note">(not graded)</span></div><div class="fg-why">${r.why}</div>${seasonsLine}<div class="fg-bars">${r.parts.map(p=>`<div class="fg-row" title="${((FG_CATS.find(c=>c.key===p.key)||{}).tip||'').replace(/"/g,'&quot;')}${p.n!=null?' Based on '+p.n+(p.key==='trades'?' trade'+(p.n>1?'s':''):' pickup'+(p.n>1?'s':''))+'.':''}"><span class="fg-lab">${p.label}${p.n!=null?` <span class="note" style="font-size:10px">(${p.n})</span>`:''}</span><span class="fg-track"><span class="fg-fill" style="width:${Math.max(4,Math.min(100,(p.score-45)/55*100)).toFixed(0)}%;background:hsl(${hue(p.score)} 55% 42%)"></span></span><span class="fg-let">${p.letter}</span><span class="note" style="font-size:10px;margin-left:4px;min-width:22px;display:inline-block;vertical-align:middle">${fgOrd(p.rank)}</span></div>`).join('')}</div>${ends}</div>`;
+    return `<div class="fg-card"><div class="fg-head"><div class="fg-badge" style="background:hsl(${hue(r.score)} 55% 38%)">${r.letter}</div><div><div class="fg-name">${currentTeamName(r.id)}</div><div class="fg-score">${r.score.toFixed(1)} &middot; ${fgOrd(r.rank)} of ${r.of} &middot; ${fgOrd(r.pct)} percentile</div></div></div><div class="fg-luck">Luck ${g.luck[r.id]==null?'n/a':(g.luck[r.id]>=0?'+':'')+g.luck[r.id].toFixed(1)+' wins vs expected'} <span class="note">(not graded)</span></div><div class="fg-why">${r.why}</div>${seasonsLine}<div class="fg-bars">${r.parts.map(p=>`<div class="fg-row" title="${((FG_CATS.find(c=>c.key===p.key)||{}).tip||'').replace(/"/g,'&quot;')}${p.n!=null?' Based on '+p.n+(p.key==='trades'?' trade'+(p.n>1?'s':''):' pickup'+(p.n>1?'s':''))+'.':''}"><span class="fg-lab">${p.label}${p.n!=null?` <span class="note" style="font-size:10px">(${p.n})</span>`:''}</span><span class="fg-track"><span class="fg-fill" style="width:${Math.max(4,Math.min(100,(p.score-45)/55*100)).toFixed(0)}%;background:hsl(${hue(p.score)} 55% 42%)"></span></span><span class="fg-let">${p.letter}</span><span class="note" style="font-size:10px;margin-left:4px;min-width:30px;display:inline-block;vertical-align:middle;text-align:right">${Math.abs(p.pts)<0.05?'0.0':(p.pts>0?'+':'\u2212')+Math.abs(p.pts).toFixed(1)}</span><span class="note" style="font-size:10px;margin-left:4px;min-width:22px;display:inline-block;vertical-align:middle">${fgOrd(p.rank)}</span></div>`).join('')}</div>${sumLine(r)}${ends}</div>`;
   }).join('');
   // compact table up front, the full cards behind an expander (its open state survives a view change)
   const was = document.getElementById('fgMore'), open = was ? was.open : false;
   const hdr = FG_CATS.map(c=>`<th class="num-cell" title="${c.tip.replace(/"/g,'&quot;')}">${c.label}</th>`).join('');
   const rows = g.order.map(r=>{ const by = {}; r.parts.forEach(p=>{ by[p.key] = p; });
-    return `<tr><td class="num-cell">${r.rank}</td><td>${currentTeamName(r.id)}</td><td class="num-cell"><span class="fg-badge sm" style="background:hsl(${hue(r.score)} 55% 38%)">${r.letter}</span></td><td class="num-cell">${r.score.toFixed(1)}</td>${FG_CATS.map(c=>`<td class="num-cell">${by[c.key]?by[c.key].letter:'<span class="note">&mdash;</span>'}</td>`).join('')}</tr>`; }).join('');
-  return `<div class="table-wrap"><table class="table-compact"><thead><tr><th class="num-cell">#</th><th>Team</th><th class="num-cell">Grade</th><th class="num-cell">Score</th>${hdr}</tr></thead><tbody>${rows}</tbody></table></div>
+    return `<tr><td class="num-cell">${r.rank}</td><td>${currentTeamName(r.id)}</td><td class="num-cell"><span class="fg-badge sm" style="background:hsl(${hue(r.score)} 55% 38%)">${r.letter}</span></td><td class="num-cell">${r.score.toFixed(1)}</td><td class="num-cell">${r.pct}</td>${FG_CATS.map(c=>`<td class="num-cell">${by[c.key]?by[c.key].letter:'<span class="note">&mdash;</span>'}</td>`).join('')}</tr>`; }).join('');
+  return `<div class="table-wrap"><table class="table-compact"><thead><tr><th class="num-cell">#</th><th>Team</th><th class="num-cell">Grade</th><th class="num-cell">Score</th><th class="num-cell" title="Season views: share of the 46 team-seasons of 2022-2025 this score beats. Career view: share of owners it beats.">Percentile</th>${hdr}</tr></thead><tbody>${rows}</tbody></table></div>
   <details class="th-collapse" id="fgMore"${open?' open':''} style="margin-top:8px"><summary>Full breakdown by team</summary><div class="fg-grid" style="margin-top:8px">${cards}</div></details>`;
 }
 function franchiseGradesHtml(){ const pvY = (provisionalSeason()||{}).year; return withProvisionalSeason(()=>franchiseGradesInner(pvY)); }
@@ -174,10 +205,10 @@ function franchiseGradesInner(pvY){
   const years = fgYears(); if(!years.length) return '';
   const g = fgGrades('career'); if(!g.order.length) return '';
   const btn = (v,l)=>`<button type="button" class="toggle-btn${String(_fgView)===String(v)?' active':''}" onclick="fgSetView('${v}');document.querySelectorAll('#fgToggle .toggle-btn').forEach(b=>b.classList.toggle('active',b.dataset.v==='${v}'))" data-v="${v}">${l}</button>`;
-  return `<div id="jump-franchisegrades" class="section-title" style="margin-top:32px">${iconSvg('standings')}Franchise Grades <span class="sub">eight categories, graded against the rest of the league</span></div>
+  return `<div id="jump-franchisegrades" class="section-title" style="margin-top:32px">${iconSvg('standings')}Franchise Grades <span class="sub">nine categories against fixed standards from the league's history</span></div>
   <div class="view-toggle" id="fgToggle" style="margin-bottom:10px">${btn('career','Career')}${years.slice().reverse().map(y=>btn(y,y===pvY?y+'*':y)).join('')}</div>
   <div id="fgWrap">${fgInnerHtml()}</div>
-  <p class="note" style="margin:6px 0 14px">Each category is scored against the other teams in the view (an average team lands near a C+), then weighted: Results 22, Playoffs 20, Scoring 14, Drafting 10, Lineup 10, Consistency 6, Waivers 6, Trades 6. Results blend win%, all-play win% (how often a team outscores the whole league each week) and average finish, so a lucky schedule counts for less. Scoring is measured against each season's league average. Waivers and Trades are pulled toward the league middle until a team has enough pickups or trades to judge (the number beside each is how many it is based on). A category with no data for a team is left out and the rest are re-weighted. The grade is not forced to a fixed spread: a close field gets close grades. Luck is shown, not graded. Team Methot is left out. The season in progress joins once it ends.${pvY?` *${pvY} is graded on its regular season only, and the Career view includes it; the playoffs are still to come.`:''}</p>`;
+  <p class="note" style="margin:6px 0 14px">The grade is out of 100 and splits into Outcomes (60: Record and Finish 20, Points Scored 20, Playoffs 20), Management (25: Draft 12, Waivers 7, Trades 6) and Roster and Health (15: Roster Strength 7, Injury Handling 4, Consistency 4). Every category is measured against a fixed baseline, the team-seasons of 2022 to 2025, so a team is not graded on a curve against whoever shares its view and the bars do not move when a season is added. An average historical team-season is a C+ (76). The +/- figure beside each category is how many points it added to or took from that 76. Percentile is the share of those 46 baseline team-seasons a score beats; in the Career view it is the share of owners. Luck only changes Record and Finish when it is large (more than 1.5 wins from expectation, and then half of the excess is removed). Waivers and Trades are averages per move, pulled toward the baseline until a team has enough moves (the number beside each is how many it is based on). Roster Strength counts every rostered player's weekly points above replacement, bench included. Injury Handling combines the share of injured players' value kept out of the lineup with points lost to starters who did not play. A career is the average of its season scores plus 2 for each title and 1 for each season of 90 or better, capped at 8. Team Methot is left out.${pvY?` *${pvY} is graded on its regular season only, and the Career view includes it; the playoffs are still to come.`:''}</p>`;
 }
 
 // ---- Draft-slot value ------------------------------------------------------------------------
