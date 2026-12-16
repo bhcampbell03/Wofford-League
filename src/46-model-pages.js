@@ -18,11 +18,17 @@ function modelSectionsHtml(){
     + sec('jump-injodds','Injury Impact on Odds','what losing a star would cost each team\'s playoff chances');
 }
 const MODEL_MOUNTS = {};
+// Earlier seasons' box-score file is large, so it loads when a model section first opens.
+let _histP = null;
+function loadNflHist(){
+  if(typeof NFL_HIST!=='undefined') return Promise.resolve();
+  return _histP || (_histP = new Promise(res=>{ const s = document.createElement('script'); s.src = 'nfl_hist.js?v='+Date.now(); s.onload = res; s.onerror = res; document.head.appendChild(s); }));
+}
 window.modelOnShow = function(id){
   const body = document.getElementById(id+'-body'); if(!body || body.dataset.done) return;
   const fn = MODEL_MOUNTS[id];
   if(!fn) return; body.dataset.done = '1';
-  setTimeout(()=>{ try{ fn(body); }catch(e){ body.innerHTML = '<p class="note">This section could not load.</p>'; console.error(e); } }, 10);
+  loadNflHist().then(()=>setTimeout(()=>{ try{ fn(body); }catch(e){ body.innerHTML = '<p class="note">This section could not load.</p>'; console.error(e); } }, 10));
 };
 
 // ---- numbers behind the report card ----
@@ -199,9 +205,10 @@ function reportCardHtml(year, W){
       ${line(g.a,g.projA,g.actualA,aw)}      ${line(g.b,g.projB,g.actualB,!aw)}
       <div class="rc-res ${g.right?'ok':'no'}"><b>${g.right?'Called it':'Missed'}</b>Picked ${currentTeamName(pick)} at ${pct0(conf)}<br><small style="color:var(--muted)">${fm1(g.actualA)} vs ${fm1(g.actualB)}; projected ${fm1(g.projA)} vs ${fm1(g.projB)}</small></div></div>`; }).join('');
   return RC_CSS+`
-    <p class="rc-verdict">Over weeks 3&ndash;${W} the model picked ${right} of ${calls} winners (${pct0(right/calls)}). ${rcVerdictTail(right, calls)}</p>
-    <p class="rc-sub">With ${calls} games, the plausible range for the true pick rate is wide (the shaded band). Team-score misses are the better guide, and those sit ${fm1(allMiss-floor)} points above the floor that no forecast can beat.</p>
-    ${rcRuler(right, calls)}
+    ${(()=>{ const cv = (typeof MODEL_PARAMS!=='undefined' && MODEL_PARAMS && MODEL_PARAMS.cv && MODEL_PARAMS.cv.all) || null, R = cv?cv.right:right, N = cv?cv.n:calls;
+      return `<p class="rc-verdict">${cv?`Across five seasons, on games the fit never saw, the model picked ${R} of ${N} winners (${pct0(R/N)}). `:`Over weeks 3&ndash;${W} the model picked ${right} of ${calls} winners (${pct0(right/calls)}). `}${rcVerdictTail(R, N)}</p>
+      <p class="rc-sub">${cv?`This season so far, picking by what the site shows now, it is ${right} of ${calls}. `:''}With ${N} games the plausible range for the true pick rate is wide (the shaded band). Team-score misses are the steadier guide, and those sit ${fm1(allMiss-floor)} points above the floor that no forecast can beat.</p>
+      ${rcRuler(R, N)}`; })()}
     <div class="rc-facts"><div><b>${wk.right}/${wk.calls}</b><span>winners called in week ${W}; average team-score miss ${fm1(wk.mae)}</span></div>
       <div><b>${fm1(allMiss)}</b><span>average team-score miss, weeks 3&ndash;${W}. The floor is about ${fm1(floor)}</span></div>
       <div><b>${totBr.toFixed(3)}</b><span>Brier score. A coin flip scores 0.250; lower is better</span></div>

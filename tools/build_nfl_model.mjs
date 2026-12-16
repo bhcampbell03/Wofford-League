@@ -63,5 +63,6 @@ if (existsSync(nf)) { const n = JSON.parse(readFileSync(nf, 'utf8')).data; model
 // earlier seasons, slimmed to what the projections use (usage rows and each week's betting line), for fitting and testing on more than one year
 const hist = {};
 for (const y of years.filter(y => y !== year)) { const h = buildYear(y); hist[y] = { year: y, through: h.through, pl: h.pl, lines: h.lines }; }
-writeFileSync(OUT, '// Written by tools/build_nfl_model.mjs from the scraped NFL box scores.\nconst NFL_MODEL = ' + JSON.stringify(model) + ';\nconst NFL_HIST = ' + JSON.stringify(hist) + ';\n');
+writeFileSync(OUT, '// Written by tools/build_nfl_model.mjs from the scraped NFL box scores.\nconst NFL_MODEL = ' + JSON.stringify(model) + ';\n');
+writeFileSync(OUT.replace(/nfl_model\.js$/, 'nfl_hist.js'), '// Earlier seasons for the model pages (loaded only when they open): usage rows and betting lines.\nconst NFL_HIST = ' + JSON.stringify(hist) + ';\n');
 console.log(`${OUT}: ${Object.keys(model.pl).length} players, weeks through ${model.through}${model.next ? `, next week ${model.next.week}` : ''}; earlier seasons: ${Object.keys(hist).join(', ') || 'none'}`);

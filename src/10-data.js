@@ -29,6 +29,10 @@ const LINEUP_MIN_MATCH = 0.7, LINEUP_DROPPED = [], LINEUP_RESTORED = [];
 (function(){ try{ if(typeof HISTORY_LINEUPS==="undefined") return;
   Object.keys(HISTORY_LINEUPS).forEach(y=>{ if(HISTORY_LINEUPS[y] && Object.keys(HISTORY_LINEUPS[y]).length){ PLAYER_SCORES[y] = HISTORY_LINEUPS[y]; LINEUP_RESTORED.push(+y); Object.values(HISTORY_LINEUPS[y]).forEach(w=>Object.values(w).forEach(t=>t.forEach(p=>{ if(p.i==null && p.id!=null) p.i = p.id; }))); } });
 }catch(e){ console.warn("history lineups skipped", e); } })();
+// Lineup rows from data.js for 2024-25 carry names only; player_ids.js (built from the box scores) gives them their ESPN id.
+(function(){ try{ if(typeof PLAYER_IDS==="undefined") return;
+  Object.values(PLAYER_SCORES).forEach(y=>Object.values(y).forEach(w=>Object.values(w).forEach(t=>t.forEach(p=>{ if(p.i==null){ const id = PLAYER_IDS[p.name+"|"+p.pos]; if(id!=null) p.i = id; } }))));
+}catch(e){ console.warn("player ids skipped", e); } })();
 (function(){ try{
   Object.keys(PLAYER_SCORES).forEach(y=>{ let ok = 0, n = 0;
     Object.keys(PLAYER_SCORES[y]).forEach(w=>{ const mu = (MATCHUPS[y]||[]).find(m=>String(m.w)===String(w)); if(!mu) return;
