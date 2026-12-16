@@ -130,7 +130,7 @@ function computeMilestoneBadges(id){
   if(!cs) return badges;
   const awards = computeAwards();
   const rivalries = computeRivalries();
-  const seasonGrades = computeSeasonGrades();
+  const seasonGrades = computeSeasonGrades(true); // finished seasons only, so a provisional season never earns a badge
 
   if(cs.titles>0) badges.push({label:`${cs.titles>1?cs.titles+'x ':''}Champion`, detail:`${cs.titles} title${cs.titles>1?'s':''}`});
   if(cs.w>=100) badges.push({label:'100 Career Wins', detail:`${cs.w} wins`});

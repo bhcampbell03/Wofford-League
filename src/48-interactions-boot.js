@@ -318,8 +318,10 @@ function attachPageHandlers(){
     const allAnalyticsYears = Object.keys(MATCHUPS).map(Number).sort((a,b)=>a-b);
 
     const getAnalyticsYears = ()=>{
-      if(analyticsYearFrom.value && analyticsYearTo.value){
-        const lo = Math.min(+analyticsYearFrom.value, +analyticsYearTo.value), hi = Math.max(+analyticsYearFrom.value, +analyticsYearTo.value);
+      if(analyticsYearFrom.value || analyticsYearTo.value){
+        // One end left blank means "from there to the edge" instead of silently falling back to the latest year.
+        const a = analyticsYearFrom.value ? +analyticsYearFrom.value : allAnalyticsYears[0], z = analyticsYearTo.value ? +analyticsYearTo.value : allAnalyticsYears[allAnalyticsYears.length-1];
+        const lo = Math.min(a, z), hi = Math.max(a, z);
         return allAnalyticsYears.filter(y=>y>=lo && y<=hi);
       }
       if(analyticsYearSingle.value==="career") return allAnalyticsYears;
@@ -1540,7 +1542,7 @@ function analyticsHubInit(app){
   function pickedYears(){
     const all = Object.keys(MATCHUPS).map(Number).sort((a,b)=>a-b);
     const one = document.getElementById('analyticsYearSingle'), fr = document.getElementById('analyticsYearFrom'), to = document.getElementById('analyticsYearTo');
-    if(fr && to && fr.value && to.value){ const lo = Math.min(+fr.value,+to.value), hi = Math.max(+fr.value,+to.value); return {kind:'range', lo, hi}; }
+    if(fr && to && (fr.value || to.value)){ const a = fr.value ? +fr.value : all[0], z = to.value ? +to.value : all[all.length-1]; return {kind:'range', lo:Math.min(a,z), hi:Math.max(a,z)}; }
     if(one && one.value==='career') return {kind:'career', lo:all[0], hi:all[all.length-1]};
     const y = one && +one.value || all[all.length-1]; return {kind:'single', lo:y, hi:y};
   }

@@ -451,9 +451,9 @@ function withProvisionalSeason(fn){
   SEASONS[pv.year] = pv.rows; delete _fgCache[String(pv.year)]; delete _fgCache.career;
   try{ return fn(pv); } finally { delete SEASONS[pv.year]; delete _fgCache[String(pv.year)]; delete _fgCache.career; }
 }
-function computeSeasonGrades(){
+function computeSeasonGrades(finishedOnly){
   const out = computeSeasonGradesCore(null);
-  const pv = provisionalSeason();
+  const pv = finishedOnly ? null : provisionalSeason();
   if(!pv) return out;
   const extra = withProvisionalSeason(()=>computeSeasonGradesCore(pv.year).filter(r=>r.year===pv.year));
   extra.forEach(r=>{ r.prov = true; });
@@ -483,7 +483,7 @@ const SEASON_GRADE_COLUMNS = [
   {key:'w',     label:'W',     get:r=>r.w, num:true},
   {key:'l',     label:'L',     get:r=>r.l, num:true},
   {key:'pct',   label:'Win%',  get:r=>r.pct, num:true, heat:true, format:r=>pctFmt(r.pct)},
-  {key:'rank',  label:'Finish', get:r=>r.rank, num:true, heat:true, invert:true, format:r=>`#${r.rank}${r.rank===SEASONS[r.year].length?' &#129348;':''}`},
+  {key:'rank',  label:'Finish', get:r=>r.rank, num:true, heat:true, invert:true, format:r=>`#${r.rank}${SEASONS[r.year] && r.rank===SEASONS[r.year].length?' &#129348;':''}`},
   {key:'pf',    label:'PF',    get:r=>r.pf, num:true, heat:true, filterNull:true, format:r=>r.pf!=null?r.pf.toFixed(1):'&mdash;'},
   {key:'pa',    label:'PA',    get:r=>r.pa, num:true, heat:true, invert:true, filterNull:true, format:r=>r.pa!=null?r.pa.toFixed(1):'&mdash;'},
   {key:'playoffs', label:'Playoffs', get:r=>r.madePlayoffs?1:0, num:true, format:r=>(r.madePlayoffs?'Yes':'No')+(r.titles>0?' &#127942;':'')},
@@ -583,7 +583,7 @@ function renderSeasonGradeTableHtml(prefix){
 
 function renderSeasonGradesSection(prefix){
   const rows = computeSeasonGrades();
-  const byGrade = rows.slice().sort((a,b)=>b.grade-a.grade);
+  const byGrade = rows.filter(r=>!r.prov).sort((a,b)=>b.grade-a.grade); // the cards name finished seasons only
   const best = byGrade[0], worst = byGrade[byGrade.length-1];
   const card = (icon,title,r) => `<div class="card award-card">${icon}<div><div class="title">${title}</div><div class="val">${currentTeamName(r.owner)} <span class="note">'${String(r.year).slice(2)}</span></div><div class="ctx">${r.w}-${r.l} (${pctFmt(r.pct)}), finished #${r.rank}${r.titles>0?' &mdash; Champion &#127942;':''}${r.rank===SEASONS[r.year].length?' &mdash; Wooden Spoon &#129348;':''} &mdash; Grade ${r.grade.toFixed(1)} (${letterGrade(r.grade)})</div></div></div>`;
   const st = seasonGradeState(prefix);

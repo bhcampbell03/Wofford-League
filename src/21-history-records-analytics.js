@@ -38,7 +38,7 @@ function extendedStandingsStats(id){
 // blowout-good season -- doesn't dominate the number the way it does with a
 // two-point range.
 function parityData(){
-  const years = [2022,2023,2024,2025];
+  const years = Object.keys(SEASONS).map(Number).sort((a,b)=>a-b);
   const regular = years.map(y=>{
     const pcts = SEASONS[y].map(t=>t.pct);
     const mean = pcts.reduce((a,b)=>a+b,0)/pcts.length;
@@ -75,7 +75,7 @@ function renderParityChart(){
 // timeline.
 function computeTimelineEvents(){
   const events = [];
-  [2022,2023,2024,2025].forEach(year=>{
+  Object.keys(SEASONS).map(Number).sort((a,b)=>a-b).forEach(year=>{
     const roster = SEASONS[year];
     const champ = roster.find(t=>t.titles>0) || roster.find(t=>t.rank===1);
     events.push({year, order:0, type:'champion', title:`${champ.team} wins the League`, detail:`${champ.w}-${champ.l} regular season`});
@@ -283,7 +283,7 @@ function luckByOwner(year){
   return out;
 }
 function pageHistory(){
-  const years = [2025,2024,2023,2022];
+  const years = Object.keys(SEASONS).map(Number).sort((a,b)=>b-a);
   const cs = careerStats();
   const standingIds = allOwnerIdsSorted().filter(id=>id!=="rm2" && cs[id].years>0);
   const benchById = {};
@@ -493,7 +493,7 @@ function pageHistory(){
     <div class="footnotes">
       <p>League Parity is the standard deviation of final-standings win% across all 12 teams that year, regular season only &mdash; a smaller number means a more competitively balanced league that year. Standard deviation is used instead of a simple best-minus-worst spread so one outlier team (a blowout-good or blowout-bad season) doesn't single-handedly set the number.</p>
       <p>The League History Timeline's Record entry is the current all-time highest single-game score, placed at the year it was set &mdash; not a full history of every time that record changed hands. See the Records &amp; Awards page for the complete Record Book.</p>
-      <p>*Playoff W-L is real bracket games only, 2022&ndash;2025 (2022 and 2023 were 4-team brackets). PF and PA are all-time totals across every season with scoring on record, including the current season to date. Team Grade blends win%, average finish, rings, and scoring margin into one 0&ndash;100 number. Blowout W/L (30+ point margin), Weeks in 1st (weeks sitting in 1st place in the standings), and xW/xL cover every year with weekly matchup data on record, including the current season in progress. Team Methot (Ryan Methot, 2022&ndash;2023 only) isn't shown here, separate from Reid Mario's 2024&ndash;2025 tenure in the same roster slot.</p>
+      <p>*Playoff W-L is real bracket games only, ${FINAL_YEARS} (2022 and 2023 were 4-team brackets). PF and PA are all-time totals across every season with scoring on record, including the current season to date. Team Grade blends win%, average finish, rings, and scoring margin into one 0&ndash;100 number. Blowout W/L (30+ point margin), Weeks in 1st (weeks sitting in 1st place in the standings), and xW/xL cover every year with weekly matchup data on record, including the current season in progress. Team Methot (Ryan Methot, 2022&ndash;2023 only) isn't shown here, separate from Reid Mario's 2024&ndash;2025 tenure in the same roster slot.</p>
       <p>SOS Rank and SOS are Strength of Schedule &mdash; how well every other team would have done on that team's schedule, indexed to that season's league average (100). Available for every season with weekly matchup data (2022 onward).</p>
       <p>Playoff Info (Bracket / Playoff Picture / Final Week Race) is available on any season card with real playoff qualifiers on record (2022 onward). Playoff Picture and Final Week Race reflect that season's actual result.</p>
       <p>Final Week Race compares each team's cumulative rank right before the season's last regular-season week to the real playoff cutoff line. It's a straightforward positional read, not a full win-probability or tiebreaker simulation.</p>
