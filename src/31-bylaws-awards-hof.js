@@ -212,10 +212,10 @@ function hofAwardIndex(){
 }
 function hofAwardText(p){
   const o = hofAwardIndex()[p.name+'|'+p.pos] || {}, parts = [];
-  ['MVP','Scoring title','Position POY','Playoff MVP'].forEach(k=>{ if(o[k]) parts.push(`${o[k]}&times; ${k}`); });
-  const al1 = o['All-League 1st']||0, alo = o['All-League other']||0;
-  if(al1||alo) parts.push(`${al1+alo}&times; All-League${al1?` (${al1} first team)`:''}`);
-  return parts.length ? parts.join(', ') : '&mdash;';
+  [['MVP','MVP'],['Scoring title','Scoring title'],['Position POY','POY'],['Playoff MVP','Playoff MVP']].forEach(([k,l])=>{ if(o[k]) parts.push(`${o[k]} ${l}`); });
+  const al = (o['All-League 1st']||0)+(o['All-League other']||0);
+  if(al) parts.push(`${al} All-League`);
+  return parts.length ? parts.join(' &middot; ') : '&mdash;';
 }
 function pageHallOfFame(){
   const H = computeHallOfFame(_hofFrom, _hofTo), cfg = HOF_CFG;
@@ -227,7 +227,7 @@ function pageHallOfFame(){
   const row = (p,i,w)=>`<tr><td class="num-cell">${i!=null?i+1:""}</td><td>${nm(p)}${p.active?' <span class="note">active</span>':''}</td><td class="num-cell">${p.firstYear===p.lastYear?p.firstYear:p.firstYear+"&ndash;"+String(p.lastYear).slice(-2)}</td>
     <td class="num-cell">${p.age!=null?p.age:'&mdash;'}</td><td class="num-cell">${p.starterSeasons}</td><td class="num-cell">${p.starts}</td><td class="num-cell">${p.pts.toFixed(0)}</td><td class="num-cell">${p.starts?(p.pts/p.starts).toFixed(1):'&mdash;'}</td>
     <td class="num-cell">${p.peakYear}, ${p.seasons[p.peakYear].pts.toFixed(0)} pts${p.bestRank<99?` (#${p.bestRank} ${p.pos})`:''}</td><td class="num-cell">${p.bestWeek.toFixed(1)}</td><td class="num-cell">${p.titles||'&mdash;'}</td>
-    <td style="font-size:13px;min-width:200px">${hofAwardText(p)}</td>${w?`<td class="num-cell"><b>${w.pace.toFixed(0)}</b></td><td class="num-cell">${w.left!=null?w.left:'&mdash;'}</td><td style="min-width:170px">${w.status}</td><td class="num-cell">${w.earliest}</td>`:`<td>${status(p)}</td>`}</tr>`;
+    <td style="font-size:13px;min-width:150px">${hofAwardText(p)}</td>${w?`<td class="num-cell"><b>${w.pace.toFixed(0)}</b></td><td class="num-cell">${w.left!=null?w.left:'&mdash;'}</td><td style="min-width:170px">${w.status}</td><td class="num-cell">${w.earliest}</td>`:`<td>${status(p)}</td>`}</tr>`;
   const sh = (k,label,cls,tip)=>`<th class="${cls||""} sortable${_hofSort.key===k?" sorted":""}"${tip?` data-tip="${tip}"`:""} onclick="hofSort('${k}')">${label}${_hofSort.key===k?(_hofSort.dir<0?" &#9660;":" &#9650;"):""}</th>`;
   const head = w=>`<thead><tr><th class="num-cell">#</th>${sh("name","Player","")}${sh("lastYear","Seasons","num-cell","Sorts by last season played.")}
     ${sh("age","Age","num-cell","Age today, from public NFL birth dates.")}${sh("starterSeasons","Starter<br>seasons","num-cell","Seasons with at least ${cfg.starterSeasonMinStarts} starts.")}${sh("starts","Starts","num-cell")}
