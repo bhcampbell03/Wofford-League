@@ -103,17 +103,22 @@ function pointsBySourceData(year){
   });
   return {owners:out, weeks:wk};
 }
+// A single stacked bar: parts = [{k,v,c}] in order; labels sit inside segments wide enough to hold them.
+function mixBarHtml(parts, total){
+  return `<div class="mixbar">${parts.filter(x=>x.v>0).map(x=>{ const pc = total ? x.v/total*100 : 0; return `<span style="width:${pc}%;background:${x.c}" title="${x.k}: ${pc.toFixed(0)}%">${pc>=7?Math.round(pc)+'%':''}</span>`; }).join('')}</div>`;
+}
+function mixLegendHtml(items){ return `<div class="mixlegend">${items.map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join('')}</div>`; }
 function pointsBySourceHtml(year){
   const d = pointsBySourceData(year); if(!d) return '';
   const rows = Object.keys(d.owners).map(o=>{ const r=d.owners[o]; return {o,...r,tot:r.draft+r.add+r.trade+r.other}; }).filter(r=>r.tot>0).sort((x,y)=>(y.add/y.tot)-(x.add/x.tot));
   if(rows.length<6) return '';
-  const pc = (n,t)=>t?Math.round(100*n/t)+'%':'&mdash;';
   const tot = rows.reduce((a,r)=>({draft:a.draft+r.draft,add:a.add+r.add,trade:a.trade+r.trade,other:a.other+r.other,tot:a.tot+r.tot}),{draft:0,add:0,trade:0,other:0,tot:0});
+  const C = {draft:'hsl(210 55% 45%)', add:'hsl(140 50% 38%)', trade:'hsl(35 85% 50%)'}, known = tot.draft+tot.add+tot.trade || 1, pc = v=>Math.round(100*v/known);
   return lgxSec('jump-cs-source','Points by Source',`${d.weeks} week${d.weeks===1?'':'s'} of started players`,'target') +
-    `<div class="card" style="padding:12px 16px"><div class="table-wrap"><table class="sortable table-compact"><thead><tr><th>Team</th><th class="num-cell">Draft pts</th><th class="num-cell">Waiver / FA pts</th><th class="num-cell">Trade pts</th><th class="num-cell">Draft %</th><th class="num-cell">Waiver / FA %</th><th class="num-cell">Trade %</th></tr></thead><tbody>
-    ${rows.map(r=>`<tr><td>${currentTeamName(r.o)}</td><td class="num-cell">${Math.round(r.draft)}</td><td class="num-cell">${Math.round(r.add)}</td><td class="num-cell">${Math.round(r.trade)}</td><td class="num-cell">${pc(r.draft,r.tot)}</td><td class="num-cell">${pc(r.add,r.tot)}</td><td class="num-cell">${pc(r.trade,r.tot)}</td></tr>`).join('')}
-    </tbody><tfoot><tr><td><b>League</b></td><td class="num-cell">${Math.round(tot.draft)}</td><td class="num-cell">${Math.round(tot.add)}</td><td class="num-cell">${Math.round(tot.trade)}</td><td class="num-cell">${pc(tot.draft,tot.tot)}</td><td class="num-cell">${pc(tot.add,tot.tot)}</td><td class="num-cell">${pc(tot.trade,tot.tot)}</td></tr></tfoot></table></div>
-    <p class="note" style="margin:8px 0 0">Points from players in a starting slot, grouped by how the owner last got each one: the draft, a waiver or free-agent add, or a trade. Players the site has no acquisition record for (${pc(tot.other,tot.tot)} of points) are left out of the three columns.</p></div>`;
+    `<div class="card" style="padding:12px 16px"><p style="margin:0 0 8px;font-size:13px">League-wide, <b>${pc(tot.draft)}%</b> of started points came from the draft, <b>${pc(tot.add)}%</b> from waiver and free-agent adds, and <b>${pc(tot.trade)}%</b> from trades. Teams are ordered by how much they leaned on the wire.</p>
+    ${mixLegendHtml([['Draft',C.draft],['Waivers / FA',C.add],['Trades',C.trade]])}
+    <div class="mixrows">${rows.map(r=>{ const k = r.draft+r.add+r.trade; return `<div class="mixrow"><div class="mixname">${currentTeamName(r.o)}</div>${mixBarHtml([{k:'Draft',v:r.draft,c:C.draft},{k:'Waivers / FA',v:r.add,c:C.add},{k:'Trades',v:r.trade,c:C.trade}],k)}<div class="mixnum">${Math.round(r.tot)}</div></div>`; }).join('')}</div>
+    <p class="note" style="margin:8px 0 0">Started points, grouped by how the owner last got each player. Players with no acquisition record (${Math.round(100*tot.other/(tot.tot||1))}% of points) are left out.</p></div>`;
 }
 
 // Roster construction: where each team's starting points come from by position, against the league.
@@ -133,18 +138,13 @@ function rosterConstructionHtml(year){
   const d = rosterConstructionData(year); if(!d) return '';
   const owners = Object.keys(d.by).filter(o=>d.by[o].tot>0); if(owners.length<6) return '';
   const lgTot = owners.reduce((s,o)=>s+d.by[o].tot,0);
-  const lg = {}; d.poss.forEach(p=>{ lg[p] = owners.reduce((s,o)=>s+(d.by[o].pos[p]||0),0)/lgTot; });
-  const share = (o,p)=>(d.by[o].pos[p]||0)/d.by[o].tot;
-  const corr = p=>{ const xs=owners.map(o=>share(o,p)), ys=owners.map(o=>d.by[o].tot); const mx=xs.reduce((a,b)=>a+b,0)/xs.length, my=ys.reduce((a,b)=>a+b,0)/ys.length;
-    let sxy=0,sxx=0,syy=0; xs.forEach((x,i)=>{ sxy+=(x-mx)*(ys[i]-my); sxx+=(x-mx)**2; syy+=(ys[i]-my)**2; }); return sxx&&syy ? sxy/Math.sqrt(sxx*syy) : null; };
+  const C = {QB:'hsl(210 55% 45%)', RB:'hsl(140 50% 38%)', WR:'hsl(35 85% 50%)', TE:'hsl(280 40% 52%)', K:'hsl(0 0% 62%)', 'D/ST':'hsl(10 60% 48%)', DST:'hsl(10 60% 48%)'};
+  const lg = d.poss.map(p=>[p, owners.reduce((s,o)=>s+(d.by[o].pos[p]||0),0)/lgTot]);
   const sorted = owners.slice().sort((a,b)=>d.by[b].tot-d.by[a].tot);
-  const cell = (o,p)=>{ const dv = (share(o,p)-lg[p])*100; return `<td class="num-cell ${dv>=1.5?'luck-pos':dv<=-1.5?'luck-neg':''}" title="${dv>=0?'+':''}${dv.toFixed(1)} pts of share vs league">${(share(o,p)*100).toFixed(0)}%</td>`; };
   return lgxSec('jump-cs-build','Roster Construction',`share of starting points by position, ${year}`,'target') +
-    `<div class="card" style="padding:12px 16px"><div class="table-wrap"><table class="sortable table-compact"><thead><tr><th>Team</th><th class="num-cell">Starter pts</th>${d.poss.map(p=>`<th class="num-cell">${p}</th>`).join('')}</tr></thead><tbody>
-    ${sorted.map(o=>`<tr><td>${currentTeamName(o)}</td><td class="num-cell">${Math.round(d.by[o].tot)}</td>${d.poss.map(p=>cell(o,p)).join('')}</tr>`).join('')}
-    </tbody><tfoot><tr><td><b>League</b></td><td class="num-cell">&mdash;</td>${d.poss.map(p=>`<td class="num-cell"><b>${(lg[p]*100).toFixed(0)}%</b></td>`).join('')}</tr>
-    <tr><td data-tip="Correlation between a position's share of a team's points and the team's total points. Twelve teams is a small sample.">Link to total points (r)</td><td></td>${d.poss.map(p=>{ const c=corr(p); return `<td class="num-cell">${c==null?'&mdash;':(c>=0?'+':'')+c.toFixed(2)}</td>`; }).join('')}</tr></tfoot></table></div>
-    <p class="note" style="margin:8px 0 0">Green or red marks a share at least 1.5 points above or below the league. Teams are sorted by total starter points.</p></div>`;
+    `<div class="card" style="padding:12px 16px"><p style="margin:0 0 8px;font-size:13px">League-wide: ${lg.map(([p,v])=>`<b>${p}</b> ${Math.round(v*100)}%`).join(', ')}. Teams are ordered by total starter points.</p>
+    ${mixLegendHtml(d.poss.map(p=>[p,C[p]||'#999']))}
+    <div class="mixrows">${sorted.map(o=>`<div class="mixrow"><div class="mixname">${currentTeamName(o)}</div>${mixBarHtml(d.poss.map(p=>({k:p,v:d.by[o].pos[p]||0,c:C[p]||'#999'})), d.by[o].tot)}<div class="mixnum">${Math.round(d.by[o].tot)}</div></div>`).join('')}</div></div>`;
 }
 
 // Draft value two ways: against ESPN's average draft position, and by season points over a replacement-level player.
