@@ -6271,23 +6271,31 @@ function stddev(arr){
 }
 
 // 0-100 normalized (relative to the rest of the league) profile across 6 measures.
-function buildRadarProfile(){
-  const ids = allOwnerIdsSorted().filter(o=>o!=="rm2" && careerStats()[o].years>0);
+function buildRadarProfile(years){
+  // Built from the games of the picked seasons (all seasons on record when none are given), the in-progress season included.
+  const ys = (years && years.length) ? years.map(Number) : Object.keys(MATCHUPS).map(Number), yset = new Set(ys);
+  const games = allGames().filter(g=>yset.has(g.year) && typeof g.sA==='number' && g.oA!=='rm2' && g.oB!=='rm2');
+  const st = {};
+  const S = o=>st[o] = st[o] || {rw:0, rl:0, pw:0, pl:0, vw:0, vl:0, pf:0, yrs:new Set(), scores:[]};
+  games.forEach(g=>{
+    const q = PLAYOFF_QUALIFIERS[g.year] || [];
+    [[g.oA,g.sA,g.sB,g.oB],[g.oB,g.sB,g.sA,g.oA]].forEach(([o,pf,pa,opp])=>{ if(!o) return; const r = S(o), won = pf>pa;
+      if(!g.playoff){ r.rw += won?1:0; r.rl += won?0:1; r.pf += pf; r.yrs.add(g.year); r.scores.push(pf); if(q.includes(opp)){ r.vw += won?1:0; r.vl += won?0:1; } }
+      else if(q.includes(o) && q.includes(opp)){ r.pw += won?1:0; r.pl += won?0:1; } });
+  });
+  const ids = allOwnerIdsSorted().filter(o=>o!=="rm2" && st[o] && st[o].rw+st[o].rl>0);
+  const luck = {}; ys.forEach(y=>{ const l = luckByOwner(y); Object.keys(l).forEach(o=>{ luck[o] = (luck[o]||0)+l[o]; }); });
   const raw = {};
   ids.forEach(o=>{
-    const cs = careerStats()[o];
-    const cl = combinedLuck(o);
-    const ext = extendedStandingsStats(o);
-    const vpt = recordVsPlayoffTeams(o);
-    const sd = stddev(weeklyScores(o));
+    const r = st[o], sd = stddev(r.scores);
     raw[o] = {
-      regSeasonWinPct: cs.w/(cs.w+cs.l),
-      playoffWinPct: (ext.playoffW+ext.playoffL)>0 ? ext.playoffW/(ext.playoffW+ext.playoffL) : 0,
-      highScoring: cs.pfYears ? cs.pf/cs.pfYears : 0,
-      luck: cl.luck,
+      regSeasonWinPct: r.rw/(r.rw+r.rl),
+      playoffWinPct: (r.pw+r.pl)>0 ? r.pw/(r.pw+r.pl) : 0,
+      highScoring: r.yrs.size ? r.pf/r.yrs.size : 0,
+      luck: luck[o]||0,
       consistency: -sd,
       consistencyDisplay: sd,
-      vsPlayoffTeams: (vpt.totalW+vpt.totalL)>0 ? vpt.totalW/(vpt.totalW+vpt.totalL) : 0
+      vsPlayoffTeams: (r.vw+r.vl)>0 ? r.vw/(r.vw+r.vl) : 0
     };
   });
   const axes = ["regSeasonWinPct","playoffWinPct","highScoring","luck","consistency","vsPlayoffTeams"];
@@ -6726,9 +6734,9 @@ function renderAllPlayWinPctChart(yearSel){
   });
 }
 
-function renderRadarChart(id, id2){
+function renderRadarChart(id, id2, years){
   renderStaticChart('chartAnalyticsMain', canvas=>{
-    const {ids, raw, norm, axes} = buildRadarProfile();
+    const {ids, raw, norm, axes} = buildRadarProfile(years);
     const useId = (id && ids.includes(id)) ? id : ids[0];
     const useId2 = (id2 && ids.includes(id2) && id2!==useId) ? id2 : null;
     const labels = ["Reg. Season W%","Playoff W%","High Scoring","Luck","Consistency","vs. Playoff Teams"];
@@ -6785,7 +6793,7 @@ function renderDraftPositionChart(years){
     if(!points.length){
       return new Chart(canvas, { type:'scatter', data:{datasets:[]},
         options:{ maintainAspectRatio:false, plugins:{ legend:{display:false},
-          title:{display:true,text:'No draft on record for this season yet.',font:{size:13}} },
+          title:{display:true,text:'No finished season with a draft in the picked years. A season needs its final standings to plot.',font:{size:13}} },
           scales:{ x:{display:false}, y:{display:false} } } });
     }
     return new Chart(canvas, {
@@ -20722,7 +20730,13 @@ function attachPageHandlers(){
       const type = analyticsChartType.value;
       const years = getAnalyticsYears();
       const year = years[years.length-1]; // most recent year in a range, for chart types that need exactly one
-      if(analyticsChartYearBadge) analyticsChartYearBadge.textContent = type==="pfpa" ? `Showing: All-time (${yearBadgeText(allAnalyticsYears)})` : `Showing: ${yearBadgeText(years)}`;
+      // The badge names what is actually plotted: a few charts show one season only, one ignores the picker, and one needs a finished season.
+      const oneSeasonOnly = type==="standings" || type==="power" || type==="allplaywin";
+      let badge = `Showing: ${yearBadgeText(years)}`;
+      if(type==="pfpa") badge = `Showing: All-time (${yearBadgeText(allAnalyticsYears)}), not set by the season picker`;
+      else if(oneSeasonOnly && years.length>1) badge = `Showing: ${year} (latest of ${yearBadgeText(years)})`;
+      else if(type==="draftpos"){ const fin = years.filter(y=>SEASONS[y] && DRAFTS[y] && DRAFTS[y].picks); badge = fin.length ? `Showing: ${yearBadgeText(fin)}${fin.length<years.length?' (finished seasons with a draft only)':''}` : `Showing: none yet (${yearBadgeText(years)} not finished)`; }
+      if(analyticsChartYearBadge) analyticsChartYearBadge.textContent = badge;
       if(radarControls) radarControls.style.display = type==="radar" ? "flex" : "none";
       if(powerAnimControls) powerAnimControls.style.display = type==="power" ? "inline-block" : "none";
       const canvasEl = document.getElementById('chartAnalyticsMain');
@@ -20749,8 +20763,12 @@ function attachPageHandlers(){
         else if(type==="allplaywin") renderAllPlayWinPctChart(years);
         else if(type==="standings") renderStandingsChart(year);
         else if(type==="power") renderPowerRankingsChart(year);
-        else if(type==="radar") renderRadarChart(radarTeam?radarTeam.value:null, radarTeam2?radarTeam2.value:null);
+        else if(type==="radar") renderRadarChart(radarTeam?radarTeam.value:null, radarTeam2?radarTeam2.value:null, years);
         else if(type==="draftpos") renderDraftPositionChart(years);
+        if(type==="radar" && noteEl) { noteEl.textContent += ` Seasons shown: ${yearBadgeText(years)}.`;
+          const have = buildRadarProfile(years).ids;
+          if(radarTeam && radarTeam.value && !have.includes(radarTeam.value)) noteEl.textContent += ` ${currentTeamName(radarTeam.value)} did not play in those seasons, so ${currentTeamName(have[0])} is shown instead.`;
+          if(radarTeam2 && radarTeam2.value && !have.includes(radarTeam2.value)) noteEl.textContent += ` ${currentTeamName(radarTeam2.value)} did not play in those seasons and is not drawn.`; }
       }
       wirePngDownloads();
     };

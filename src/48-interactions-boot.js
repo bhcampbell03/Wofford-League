@@ -342,7 +342,13 @@ function attachPageHandlers(){
       const type = analyticsChartType.value;
       const years = getAnalyticsYears();
       const year = years[years.length-1]; // most recent year in a range, for chart types that need exactly one
-      if(analyticsChartYearBadge) analyticsChartYearBadge.textContent = type==="pfpa" ? `Showing: All-time (${yearBadgeText(allAnalyticsYears)})` : `Showing: ${yearBadgeText(years)}`;
+      // The badge names what is actually plotted: a few charts show one season only, one ignores the picker, and one needs a finished season.
+      const oneSeasonOnly = type==="standings" || type==="power" || type==="allplaywin";
+      let badge = `Showing: ${yearBadgeText(years)}`;
+      if(type==="pfpa") badge = `Showing: All-time (${yearBadgeText(allAnalyticsYears)}), not set by the season picker`;
+      else if(oneSeasonOnly && years.length>1) badge = `Showing: ${year} (latest of ${yearBadgeText(years)})`;
+      else if(type==="draftpos"){ const fin = years.filter(y=>SEASONS[y] && DRAFTS[y] && DRAFTS[y].picks); badge = fin.length ? `Showing: ${yearBadgeText(fin)}${fin.length<years.length?' (finished seasons with a draft only)':''}` : `Showing: none yet (${yearBadgeText(years)} not finished)`; }
+      if(analyticsChartYearBadge) analyticsChartYearBadge.textContent = badge;
       if(radarControls) radarControls.style.display = type==="radar" ? "flex" : "none";
       if(powerAnimControls) powerAnimControls.style.display = type==="power" ? "inline-block" : "none";
       const canvasEl = document.getElementById('chartAnalyticsMain');
@@ -369,8 +375,12 @@ function attachPageHandlers(){
         else if(type==="allplaywin") renderAllPlayWinPctChart(years);
         else if(type==="standings") renderStandingsChart(year);
         else if(type==="power") renderPowerRankingsChart(year);
-        else if(type==="radar") renderRadarChart(radarTeam?radarTeam.value:null, radarTeam2?radarTeam2.value:null);
+        else if(type==="radar") renderRadarChart(radarTeam?radarTeam.value:null, radarTeam2?radarTeam2.value:null, years);
         else if(type==="draftpos") renderDraftPositionChart(years);
+        if(type==="radar" && noteEl) { noteEl.textContent += ` Seasons shown: ${yearBadgeText(years)}.`;
+          const have = buildRadarProfile(years).ids;
+          if(radarTeam && radarTeam.value && !have.includes(radarTeam.value)) noteEl.textContent += ` ${currentTeamName(radarTeam.value)} did not play in those seasons, so ${currentTeamName(have[0])} is shown instead.`;
+          if(radarTeam2 && radarTeam2.value && !have.includes(radarTeam2.value)) noteEl.textContent += ` ${currentTeamName(radarTeam2.value)} did not play in those seasons and is not drawn.`; }
       }
       wirePngDownloads();
     };
