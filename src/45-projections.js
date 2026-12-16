@@ -6,6 +6,7 @@ const PROJ_CFG = {
   recentGames: 3, recentWeight: 0.6,      // 60% last three games, 40% full season
   shrinkK: 6,                             // games of evidence needed to trust a player's own average as much as his position's
   usageWeight: 0.2,                       // box-score usage (targets, carries) counts lightly
+  off: ['opp','oppOffense'],               // inputs the report-card test showed do not help, kept in code but switched off
   posDefPower: 0.5, posDefClip: 0.15,     // how far the opponent's points allowed to the position can move a projection
   biasWeight: 0.5, biasStrength: 40,      // report-card correction: half of the average miss, scaled by how many games back it
   totalPower: 0.4,                        // how much the betting line's implied team total moves a player
@@ -124,7 +125,7 @@ function projectPlayer(year, week, p, ctx){
   const e = hist[projKey(p)] || {key:projKey(p), name:p.name, pos:p.pos, i:p.i, g:[]};
   const b = projBaseline(e, week, means);
   let proj = b.base; const layers = {};
-  const M = nflm(), on = k => !(ctx.skip && ctx.skip.has(k));
+  const M = nflm(), on = k => (ctx.force && ctx.force.has(k)) || (!PROJ_CFG.off.includes(k) && !(ctx.skip && ctx.skip.has(k)));
   // the week's slate: next week's line and weather, or the line each past week had (so history can test the same inputs)
   const nx = (!ctx.noFuture && M && M.next && M.next.week===week) ? M.next : null;
   const slate = ctx.noFuture || !M ? null : (nx ? nx.g : (M.lines && M.lines[week]) || null);
@@ -283,10 +284,10 @@ function projAblation(year){
   const k = year+':'+M.through+':'+Object.keys((typeof ESPN_PROJ!=='undefined'&&ESPN_PROJ[year])||{}).length; if(_projAbl[k]) return _projAbl[k];
   const weeks = Object.keys(M.lines).map(Number).filter(w=>w>=3 && PLAYER_SCORES[year] && PLAYER_SCORES[year][w]).sort((a,b)=>a-b);
   if(!weeks.length) return null;
-  const sets = {all:null}; PROJ_INPUTS.forEach(([id])=>{ sets[id] = new Set([id]); });
+  const sets = {all:{}}; PROJ_INPUTS.forEach(([id])=>{ sets[id] = PROJ_CFG.off.includes(id) ? {force:new Set([id])} : {skip:new Set([id])}; });
   const acc = {}; Object.keys(sets).forEach(id=>{ acc[id] = {ae:0, n:0}; });
   weeks.forEach(w=>Object.values(PLAYER_SCORES[year][w]).forEach(t=>t.forEach(p=>{ if(p.bench) return;
-    Object.keys(sets).forEach(id=>{ const r = projectPlayer(year, w, p, {skip:sets[id]}); acc[id].ae += Math.abs(r.proj-p.pts); acc[id].n++; }); })));
+    Object.keys(sets).forEach(id=>{ const r = projectPlayer(year, w, p, sets[id]); acc[id].ae += Math.abs(r.proj-p.pts); acc[id].n++; }); })));
   const full = acc.all.ae/acc.all.n;
-  return _projAbl[k] = {weeks, n:acc.all.n, full, rows:PROJ_INPUTS.map(([id,label])=>({id, label, without:acc[id].ae/acc[id].n, delta:acc[id].ae/acc[id].n-full}))};
+  return _projAbl[k] = {weeks, n:acc.all.n, full, rows:PROJ_INPUTS.map(([id,label])=>{ const off = PROJ_CFG.off.includes(id), m = acc[id].ae/acc[id].n; return {id, label, off, miss:m, delta: off ? full-m : m-full}; })};
 }

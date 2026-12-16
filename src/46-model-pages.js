@@ -60,10 +60,10 @@ function rcEspnPlayers(year){
 function rcInputCheck(year){
   const a = projAblation(year);
   if(!a) return `<h3 style="margin:18px 0 6px">Input check</h3><p class="note">Appears once box scores are scraped. For each input it compares the average player miss with and without it, and an input stays only if it helps.</p>`;
-  const verdict = d => d>0.02 ? 'Helps' : d<-0.02 ? 'Hurts, drop it' : 'No effect';
-  return `<h3 style="margin:18px 0 6px">Input check</h3><p class="note" style="margin:0 0 6px">Weeks ${a.weeks[0]}&ndash;${a.weeks[a.weeks.length-1]}, ${a.n} starters. Average player miss with every input: ${a.full.toFixed(3)}. Each row takes one input out.</p>
-    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Input</th><th class="num-cell">Miss without it</th><th class="num-cell">Change</th><th>Verdict</th></tr></thead><tbody>
-    ${a.rows.map(r=>`<tr><td>${r.label}</td><td class="num-cell">${r.without.toFixed(3)}</td><td class="num-cell ${r.delta>0.02?'luck-pos':r.delta<-0.02?'luck-neg':''}">${r.delta>0?'+':''}${r.delta.toFixed(3)}</td><td>${verdict(r.delta)}</td></tr>`).join('')}</tbody></table></div>`;
+  const verdict = (d, off) => d>0.02 ? (off?'Helps, turn it on':'Helps') : d<-0.02 ? (off?'Hurts, kept off':'Hurts, drop it') : 'No effect';
+  return `<h3 style="margin:18px 0 6px">Input check</h3><p class="note" style="margin:0 0 6px">Weeks ${a.weeks[0]}&ndash;${a.weeks[a.weeks.length-1]}, ${a.n} starters. Average player miss with every input: ${a.full.toFixed(3)}. Inputs that are on are taken out one at a time; inputs that are off are put in one at a time. A positive change means the input improves the projections.</p>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Input</th><th>Status</th><th class="num-cell">Miss with the change</th><th class="num-cell">Change</th><th>Verdict</th></tr></thead><tbody>
+    ${a.rows.map(r=>`<tr><td>${r.label}</td><td>${r.off?'Off':'On'}</td><td class="num-cell">${r.miss.toFixed(3)}</td><td class="num-cell ${r.delta>0.02?'luck-pos':r.delta<-0.02?'luck-neg':''}">${r.delta>0?'+':''}${r.delta.toFixed(3)}</td><td>${verdict(r.delta,r.off)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function rcPlayerMiss(year, week){
   let worst = null;
