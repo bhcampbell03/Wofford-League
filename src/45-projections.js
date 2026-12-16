@@ -155,7 +155,7 @@ function projectPlayer(year, week, p, ctx){
   const e = hist[projKey(p)] || {key:projKey(p), name:p.name, pos:p.pos, i:p.i, g:[]};
   const b = projBaseline(e, week, means);
   let proj = b.base; const layers = {};
-  const M = nflm(), on = k => (ctx.force && ctx.force.has(k)) || (!PROJ_CFG.off.includes(k) && !(ctx.skip && ctx.skip.has(k)));
+  const M = (nflm() && nflm().year===year) ? nflm() : null, on = k => (ctx.force && ctx.force.has(k)) || (!PROJ_CFG.off.includes(k) && !(ctx.skip && ctx.skip.has(k)));
   // the week's slate: next week's line and weather, or the line each past week had (so history can test the same inputs)
   const nx = (!ctx.noFuture && M && M.next && M.next.week===week) ? M.next : null;
   const slate = ctx.noFuture || !M ? null : (nx ? nx.g : (M.lines && M.lines[week]) || null);

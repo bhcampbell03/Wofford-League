@@ -10,7 +10,7 @@ export function loadEngine(dir = '.') {
     document: { addEventListener: noop, getElementById: () => null, querySelector: () => null, querySelectorAll: () => [], createElement: el },
     localStorage: { getItem: () => null, setItem: noop }, navigator: {} };
   vm.createContext(sb);
-  for (const f of ['data.js', 'src/10-data.js', 'model_params.js', 'nfl_model.js', 'espn_proj.js', 'src/45-projections.js']) {
+  for (const f of ['data.js', 'history_lineups.js', 'src/10-data.js', 'model_params.js', 'nfl_model.js', 'espn_proj.js', 'src/45-projections.js']) {
     const path = `${dir}/${f}`; if (!existsSync(path)) continue;
     vm.runInContext(readFileSync(path, 'utf8') + '\n;', sb, { filename: f });
   }
