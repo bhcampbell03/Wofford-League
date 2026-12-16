@@ -8,6 +8,7 @@ const PROJ_CFG = {
   usageWeight: 0.2,                       // box-score usage (targets, carries) counts lightly
   posDefPower: 0.5, posDefClip: 0.15,     // how far the opponent's points allowed to the position can move a projection
   biasWeight: 0.5, biasStrength: 40,      // report-card correction: half of the average miss, scaled by how many games back it
+  espnDefault: 0.7,                       // weight on ESPN's projection until enough saved weeks exist to fit it
   calibDefault: 0.6                       // win-probability stretch before there is enough history to fit
 };
 const nflm = () => (typeof NFL_MODEL !== 'undefined' && NFL_MODEL && NFL_MODEL.pl) ? NFL_MODEL : null;
@@ -142,9 +143,27 @@ function projectPlayer(year, week, p, ctx){
     const mine = load(pid);
     if(lost>0 && rest>0 && mine>0){ const op = projOppPoints({pos:p.pos,u:rec.u}, week)||proj; const per = op/Math.max(1,mine); layers.teammates = 0.45*lost*(mine/rest)*per*0.5; proj += layers.teammates; }
   }
+  // ESPN's own projection already counts the matchup, byes, injuries and volume; blend it in by how well it has done
+  if(!ctx.noEspn){ const e = projEspn(year, week, p); if(e!=null){ layers.espn = projEspnWeight(year, week)*(e-proj); proj += layers.espn; } }
   // calibration (9): half of the position's average miss so far this season
   if(!ctx.noBias){ const bias = projBias(year, week)[p.pos]; if(bias && !(inj && inj.s==='Out')){ layers.bias = bias; proj += bias; } }
   return {proj: Math.max(0, proj), base:b.base, n:b.n, layers, pos:p.pos, name:p.name};
+}
+
+// ---- ESPN's projections (saved before each game by tools/espn_projections.mjs) ----
+function projEspn(year, week, p){
+  if(typeof ESPN_PROJ==='undefined' || !ESPN_PROJ[year] || !ESPN_PROJ[year][week] || p.i==null) return null;
+  const v = ESPN_PROJ[year][week].p[String(p.i)]; return v==null ? null : v;
+}
+const _projEw = {};
+// Weight on ESPN's number, fit on the weeks already saved: the slope that best moves our own projection toward what happened.
+function projEspnWeight(year, week){
+  const k = year+':'+week; if(_projEw[k]!=null) return _projEw[k];
+  let num = 0, den = 0, n = 0;
+  Object.keys((typeof ESPN_PROJ!=='undefined' && ESPN_PROJ[year]) || {}).map(Number).filter(w=>w<week && PLAYER_SCORES[year] && PLAYER_SCORES[year][w]).forEach(w=>{
+    Object.values(PLAYER_SCORES[year][w]).forEach(t=>t.forEach(p=>{ if(p.bench) return; const e = projEspn(year,w,p); if(e==null) return;
+      const h = projectPlayer(year, w, p, {noEspn:true, noBias:true, noFuture:true}).proj; num += (p.pts-h)*(e-h); den += (e-h)*(e-h); n++; })); });
+  return _projEw[k] = n>=150 && den>0 ? projClip(num/den, 0.3, 0.95) : PROJ_CFG.espnDefault;
 }
 
 // ---- report-card calibration of the baseline ----
@@ -201,9 +220,9 @@ function projCalibration(year, week){
   let num = 0, den = 0; xs.forEach((x,i)=>{ num += x*ys[i]; den += x*x; });
   return _projCal[k] = projClip(den>0 ? num/den : PROJ_CFG.calibDefault, 0.2, 1);
 }
-const _projTeamCache = {};
+const _projTeamCache = {};   // (cleared by tests; keys include the ESPN data present)
 function projTeamCached(year, week, owner){
-  const k = year+':'+week+':'+owner+':'+(nflm()?nflm().through:0); return _projTeamCache[k] || (_projTeamCache[k] = projTeam(year, week, owner));
+  const k = year+':'+week+':'+owner+':'+(nflm()?nflm().through:0)+':'+((typeof ESPN_PROJ!=='undefined'&&ESPN_PROJ[year]&&ESPN_PROJ[year][week])?1:0); return _projTeamCache[k] || (_projTeamCache[k] = projTeam(year, week, owner));
 }
 function projRawWin(year, week, a, b){
   const A = projTeamCached(year, week, a), B = projTeamCached(year, week, b);

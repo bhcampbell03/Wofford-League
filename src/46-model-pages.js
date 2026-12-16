@@ -44,6 +44,19 @@ function rcBins(games){
   return edges.map(([lo,hi])=>{ const pick = games.filter(g=>fav(g)>=lo && fav(g)<hi), hit = pick.filter(g=>(g.raw>=0.5?1:0)===g.win).length;
     return {lo, hi:Math.min(hi,1), n:pick.length, rate:pick.length?hit/pick.length:null, avg:pick.length?projMean(pick.map(fav)):null}; });
 }
+function rcSdTeams(year, W){ const out = {}; allOwnerIdsSorted().filter(o=>o!=='rm2').forEach(o=>{ out[o] = projSd(year, W, o); }); return out; }
+function rcEspnPlayers(year){
+  const E = (typeof ESPN_PROJ!=='undefined' && ESPN_PROJ[year]) || {}, rows = [];
+  Object.keys(E).map(Number).sort((a,b)=>a-b).forEach(w=>{ if(!PLAYER_SCORES[year]||!PLAYER_SCORES[year][w]) return;
+    let ee = 0, hh = 0, bb = 0, n = 0;
+    Object.keys(PLAYER_SCORES[year][w]).forEach(t=>{ const st = PLAYER_SCORES[year][w][t].filter(p=>!p.bench); if(st.some(p=>projEspn(year,w,p)==null)) return;
+      let es = 0, hs = 0, bs = 0, as = 0; st.forEach(p=>{ es += projEspn(year,w,p); hs += projectPlayer(year,w,p,{noEspn:true,noFuture:true}).proj; bs += projectPlayer(year,w,p,{noFuture:true}).proj; as += p.pts; });
+      ee += Math.abs(es-as); hh += Math.abs(hs-as); bb += Math.abs(bs-as); n++; });
+    if(n) rows.push({w, n, espn:ee/n, hist:hh/n, blend:bb/n}); });
+  if(!rows.length) return `<h3 style="margin:18px 0 6px">ESPN projections vs. the site</h3><p class="note">Saved before each game from now on (Tuesday, Thursday and Sunday). Once a week is final this table grades ESPN's numbers, the site's history-only numbers and the blend, and the blend weight is refit from the results.</p>`;
+  return `<h3 style="margin:18px 0 6px">ESPN projections vs. the site</h3><p class="note" style="margin:0 0 6px">Average miss on team scores, by lineup. Weight on ESPN in the blend: ${(projEspnWeight(year, 99)*100).toFixed(0)}%.</p><div class="table-wrap"><table class="table-compact"><thead><tr><th>Week</th><th class="num-cell">Teams</th><th class="num-cell">ESPN only</th><th class="num-cell">History only</th><th class="num-cell">Blend</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${r.w}</td><td class="num-cell">${r.n}</td><td class="num-cell">${fm1(r.espn)}</td><td class="num-cell">${fm1(r.hist)}</td><td class="num-cell">${fm1(r.blend)}</td></tr>`).join('')}</tbody></table></div>`;
+}
 function rcPlayerMiss(year, week){
   let worst = null;
   Object.keys(PLAYER_SCORES[year][week]||{}).forEach(t=>PLAYER_SCORES[year][week][t].forEach(p=>{ if(p.bench) return;
@@ -88,6 +101,7 @@ function rcVsEspn(year, W){
 const MODEL_TUNELOG = [
   ['Dec 15','Baseline: 60% last three games and 40% season, pulled toward the position average (K = 6)','Player miss 6.3 points; team score miss 21.4'],
   ['Dec 15','Opponent defense by position, usage (light), injuries, game script and report-card bias added; each switches on when its box-score data exists','Waiting on first box-score scrapes'],
+  ['Dec 15','ESPN\'s own projection for every player is saved before kickoff and blended in (70% until enough weeks are saved, then fit to the results). It counts byes, injuries, matchup and volume, which scoring history cannot see','Waiting on the first saved week'],
   ['Dec 15','Win probability stretched by how well past weeks followed it (floor 0.2)','Keeps probabilities from outrunning the results']
 ];
 function reportCardHtml(year, W){
@@ -104,7 +118,8 @@ function reportCardHtml(year, W){
       ${stat(`${wk.right}/${wk.calls}`, `winners called in week ${W}`)}
       ${stat(fm1(wk.mae), 'average miss on team scores, points')}
       ${stat(wk.brier.toFixed(3), 'Brier score this week (a coin flip is 0.250)')}
-      ${stat(`${right}/${calls}`, `winners called weeks 3&ndash;${W}`)}</div>
+      ${stat(`${right}/${calls}`, `winners called weeks 3&ndash;${W}`)}
+      ${stat('~'+fm1(0.8*projMean(Object.keys(rcSdTeams(year,W)).map(o=>rcSdTeams(year,W)[o]))), 'the average miss even a perfect forecast of each team\'s typical score would have, because scores swing on their own')}</div>
     <h3 style="margin:0 0 6px">Game by game</h3>
     <div class="table-wrap"><table class="table-compact"><thead><tr><th>Matchup</th><th class="num-cell">Projected</th><th class="num-cell">Actual</th><th class="num-cell">Model's pick</th><th>Verdict</th></tr></thead><tbody>
     ${wk.games.map(g=>`<tr><td class="team-name">${currentTeamName(g.a)} vs ${currentTeamName(g.b)}</td><td class="num-cell">${fm1(g.projA)}&ndash;${fm1(g.projB)}</td><td class="num-cell">${fm1(g.actualA)}&ndash;${fm1(g.actualB)}</td>
@@ -124,6 +139,7 @@ function reportCardHtml(year, W){
     ${rcHourTable(year) || `<h3 style="margin:18px 0 6px">Accuracy by hour</h3><p class="note">Fills in as live scrapes are saved after each game window. The next one starts the log.</p>`}
     ${rcOddsAccuracy(year)}
     ${rcVsEspn(year, W)}
+    ${rcEspnPlayers(year)}
     <h3 style="margin:18px 0 6px">Tune-up log</h3>
     <div class="table-wrap"><table class="table-compact"><thead><tr><th>Date</th><th>Change</th><th>Effect</th></tr></thead><tbody>${MODEL_TUNELOG.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div>`;
 }
