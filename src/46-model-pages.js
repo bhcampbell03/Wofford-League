@@ -107,60 +107,132 @@ function rcVsEspn(year, W){
     ${rows.map(r=>`<tr><td>${r.w}</td><td class="num-cell">${r.espn.toFixed(1)}</td><td class="num-cell">${r.ours.toFixed(1)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 const MODEL_TUNELOG = [
-  ['Dec 15','Baseline: 60% last three games and 40% season, pulled toward the position average (K = 6)','Player miss 6.3 points; team score miss 21.4'],
-  ['Dec 15','Opponent defense by position, usage (light), injuries, game script and report-card bias added; each switches on when its box-score data exists','Waiting on first box-score scrapes'],
-  ['Dec 15','ESPN\'s own projection for every player is saved before kickoff and blended in (70% until enough weeks are saved, then fit to the results). It counts byes, injuries, matchup and volume, which scoring history cannot see','Waiting on the first saved week'],
-  ['Dec 15','Win probability stretched by how well past weeks followed it (floor 0.2)','Keeps probabilities from outrunning the results']
+  ['Dec 15','Baseline: 60% last three games and 40% season, pulled toward the position average (K = 6)','Player miss 6.3 points'],
+  ['Dec 15','Box-score inputs added (usage, betting-line total, game script, touchdown regression, bye weeks); each was kept only if the input check showed it helping','Player miss 6.3 to 6.2'],
+  ['Dec 15','Opponent by position, opposing offense for D/ST and the usage trend were tested and switched off: each made projections worse','Kept off'],
+  ['Dec 15','Finished weeks are graded on the best lineup available before the week, not the one actually started','Team miss 23.2 (last week\'s starters) to 21.6'],
+  ['Dec 15','Team spread tested from player-by-player spreads against past team scores','No real difference; blended']
 ];
+const RC_CSS = `<style>
+.rc-verdict{font:400 20px/1.35 var(--font-body);margin:4px 0 4px;max-width:760px}
+.rc-sub{color:var(--muted);font-size:13px;margin:0 0 14px;max-width:760px}
+.rc-ruler{position:relative;height:64px;margin:6px 4px 26px;max-width:760px}
+.rc-ruler .track{position:absolute;left:0;right:0;top:26px;height:8px;background:var(--panel2);border-radius:4px}
+.rc-ruler .band{position:absolute;top:22px;height:16px;background:rgba(176,138,60,.28);border-radius:3px}
+.rc-ruler .tick{position:absolute;top:14px;height:32px;border-left:2px solid var(--text)}
+.rc-ruler .me{position:absolute;top:18px;width:14px;height:24px;margin-left:-7px;background:var(--gold-deep);border-radius:2px}
+.rc-ruler .lab{position:absolute;top:48px;transform:translateX(-50%);font-size:12px;color:var(--muted);white-space:nowrap}
+.rc-ruler .labt{top:0}
+.rc-facts{display:flex;flex-wrap:wrap;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 0 6px}
+.rc-facts div{flex:1 1 190px;padding:10px 14px 10px 0}
+.rc-facts b{display:block;font:700 22px var(--font-body);color:var(--gold-deep)}
+.rc-facts span{font-size:12px;color:var(--muted)}
+.rc-h{margin:26px 0 6px;font:700 17px var(--font-body)}
+.rc-game{display:grid;grid-template-columns:minmax(120px,210px) 1fr 150px;gap:4px 14px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}
+.rc-game .nm{font-size:14px}.rc-game .nm.w{font-weight:700}
+.rc-bar{position:relative;height:14px;background:var(--panel2);border-radius:2px}
+.rc-bar i{position:absolute;left:0;top:0;bottom:0;background:rgba(176,138,60,.55);border-radius:2px}
+.rc-bar i.w{background:var(--gold-deep)}
+.rc-bar u{position:absolute;top:-3px;bottom:-3px;border-left:2px solid var(--text);text-decoration:none}
+.rc-pts{font-size:13px;text-align:right;white-space:nowrap}.rc-pts small{color:var(--muted)}
+.rc-res{grid-column:3;grid-row:1 / span 2;font-size:13px;line-height:1.35;padding-left:6px;border-left:3px solid var(--line)}
+.rc-res.ok{border-color:var(--green)}.rc-res.no{border-color:var(--red-muted)}
+.rc-res b{display:block}
+.rc-key{font-size:12px;color:var(--muted);margin:6px 0 0}
+.rc-det{margin:22px 0 0;border-top:1px solid var(--line)}
+.rc-det summary{cursor:pointer;padding:10px 0;font:700 15px var(--font-body)}
+.rc-tests td{vertical-align:top}
+@media(max-width:640px){.rc-game{grid-template-columns:1fr 90px}.rc-game .rc-bar{grid-column:1 / span 2}.rc-res{grid-column:1 / span 2;grid-row:auto;border-left:0;border-top:3px solid var(--line);padding:4px 0 0}}
+</style>`;
+let _rcTests = null;
+function rcModelTests(year){
+  const k = (nflm()?nflm().through:0)+':'+Object.keys(MATCHUPS[year]||[]).length; if(_rcTests && _rcTests.k===k) return _rcTests.v;
+  const v = projLineupSdTest(year); _rcTests = {k, v}; return v;
+}
+function rcTestsHtml(year){
+  const t = rcModelTests(year), A = t['actual:blend'], L = t['last:blend'], P = t['pregame:blend'], St = t['pregame:team'], Sp = t['pregame:players'];
+  if(!A || !P || !P.n) return '';
+  return `<h3 class="rc-h">Model choices tested</h3><p class="rc-sub" style="margin-bottom:6px">Weeks 4&ndash;${modelPlayedWeeks(year).slice(-1)[0]}, ${P.n} games. &ldquo;Miss&rdquo; is the average points between a projected and actual team score.</p>
+    <div class="table-wrap"><table class="table-compact rc-tests"><thead><tr><th>Choice</th><th class="num-cell">Team miss</th><th class="num-cell">Brier</th><th>Reading</th></tr></thead><tbody>
+    <tr><td>Lineup: the one actually started</td><td class="num-cell">${A.teamMiss.toFixed(1)}</td><td class="num-cell">${A.brier.toFixed(3)}</td><td>Not usable before a week; shown as the floor for lineup guessing</td></tr>
+    <tr><td>Lineup: last week&rsquo;s starters</td><td class="num-cell">${L.teamMiss.toFixed(1)}</td><td class="num-cell">${L.brier.toFixed(3)}</td><td>The old way</td></tr>
+    <tr style="font-weight:700"><td>Lineup: best available before the week</td><td class="num-cell">${P.teamMiss.toFixed(1)}</td><td class="num-cell">${P.brier.toFixed(3)}</td><td>In use. Guessing lineups costs ${(P.teamMiss-A.teamMiss).toFixed(1)} points against knowing them</td></tr>
+    <tr><td>Spread: from the team&rsquo;s past scores</td><td class="num-cell">&mdash;</td><td class="num-cell">${St.brier.toFixed(4)}</td><td rowspan="2">Same to three decimals, so the choice does not matter; the two are averaged</td></tr>
+    <tr><td>Spread: from each player&rsquo;s own spread</td><td class="num-cell">&mdash;</td><td class="num-cell">${Sp.brier.toFixed(4)}</td></tr></tbody></table></div>`;
+}
+function rcVerdictTail(right, n){
+  const p = right/n, se = Math.sqrt(0.25/n), z = (p-0.5)/se;
+  return Math.abs(z)<1.96 ? (p>0.5 ? 'That is above a coin flip, but within what luck alone would produce over this many games.' : 'That is at or below a coin flip, within what luck alone would produce over this many games.')
+    : (z>0 ? 'That is better than a coin flip by more than luck would explain.' : 'That is worse than a coin flip by more than luck would explain.');
+}
+function rcRuler(right, n){
+  const p = right/n, se = Math.sqrt(p*(1-p)/n), lo = Math.max(0.3, p-1.96*se), hi = Math.min(0.8, p+1.96*se), x = v=>((v-0.3)/0.5*100).toFixed(1)+'%';
+  return `<div class="rc-ruler" aria-label="Pick rate ${Math.round(p*100)} percent, range ${Math.round(lo*100)} to ${Math.round(hi*100)}, coin flip 50, realistic ceiling about 60">
+    <div class="track"></div><div class="band" style="left:${x(lo)};width:${((hi-lo)/0.5*100).toFixed(1)}%"></div>
+    <div class="tick" style="left:${x(0.5)}"></div><div class="tick" style="left:${x(0.6)};border-left-style:dashed"></div><div class="me" style="left:${x(p)}"></div>
+    <div class="lab labt" style="left:${x(p)};color:var(--gold-deep);font-weight:700">Model ${Math.round(p*100)}%</div>
+    <div class="lab" style="left:${x(0.5)}">Coin flip 50%</div><div class="lab" style="left:${x(0.6)}">Realistic ceiling about 60%</div></div>`;
+}
 function reportCardHtml(year, W){
   const d = reportCardData(year, W), wk = d.perWeek.find(x=>x.w===W);
   if(!wk) return '<p class="note">Pick a finished week from week 3 on.</p>';
-  const cal = projCalibration(year, W);
   const totBr = projMean(d.games.map(g=>(g.pa-g.win)**2)), calls = d.perWeek.reduce((a,x)=>a+x.calls,0), right = d.perWeek.reduce((a,x)=>a+x.right,0);
+  const floor = 0.8*projMean(Object.values(rcSdTeams(year,W))), allMiss = projMean(d.perWeek.map(x=>x.mae));
+  const wp = rcPlayerMiss(year, W);
   const worstTeam = wk.games.reduce((m,g)=>{ const a = Math.abs(g.projA-g.actualA), b = Math.abs(g.projB-g.actualB); const c = a>=b?{o:g.a,p:g.projA,x:g.actualA}:{o:g.b,p:g.projB,x:g.actualB};
     return (!m||Math.abs(c.p-c.x)>Math.abs(m.p-m.x))?c:m; }, null);
-  const wp = rcPlayerMiss(year, W);
-  const stat = (big, small) => `<div class="card" style="padding:10px 14px;flex:1 1 170px"><div style="font:700 22px var(--f-body);color:var(--gold-deep)">${big}</div><div style="font-size:12px;color:var(--muted)">${small}</div></div>`;
-  const verdict = g => { const p = Math.max(g.pa,1-g.pa); return g.right ? 'Called it' : (p>=0.56?'Upset':'Missed (near coin flip)'); };
-  return `<div style="display:flex;flex-wrap:wrap;gap:10px;margin-bottom:14px">
-      ${stat(`${wk.right}/${wk.calls}`, `winners called in week ${W}`)}
-      ${stat(fm1(wk.mae), 'average miss on team scores, points')}
-      ${stat(wk.brier.toFixed(3), 'Brier score this week (a coin flip is 0.250)')}
-      ${stat(`${right}/${calls}`, `winners called weeks 3&ndash;${W}`)}
-      ${stat('~'+fm1(0.8*projMean(Object.keys(rcSdTeams(year,W)).map(o=>rcSdTeams(year,W)[o]))), 'the average miss even a perfect forecast of each team\'s typical score would have, because scores swing on their own')}</div>
-    <h3 style="margin:0 0 6px">Game by game</h3>
-    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Matchup</th><th class="num-cell">Projected</th><th class="num-cell">Actual</th><th class="num-cell">Model's pick</th><th>Verdict</th></tr></thead><tbody>
-    ${wk.games.map(g=>`<tr><td class="team-name">${currentTeamName(g.a)} vs ${currentTeamName(g.b)}</td><td class="num-cell">${fm1(g.projA)}&ndash;${fm1(g.projB)}</td><td class="num-cell">${fm1(g.actualA)}&ndash;${fm1(g.actualB)}</td>
-      <td class="num-cell">${currentTeamName(g.pa>=0.5?g.a:g.b)} ${pct0(Math.max(g.pa,1-g.pa))}</td><td>${verdict(g)}</td></tr>`).join('')}</tbody></table></div>
-    <h3 style="margin:18px 0 6px">Biggest miss</h3>
-    <p style="margin:0 0 6px"><b>Team:</b> ${currentTeamName(worstTeam.o)} was projected for ${fm1(worstTeam.p)} and scored ${fm1(worstTeam.x)} (${worstTeam.x>=worstTeam.p?'+':''}${fm1(worstTeam.x-worstTeam.p)}).
-      ${wp?`<br><b>Player:</b> ${wp.name} (${wp.pos}, ${currentTeamName(wp.owner)}) was projected for ${fm1(wp.proj)} and scored ${fm1(wp.actual)}.`:''}</p>
-    <h3 style="margin:18px 0 6px">Season scorecard, weeks 3&ndash;${W}</h3>
-    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Week</th><th class="num-cell">Winners</th><th class="num-cell">Avg miss</th><th class="num-cell">Brier</th></tr></thead><tbody>
-    ${d.perWeek.map(x=>`<tr${x.w===W?' style="font-weight:700"':''}><td>${x.w}</td><td class="num-cell">${x.right}/${x.calls}</td><td class="num-cell">${fm1(x.mae)}</td><td class="num-cell">${x.brier.toFixed(3)}</td></tr>`).join('')}
-    <tr style="font-weight:700"><td>All</td><td class="num-cell">${right}/${calls}</td><td class="num-cell">${fm1(projMean(d.perWeek.map(x=>x.mae)))}</td><td class="num-cell">${totBr.toFixed(3)}</td></tr></tbody></table></div>
-    <div class="chart-toolbar" style="margin-top:18px"><h3 style="margin:0">Calibration</h3></div>
-    <p class="note" style="margin:0 0 6px">When the model picked a team at a given raw confidence, how often that team won. The line is what a calibrated model would show. Win probabilities on the site are pulled toward 50% by a factor of ${cal.toFixed(2)} (1.00 would mean taking the raw numbers at face value) because past weeks followed them only that closely.</p>
-    <div class="chart-wrap" style="height:260px"><canvas id="rcCalChart" role="img" aria-label="Win rate by model confidence"></canvas></div>
-    <div class="chart-toolbar" style="margin-top:18px"><h3 style="margin:0">Average miss by week</h3></div>
-    <div class="chart-wrap" style="height:220px"><canvas id="rcMissChart" role="img" aria-label="Average miss on team scores by week"></canvas></div>
-    ${rcHourTable(year) || `<h3 style="margin:18px 0 6px">Accuracy by hour</h3><p class="note">Fills in as live scrapes are saved after each game window. The next one starts the log.</p>`}
-    ${rcOddsAccuracy(year)}
-    ${rcVsEspn(year, W)}
-    ${rcEspnPlayers(year)}
-    ${rcInputCheck(year)}
-    <h3 style="margin:18px 0 6px">Tune-up log</h3>
-    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Date</th><th>Change</th><th>Effect</th></tr></thead><tbody>${MODEL_TUNELOG.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div>`;
+  const scale = Math.max(160, ...wk.games.flatMap(g=>[g.actualA,g.actualB,g.projA,g.projB]))*1.05;
+  const line = (o, proj, act, won) => `<div class="nm${won?' w':''}">${currentTeamName(o)}</div><div class="rc-bar"><i class="${won?'w':''}" style="width:${(act/scale*100).toFixed(1)}%"></i><u style="left:${(proj/scale*100).toFixed(1)}%"></u></div>`;
+  const games = wk.games.map(g=>{ const aw = g.actualA>g.actualB, pick = g.pa>=0.5?g.a:g.b, conf = Math.max(g.pa,1-g.pa);
+    return `<div class="rc-game">
+      ${line(g.a,g.projA,g.actualA,aw)}      ${line(g.b,g.projB,g.actualB,!aw)}
+      <div class="rc-res ${g.right?'ok':'no'}"><b>${g.right?'Called it':'Missed'}</b>Picked ${currentTeamName(pick)} at ${pct0(conf)}<br><small style="color:var(--muted)">${fm1(g.actualA)} vs ${fm1(g.actualB)}; projected ${fm1(g.projA)} vs ${fm1(g.projB)}</small></div></div>`; }).join('');
+  return RC_CSS+`
+    <p class="rc-verdict">Over weeks 3&ndash;${W} the model picked ${right} of ${calls} winners (${pct0(right/calls)}). ${rcVerdictTail(right, calls)}</p>
+    <p class="rc-sub">With ${calls} games, the plausible range for the true pick rate is wide (the shaded band). Team-score misses are the better guide, and those sit ${fm1(allMiss-floor)} points above the floor that no forecast can beat.</p>
+    ${rcRuler(right, calls)}
+    <div class="rc-facts"><div><b>${wk.right}/${wk.calls}</b><span>winners called in week ${W}; average team-score miss ${fm1(wk.mae)}</span></div>
+      <div><b>${fm1(allMiss)}</b><span>average team-score miss, weeks 3&ndash;${W}. The floor is about ${fm1(floor)}</span></div>
+      <div><b>${totBr.toFixed(3)}</b><span>Brier score. A coin flip scores 0.250; lower is better</span></div>
+      <div><b>${(projAblation(year)||{full:null}).full==null?'&mdash;':projAblation(year).full.toFixed(2)}</b><span>average miss per starter, in points</span></div></div>
+    <h3 class="rc-h">Week ${W}, game by game</h3>
+    <div>${games}</div>
+    <p class="rc-key">Bar = points scored. Black tick = projected score. Graded on the best lineup available before the week, not the lineup actually started.</p>
+    <p style="margin:10px 0 0;font-size:14px"><b>Biggest team miss:</b> ${currentTeamName(worstTeam.o)}, projected ${fm1(worstTeam.p)}, scored ${fm1(worstTeam.x)}.${wp?` <b>Biggest player miss:</b> ${wp.name} (${wp.pos}), projected ${fm1(wp.proj)}, scored ${fm1(wp.actual)}.`:''}</p>
+    <h3 class="rc-h">Average miss by week</h3>
+    <div class="chart-wrap" style="height:230px"><canvas id="rcMissChart" role="img" aria-label="Average miss on team scores by week against the unavoidable floor"></canvas></div>
+    <h3 class="rc-h">What helps the projections</h3>
+    <p class="rc-sub" style="margin-bottom:4px">Change in average starter miss when each input is switched. Positive means it makes projections better. Inputs that hurt stay off.</p>
+    <div class="chart-wrap" style="height:${(projAblation(year)?projAblation(year).rows.length:6)*26+50}px"><canvas id="rcInputChart" role="img" aria-label="Effect of each model input on accuracy"></canvas></div>
+    ${rcTestsHtml(year)}
+    <details class="rc-det"><summary>Calibration and the season by week</summary>
+      <p class="rc-sub" style="margin-top:6px">How often the team picked at each confidence won. The line is what a calibrated model would show. Win probabilities on the site are pulled toward 50% by a factor of ${projCalibration(year,W).toFixed(2)} because past weeks followed the raw numbers only that closely.</p>
+      <div class="chart-wrap" style="height:240px"><canvas id="rcCalChart" role="img" aria-label="Win rate by model confidence"></canvas></div>
+      <div class="table-wrap" style="margin-top:12px"><table class="table-compact"><thead><tr><th>Week</th><th class="num-cell">Winners</th><th class="num-cell">Avg miss</th><th class="num-cell">Brier</th></tr></thead><tbody>
+      ${d.perWeek.map(x=>`<tr${x.w===W?' style="font-weight:700"':''}><td>${x.w}</td><td class="num-cell">${x.right}/${x.calls}</td><td class="num-cell">${fm1(x.mae)}</td><td class="num-cell">${x.brier.toFixed(3)}</td></tr>`).join('')}
+      <tr style="font-weight:700"><td>All</td><td class="num-cell">${right}/${calls}</td><td class="num-cell">${fm1(allMiss)}</td><td class="num-cell">${totBr.toFixed(3)}</td></tr></tbody></table></div></details>
+    <details class="rc-det"><summary>Input check table</summary>${rcInputCheck(year)}</details>
+    <details class="rc-det"><summary>ESPN comparison</summary>${rcVsEspn(year, W)}${rcEspnPlayers(year)}</details>
+    <details class="rc-det"><summary>Live win probability and playoff odds</summary>${rcHourTable(year) || '<p class="note">Fills in as live scrapes are saved after each game window.</p>'}${rcOddsAccuracy(year)}</details>
+    <details class="rc-det"><summary>Tune-up log</summary><div class="table-wrap"><table class="table-compact"><thead><tr><th>Date</th><th>Change</th><th>Effect</th></tr></thead><tbody>${MODEL_TUNELOG.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
 let _rcCharts = [];
 function mountReportCharts(year, W){
   if(typeof Chart==='undefined') return; _rcCharts.forEach(c=>{ try{ c.destroy(); }catch(e){} }); _rcCharts = [];
-  const d = reportCardData(year, W), bins = rcBins(d.games).filter(b=>b.n>0), cal = document.getElementById('rcCalChart'), miss = document.getElementById('rcMissChart');
-  if(cal) _rcCharts.push(new Chart(cal,{ data:{ labels:bins.map(b=>`${Math.round(b.lo*100)}&ndash;${Math.round(b.hi*100)}% (${b.n})`.replace(/&ndash;/g,'-')),
+  const d = reportCardData(year, W), bins = rcBins(d.games).filter(b=>b.n>0), cal = document.getElementById('rcCalChart'), miss = document.getElementById('rcMissChart'), inp = document.getElementById('rcInputChart');
+  const floor = +(0.8*projMean(Object.values(rcSdTeams(year,W)))).toFixed(1), noLegend = {datalabels:{display:false},legend:{display:false}};
+  if(cal) _rcCharts.push(new Chart(cal,{ data:{ labels:bins.map(b=>`${Math.round(b.lo*100)}-${Math.round(b.hi*100)}% (${b.n} games)`),
       datasets:[{type:'bar',label:'Won',data:bins.map(b=>Math.round(b.rate*100)),backgroundColor:'rgba(176,138,60,.75)'},{type:'line',label:'Perfect',data:bins.map(b=>Math.round(b.avg*100)),borderColor:'#333',pointRadius:3,borderWidth:2}] },
     options:{responsive:true,maintainAspectRatio:false,plugins:{datalabels:{display:false}},scales:{y:{min:0,max:100,title:{display:true,text:'Win rate, %'}}}}}));
-  if(miss) _rcCharts.push(new Chart(miss,{ type:'bar', data:{ labels:d.perWeek.map(x=>'Wk '+x.w), datasets:[{label:'Average miss',data:d.perWeek.map(x=>+x.mae.toFixed(1)),backgroundColor:d.perWeek.map(x=>x.w===W?'rgba(176,138,60,.95)':'rgba(176,138,60,.4)')}] },
-    options:{responsive:true,maintainAspectRatio:false,plugins:{datalabels:{display:false},legend:{display:false}},scales:{y:{beginAtZero:true,title:{display:true,text:'Points'}}}}}));
+  if(miss) _rcCharts.push(new Chart(miss,{ data:{ labels:d.perWeek.map(x=>'Wk '+x.w), datasets:[
+      {type:'bar',label:'Average miss',data:d.perWeek.map(x=>+x.mae.toFixed(1)),backgroundColor:d.perWeek.map(x=>x.w===W?'rgba(143,107,13,.95)':'rgba(176,138,60,.45)')},
+      {type:'line',label:'Floor no forecast can beat',data:d.perWeek.map(()=>floor),borderColor:'#333',borderDash:[6,4],pointRadius:0,borderWidth:2}] },
+    options:{responsive:true,maintainAspectRatio:false,plugins:{datalabels:{display:false},legend:{position:'bottom',labels:{boxWidth:14}}},scales:{y:{beginAtZero:true,title:{display:true,text:'Points'}}}}}));
+  const a = projAblation(year);
+  if(inp && a){ const rows = a.rows.slice().sort((x,y)=>y.delta-x.delta);
+    _rcCharts.push(new Chart(inp,{ type:'bar', data:{ labels:rows.map(r=>r.label+(r.off?' (off)':'')), datasets:[{data:rows.map(r=>+r.delta.toFixed(3)),
+        backgroundColor:rows.map(r=>r.delta>0.02?'#3D7A4E':r.delta<-0.02?'#A6544F':'#B8B09C')}] },
+      options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:noLegend,scales:{x:{title:{display:true,text:'Points of average starter miss gained (positive is better)'}}}}})); }
 }
 function mountReportCard(body){
   const y = modelYear(), weeks = modelPlayedWeeks(y).filter(w=>w>=3); if(!weeks.length){ body.innerHTML = '<p class="note">The report card starts after week 3.</p>'; return; }
