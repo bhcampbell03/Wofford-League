@@ -1,0 +1,27 @@
+// Offline test: parses the mock ESPN summary and checks the scoring and defense math. Run: node tools/test_nfl_model.mjs
+import { readFileSync } from 'node:fs';
+import { parseSummary } from './espn_boxscores.mjs';
+import { fantasyPoints, defensePoints, projectDefense, impliedTotals } from './nfl_model.mjs';
+let bad = 0; const ok = (c, m) => { if (!c) { bad++; console.error('FAIL', m); } };
+const g = parseSummary(JSON.parse(readFileSync(new URL('./fixtures/nfl_summary_mock.json', import.meta.url), 'utf8')));
+const nepl = g.players.find(t => t.abbr === 'NE').players;
+const qb = nepl.find(p => p.id === '1'), wr = nepl.find(p => p.id === '2');
+ok(qb.pass_yds === 190 && qb.pass_cmp === 20 && qb.pass_att === 32 && qb.sacked === 3, 'passing parse');
+ok(wr.targets === 9 && wr.rec === 6, 'receiving parse');
+ok(Math.abs(fantasyPoints(qb) - (190 * .04 + 4 - 2)) < 1e-9, 'qb points ' + fantasyPoints(qb));
+ok(Math.abs(fantasyPoints(wr) - (6 + 8 + 6)) < 1e-9, 'wr points');
+const ne = g.defense.find(d => d.abbr === 'NE'), mn = g.defense.find(d => d.abbr === 'MIN');
+ok(ne.pa === 10 && ne.ya === 330 && ne.sacks === 2, 'NE defense line ' + JSON.stringify(ne));
+ok(mn.pa === 9 && mn.ints === 0 && ne.ints === 1, 'MIN/NE ints');
+ok(defensePoints({ pa: 10, ya: 330, sacks: 2, ints: 1 }) === 3 + 0 + 2 + 2, 'defensePoints');
+ok(g.line.over_under === 39.5 && g.line.favorite === '15', 'line');
+ok(g.injuries.length === 1 && g.injuries[0].status === 'Out', 'injuries');
+const base = { def: { pa: 22, ya: 330, sacks: 2.6, takeaways: 1.4, defTd: .16, games: 12 } };
+const weak = projectDefense({ ...base, opp: { pf: 15, ypg: 280, games: 12 } }).total;
+const avg = projectDefense({ ...base, opp: { pf: 22.5, ypg: 330, games: 12 } }).total;
+const hot = projectDefense({ ...base, opp: { pf: 31, ypg: 390, games: 12 } }).total;
+ok(weak > avg && avg > hot, `defense order ${weak} ${avg} ${hot}`);
+const it = impliedTotals({ home: 'NE', away: 'MIN', favorite: 'MIN', spread: -4.5, overUnder: 39.5 });
+ok(Math.abs(it.away - 22) < 1e-9 && Math.abs(it.home - 17.5) < 1e-9, 'implied');
+console.log(`defense vs weak/avg/hot offense: ${weak} / ${avg} / ${hot}`);
+console.log(bad ? `${bad} failed` : 'all passed'); process.exit(bad ? 1 : 0);

@@ -1,0 +1,350 @@
+{
+ "header": {
+  "id": "1",
+  "competitions": [
+   {
+    "date": "2026-12-11T01:15Z",
+    "competitors": [
+     {
+      "team": {
+       "id": "16"
+      },
+      "score": "9"
+     },
+     {
+      "team": {
+       "id": "15"
+      },
+      "score": "10"
+     }
+    ]
+   }
+  ]
+ },
+ "boxscore": {
+  "teams": [
+   {
+    "team": {
+     "id": "16",
+     "abbreviation": "NE"
+    },
+    "homeAway": "home",
+    "statistics": [
+     {
+      "name": "firstDowns",
+      "value": 15
+     },
+     {
+      "name": "thirdDownEff",
+      "displayValue": "3-13"
+     },
+     {
+      "name": "totalYards",
+      "value": 280
+     },
+     {
+      "name": "netPassingYards",
+      "value": 190
+     },
+     {
+      "name": "rushingYards",
+      "value": 90
+     },
+     {
+      "name": "turnovers",
+      "value": 1
+     },
+     {
+      "name": "possessionTime",
+      "displayValue": "28:10"
+     }
+    ]
+   },
+   {
+    "team": {
+     "id": "15",
+     "abbreviation": "MIN"
+    },
+    "homeAway": "away",
+    "statistics": [
+     {
+      "name": "firstDowns",
+      "value": 17
+     },
+     {
+      "name": "thirdDownEff",
+      "displayValue": "6-14"
+     },
+     {
+      "name": "totalYards",
+      "value": 330
+     },
+     {
+      "name": "netPassingYards",
+      "value": 240
+     },
+     {
+      "name": "rushingYards",
+      "value": 90
+     },
+     {
+      "name": "turnovers",
+      "value": 2
+     },
+     {
+      "name": "possessionTime",
+      "displayValue": "31:50"
+     }
+    ]
+   }
+  ],
+  "players": [
+   {
+    "team": {
+     "id": "16",
+     "abbreviation": "NE"
+    },
+    "statistics": [
+     {
+      "name": "passing",
+      "labels": [
+       "C/ATT",
+       "YDS",
+       "AVG",
+       "TD",
+       "INT",
+       "SACKS",
+       "QBR",
+       "RTG"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "1",
+         "displayName": "NE QB"
+        },
+        "stats": [
+         "20/32",
+         "190",
+         "5.9",
+         "1",
+         "1",
+         "3-18",
+         "40",
+         "70"
+        ]
+       }
+      ]
+     },
+     {
+      "name": "receiving",
+      "labels": [
+       "REC",
+       "YDS",
+       "AVG",
+       "TD",
+       "LONG",
+       "TGTS"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "2",
+         "displayName": "NE WR"
+        },
+        "stats": [
+         "6",
+         "80",
+         "13.3",
+         "1",
+         "30",
+         "9"
+        ]
+       }
+      ]
+     },
+     {
+      "name": "defensive",
+      "labels": [
+       "TOT",
+       "SOLO",
+       "SACKS",
+       "TFL",
+       "PD",
+       "QB HTS",
+       "TD"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "3",
+         "displayName": "NE DE"
+        },
+        "stats": [
+         "5",
+         "4",
+         "2",
+         "1",
+         "0",
+         "3",
+         "0"
+        ]
+       }
+      ]
+     },
+     {
+      "name": "fumbles",
+      "labels": [
+       "FUM",
+       "LOST",
+       "REC"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "1",
+         "displayName": "NE QB"
+        },
+        "stats": [
+         "1",
+         "0",
+         "0"
+        ]
+       }
+      ]
+     },
+     {
+      "name": "interceptions",
+      "labels": [
+       "INT",
+       "YDS",
+       "TD"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "3",
+         "displayName": "NE DE"
+        },
+        "stats": [
+         "1",
+         "10",
+         "0"
+        ]
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "team": {
+     "id": "15",
+     "abbreviation": "MIN"
+    },
+    "statistics": [
+     {
+      "name": "passing",
+      "labels": [
+       "C/ATT",
+       "YDS",
+       "AVG",
+       "TD",
+       "INT",
+       "SACKS",
+       "QBR",
+       "RTG"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "4",
+         "displayName": "MIN QB"
+        },
+        "stats": [
+         "25/38",
+         "240",
+         "6.3",
+         "1",
+         "2",
+         "1-5",
+         "50",
+         "75"
+        ]
+       }
+      ]
+     },
+     {
+      "name": "kicking",
+      "labels": [
+       "FG",
+       "PCT",
+       "LONG",
+       "XP",
+       "PTS"
+      ],
+      "athletes": [
+       {
+        "athlete": {
+         "id": "5",
+         "displayName": "MIN K"
+        },
+        "stats": [
+         "2/3",
+         "66.7",
+         "47",
+         "1/1",
+         "7"
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ },
+ "pickcenter": [
+  {
+   "provider": {
+    "name": "DraftKings"
+   },
+   "details": "MIN -4.5",
+   "spread": -4.5,
+   "overUnder": 39.5,
+   "homeTeamOdds": {
+    "teamId": "16",
+    "favorite": false
+   },
+   "awayTeamOdds": {
+    "teamId": "15",
+    "favorite": true
+   }
+  }
+ ],
+ "gameInfo": {
+  "venue": {
+   "fullName": "Gillette Stadium"
+  },
+  "weather": {
+   "temperature": 35
+  }
+ },
+ "injuries": [
+  {
+   "team": {
+    "id": "16"
+   },
+   "injuries": [
+    {
+     "athlete": {
+      "id": "9",
+      "displayName": "NE X"
+     },
+     "status": "Out",
+     "type": {
+      "description": "Knee"
+     }
+    }
+   ]
+  }
+ ]
+}

@@ -7,6 +7,7 @@ on:
     workflows:
       - Weekly data refresh
       - Live scores
+      - NFL box scores
       - ESPN drafts, trades and waivers
       - Merge scrape into data.js
       - Close out season
