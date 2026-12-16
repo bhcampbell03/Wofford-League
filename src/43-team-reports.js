@@ -437,6 +437,7 @@ function pageTeamHub(selectedId){
     </div>
     ${renderJumpNav([
       {id:'jump-th-grades', label:'Grades'},
+      {id:'jump-th-seasoncard', label:'Season Card'},
       ...(trophyCaseHtml ? [{id:'jump-th-trophies', label:'Trophy Case'}] : []),
       {id:'jump-th-timeline', label:'Rank Over Time'},
       {id:'jump-th-percentiles', label:'Percentiles'},
@@ -447,6 +448,7 @@ function pageTeamHub(selectedId){
     ])}
 
     ${gradesHtml}
+    ${seasonCardSectionHtml(id)}
     ${renderAchievementsHtml(id)}
     ${trophyCaseHtml}
     ${timelineHtml}
