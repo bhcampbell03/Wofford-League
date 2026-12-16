@@ -1,3 +1,3 @@
-# Around the Wire: 2026-12-05 to 2026-12-11
+# Around the Wire: 2026-12-07 to 2026-12-13
 
-- 32 waiver and free-agent moves; busiest was Drunk Sentinel with 10.
+- 36 waiver and free-agent moves; busiest was Drunk Sentinel with 13.
