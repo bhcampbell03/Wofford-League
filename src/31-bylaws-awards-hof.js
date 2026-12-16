@@ -144,6 +144,8 @@ function computeHallOfFame(from, to){
     p.starterSeasons = ys.filter(y=>p.seasons[y].starts>=cfg.starterSeasonMinStarts).length;
     p.titles = p.titleYears.size;
     p.ppg = p.starts ? p.pts/p.starts : 0;
+    { const b = (typeof PLAYER_BIRTHS!=='undefined' && PLAYER_BIRTHS[p.name+'|'+p.pos]) || null;
+      if(b){ const d = new Date(b+'T12:00:00'), n = new Date(); let a = n.getFullYear()-d.getFullYear(); if(n.getMonth()<d.getMonth() || (n.getMonth()===d.getMonth() && n.getDate()<d.getDate())) a--; p.age = a; } }
     p.ownerCount = p.owners.size;
     p.eligibleYear = p.lastYear + cfg.waitYears;
     p.active = p.lastYear >= lastYear;
@@ -216,12 +218,12 @@ function pageHallOfFame(){
   const inducted = new Set(H.classes.flatMap(c=>c.players)), onBallot = new Set(H.ballot);
   const status = p=> inducted.has(p) ? `<b>Class of ${p.classYear}</b>` : onBallot.has(p) ? 'On the ballot' : `Eligible ${p.eligibleYear}`;
   const row = (p,i)=>`<tr><td class="num-cell">${i!=null?i+1:""}</td><td>${nm(p)}${p.active?' <span class="note">active</span>':''}</td><td class="num-cell">${p.firstYear===p.lastYear?p.firstYear:p.firstYear+"&ndash;"+String(p.lastYear).slice(-2)}</td>
-    <td class="num-cell">${p.starterSeasons}</td><td class="num-cell">${p.starts}</td><td class="num-cell">${p.pts.toFixed(0)}</td><td class="num-cell">${p.starts?(p.pts/p.starts).toFixed(1):'&mdash;'}</td>
+    <td class="num-cell">${p.age!=null?p.age:'&mdash;'}</td><td class="num-cell">${p.starterSeasons}</td><td class="num-cell">${p.starts}</td><td class="num-cell">${p.pts.toFixed(0)}</td><td class="num-cell">${p.starts?(p.pts/p.starts).toFixed(1):'&mdash;'}</td>
     <td class="num-cell">${p.peakYear}, ${p.seasons[p.peakYear].pts.toFixed(0)} pts${p.bestRank<99?` (#${p.bestRank} ${p.pos})`:''}</td><td class="num-cell">${p.bestWeek.toFixed(1)}</td><td class="num-cell">${p.titles||'&mdash;'}</td>
     <td style="font-size:13px;min-width:200px">${hofAwardText(p)}</td><td>${status(p)}</td></tr>`;
   const sh = (k,label,cls,tip)=>`<th class="${cls||""} sortable${_hofSort.key===k?" sorted":""}"${tip?` data-tip="${tip}"`:""} onclick="hofSort('${k}')">${label}${_hofSort.key===k?(_hofSort.dir<0?" &#9660;":" &#9650;"):""}</th>`;
   const head = `<thead><tr><th class="num-cell">#</th>${sh("name","Player","")}${sh("lastYear","Seasons","num-cell","Sorts by last season played.")}
-    ${sh("starterSeasons","Starter<br>seasons","num-cell","Seasons with at least ${cfg.starterSeasonMinStarts} starts.")}${sh("starts","Starts","num-cell")}
+    ${sh("age","Age","num-cell","Age today, from public NFL birth dates.")}${sh("starterSeasons","Starter<br>seasons","num-cell","Seasons with at least ${cfg.starterSeasonMinStarts} starts.")}${sh("starts","Starts","num-cell")}
     ${sh("pts","Points","num-cell","Total points scored while in a winners-bracket or regular-season starting lineup for a league owner.")}
     ${sh("ppg","Pts per<br>start","num-cell","Points divided by starts.")}${sh("peakWar","Best<br>season","num-cell","The season with his highest WAR, with his points that year and his rank at his position.")}
     ${sh("bestWeek","Best<br>week","num-cell","Highest single-week score as a starter.")}
