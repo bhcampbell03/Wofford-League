@@ -1,8 +1,6 @@
 /* ============ RENDER: NAV ============ */
 
-// Set SHOW_ODDS to true to bring the Odds tab (and its menu, directory and search entries) back.
-const SHOW_ODDS = false;
-const PAGES = ["Home","Dashboard","Current Season","Odds","Analytics","History","Rivalries","Transactions","Franchise","Bylaws","Glossary","Playoffs","Hall of Fame"].filter(p=>SHOW_ODDS || p!=="Odds");
+const PAGES = ["Home","Dashboard","Current Season","Analytics","History","Rivalries","Transactions","Franchise","Bylaws","Glossary","Playoffs","Hall of Fame"];
 // Shorter label for the nav bar only -- the page id (routing, search index,
 // PLAYOFF_QUALIFIERS lookups, etc.) stays "Records & Awards" everywhere else.
 const NAV_LABELS = {};
@@ -17,11 +15,9 @@ let _transactionsSubTab = "Draft";
 let _heroRotateTimer = null;
 
 const NAV_ICONS = {
-  "Games": '<rect x="2" y="7" width="20" height="11" rx="5"/><path d="M7 10v5M4.5 12.5h5"/><circle cx="16" cy="11.5" r="1"/><circle cx="18.5" cy="14" r="1"/>',
   "Home": '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/>',
   "Dashboard": '<path d="M4 18a8 8 0 1116 0"/><path d="M12 18l4-6"/><circle cx="12" cy="18" r="1.5"/>',
   "Current Season": '<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18"/><path d="M8 2v4M16 2v4"/>',
-  "Odds": '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="16" cy="16" r="1.3"/><circle cx="16" cy="8" r="1.3"/><circle cx="8" cy="16" r="1.3"/>',
   "Analytics": '<path d="M4 20V10M12 20V4M20 20v-7"/>',
   "History": '<circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2"/><path d="M9 2h6"/>',
   "Rivalries": '<path d="M6 3l7 7-4 4-7-7 4-4z"/><path d="M18 21l-7-7 4-4 7 7-4 4z"/><path d="M13 10l-3 3"/>',
@@ -127,7 +123,7 @@ function renderNav(){
 const MOBILE_PRIMARY_PAGES = ["Home","Current Season","Analytics","Franchise"];
 const MOBILE_TABS = [
   {label:'Home', target:'Home', pages:['Home'], icon:'Home'},
-  {label:'Season', target:'Current Season', pages:['Dashboard','Current Season','Odds','Playoffs'], icon:'Current Season'},
+  {label:'Season', target:'Current Season', pages:['Dashboard','Current Season','Playoffs'], icon:'Current Season'},
   {label:'Analytics', target:'Analytics', pages:['Analytics'], icon:'Analytics'},
   {label:'History', target:'History', pages:['History'], icon:'History'}
 ];
@@ -229,7 +225,6 @@ function renderPage(){
   if(currentPage==="Home") app.innerHTML = pageHome();
   else if(currentPage==="Dashboard") app.innerHTML = pageDashboard();
   else if(currentPage==="Current Season") app.innerHTML = pageLiveSeason();
-  else if(currentPage==="Odds") app.innerHTML = pageOdds();
   else if(currentPage==="Analytics") app.innerHTML = pageAnalytics();
   else if(currentPage==="History") app.innerHTML = pageHistoryHub();
   else if(currentPage==="Rivalries") app.innerHTML = pageRecords();
@@ -315,13 +310,6 @@ function renderSiteMapContent(){
       {id:'jump-dash-awards', label:'Weekly Awards'}
     ]},
     {page:"Current Season", blurb:"This year's live standings, SOS, rosters, full schedule, and league leaders.", items:[]},
-    {page:"Odds", blurb:"Sportsbook-style board for the upcoming week: spreads, moneylines and totals, game and player props, season futures, and a tracker that grades every line. Display only; no bets.", items:[
-      {id:'jump-odds-lines', label:'Lines'},
-      {id:'jump-odds-futures', label:'Futures'},
-      {id:'jump-odds-props', label:'Props'},
-      {id:'jump-odds-players', label:'Player Props'},
-      {id:'jump-odds-tracker', label:'Tracker'}
-    ]},
     {page:"Analytics", blurb:"Scoring highs/lows, luck, the interactive chart selector, Stats Lab, team leaderboards, and draft value grades.", items:[
       {id:'jump-charts', label:'Charts'},
       {id:'jump-scoringluck', label:'Scoring & Luck'},
@@ -337,11 +325,11 @@ function renderSiteMapContent(){
       {id:'jump-leaderboards', label:'Leaderboards'},
       {id:'jump-statslab', label:'Stats Lab'},
       {id:'jump-finder', label:'Finder'},
-      {id:'jump-pickvalue', label:'Draft Value'},
       {id:'jump-pickrank', label:'Best/Worst All Time'},
       {id:'jump-curve', label:'Value Curve'},
       {id:'jump-skill', label:'Draft Skill'},
       {id:'jump-slots', label:'Draft Slots'},
+      {id:'jump-hitrate', label:'Hit Rate by Round'},
       {id:'jump-phase', label:'By Phase'},
       {id:'jump-position', label:'By Position'},
       {id:'jump-injury', label:'Injury Impact'},
@@ -360,7 +348,7 @@ function renderSiteMapContent(){
     {page:"Franchise", blurb:"Each franchise's full career page &mdash; grades, rank-over-time, draft history, trade history, and profile. Pick an owner from the dropdown once you're there.", items:[]},
     {page:"Bylaws", blurb:"The Wofford League constitution, article by article.", items:[]}
   ];
-  const sections = sectionsAll.filter(sec=>SHOW_ODDS || sec.page!=="Odds");
+  const sections = sectionsAll;
 
   return `
     <p class="note" style="margin-bottom:20px">Every page on the site, one click away.</p>

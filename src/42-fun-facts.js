@@ -4207,9 +4207,7 @@ function renderDraftValueHtml(){
   }
 
   return `
-    <div id="jump-pickvalue" class="section-title">${iconSvg('draft')}Draft Pick Value <span class="sub">points produced by draft slot</span></div>
-
-    <div id="jump-pickrank" class="section-title" style="margin-top:18px;">Best &amp; Worst Picks of All Time <span class="sub">position-rank jump plus points above replacement, QBs discounted</span></div>
+    <div id="jump-pickrank" class="section-title">${iconSvg('draft')}Best &amp; Worst Picks of All Time <span class="sub">position-rank jump plus points above replacement, QBs discounted</span></div>
     ${renderPickRankHtml()}
 
     <div id="jump-curve" class="section-title" style="margin-top:18px;">League-Wide Draft Value Curve <span class="sub">average value by pick number</span></div>
@@ -4233,6 +4231,9 @@ function renderDraftValueHtml(){
 
     <div id="jump-slots" class="section-title" style="margin-top:18px;">Draft Slot History <span class="sub">who picked where, and how it went</span></div>
     ${renderDraftSlotHistoryHtml()}
+
+    <div id="jump-hitrate" class="section-title" style="margin-top:18px;">Hit Rate by Round <span class="sub">how often a pick finished top 12, 24 or 36 at his position</span></div>
+    ${hitRateHtml()}
 
     <div id="jump-phase" class="section-title" style="margin-top:18px;">Value by Draft Phase <span class="sub">avg. PPG above/below baseline</span></div>
     <div class="grid cols-3">

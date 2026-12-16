@@ -181,3 +181,40 @@ function extrasSectionsHtml2(){
   return sec('jump-waiver','Waiver Pickup Value','points each claim produced against the player cut') + sec('jump-draftgrade','Draft Grade vs Finish','does a good draft show up in the standings');
 }
 Object.assign(MODEL_MOUNTS, {'jump-waiver':mountWaiver, 'jump-draftgrade':body=>{ body.innerHTML = draftGradeHtml(); }});
+
+// ---- Hit rate by round: how often a pick in each round finished in the top 12, 24 or 36 at his position ----
+let _hrTier = 12;
+function hitRateRows(){
+  const rows = [];
+  draftValueYears().forEach(y=>{
+    const pts = adpSeasonPoints(y), lists = {}, finish = {};
+    Object.keys(pts).forEach(k=>{ const o = pts[k]; (lists[o.pos] = lists[o.pos] || []).push(o); });
+    Object.keys(lists).forEach(ps=>lists[ps].sort((a,b)=>b.pts-a.pts).forEach((o,i)=>{ finish[_exNorm(o.name)+'|'+o.pos] = i+1; }));
+    DRAFTS[y].picks.forEach(p=>{
+      if(p.position==='D/ST' || p.position==='K') return;
+      const fr = finish[_exNorm(p.player)+'|'+p.position];
+      rows.push({year:y, round:p.round, pos:p.position, fin: fr || 999});   // a drafted player who never appears in a lineup log counts as a miss
+    });
+  });
+  return rows;
+}
+function hitRateBodyHtml(){
+  const rows = hitRateRows(), T = _hrTier, POS = ['QB','RB','WR','TE'];
+  if(!rows.length) return '<p class="note">No completed drafts with weekly scoring are on file.</p>';
+  const rounds = [...new Set(rows.map(r=>r.round))].sort((a,b)=>a-b);
+  const pct = (n,d)=>d ? Math.round(100*n/d)+'%' : '<span class="note">&ndash;</span>';
+  const shade = (n,d)=>{ if(!d) return ''; const v = n/d; return ` style="background:rgba(176,138,60,${(v*0.5).toFixed(2)})"`; };
+  const body = rounds.map(r=>{
+    const all = rows.filter(x=>x.round===r), hit = x=>x.fin<=T;
+    const cells = POS.map(ps=>{ const g = all.filter(x=>x.pos===ps), h = g.filter(hit).length;
+      return `<td class="num-cell"${shade(h,g.length)} title="${h} of ${g.length}">${g.length?pct(h,g.length)+' <span class="note">('+g.length+')</span>':'<span class="note">&ndash;</span>'}</td>`; }).join('');
+    const h12 = all.filter(x=>x.fin<=12).length, h24 = all.filter(x=>x.fin<=24).length, h36 = all.filter(x=>x.fin<=36).length;
+    return `<tr><td class="num-cell"><b>${r}</b></td><td class="num-cell">${all.length}</td><td class="num-cell">${pct(h12,all.length)}</td><td class="num-cell">${pct(h24,all.length)}</td><td class="num-cell">${pct(h36,all.length)}</td>${cells}</tr>`;
+  }).join('');
+  return `<div class="table-wrap"><table class="table-compact"><thead><tr><th class="num-cell">Round</th><th class="num-cell">Picks</th><th class="num-cell">Top 12</th><th class="num-cell">Top 24</th><th class="num-cell">Top 36</th>${POS.map(p=>`<th class="num-cell" title="Share of ${p} picks in this round that finished top ${T} at ${p}">${p} top ${T}</th>`).join('')}</tr></thead><tbody>${body}</tbody></table></div>
+    <p class="note">${rows.length} picks across ${draftValueYears().join(', ')}. Finish is the player's rank at his position by total points while on any league roster; the position columns use the tier you pick above, with the number of picks in parentheses.</p>`;
+}
+function hrSetTier(t){ _hrTier = t; const el = document.getElementById('hrBody'); if(el) el.innerHTML = hitRateBodyHtml(); document.querySelectorAll('[data-hrtier]').forEach(b=>b.classList.toggle('active', +b.dataset.hrtier===t)); }
+function hitRateHtml(){
+  return `<div class="chart-toolbar" style="margin-bottom:8px"><span class="note" style="margin:0">Position columns show</span>${[12,24,36].map(t=>`<button type="button" class="toggle-btn${t===_hrTier?' active':''}" data-hrtier="${t}" onclick="hrSetTier(${t})">Top ${t}</button>`).join('')}</div><div id="hrBody">${hitRateBodyHtml()}</div>`;
+}

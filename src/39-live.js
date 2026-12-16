@@ -123,22 +123,9 @@ function playoffTopBracketHtml(year){
     return `<div class="tr"><span class="sd">${seed}</span>${teamIcon(id,40)}<div><div class="nm">${currentTeamName(id)}</div><div class="rc">${rec[id].w}-${rec[id].l}${note||''}</div></div><span class="od" title="Playoff odds">${livePctText(odds[id]||0)}</span></div>`; };
   const tbd = t=>`<div class="tr"><span class="tbd">${t}</span></div>`;
   const bx = (x,y,h)=>`<div class="bx" style="left:${x}px;top:${y}px">${h}</div>`;
-  const join = (x1,y1,x2,y2)=>`<path d="M${x1} ${y1}H${(x1+x2)/2}V${y2}H${x2}" fill="none" style="stroke:var(--gold)" stroke-width="2"/>`;
   const first = Math.max(...(FULL_SCHEDULE[year]||[]).filter(w=>!w.playoff).map(w=>w.w))+1;
-  const rounds = ['First Round','Semifinals','Championship'].map((t,i)=>`<div class="rh" style="left:${i*375}px"><b>${t}</b><span>Week ${first+i}</span></div>`).join('');
-  return head + `<style>
-    .bk-wrap{overflow-x:auto;padding-bottom:8px}.bk{position:relative;width:1080px;height:760px;margin:0 auto;zoom:.74}.bk svg.l{position:absolute;inset:0}
-    .bk .bx{position:absolute;width:330px;background:linear-gradient(#fff,var(--panel2));border:1px solid var(--line);border-top:4px solid var(--gold);box-shadow:0 3px 10px rgba(0,0,0,.08)}
-    .bk .tr{height:66px;display:flex;align-items:center;gap:10px;padding:0 14px;border-top:1px solid var(--line)}.bk .tr:first-child{border-top:0}
-    .bk .sd{width:12px;font:700 14px var(--f-body);color:var(--gold-deep)}.bk .nm{font:italic 700 16px var(--f-title);line-height:1.2;white-space:nowrap}
-    .bk .rc{font-size:12px;color:#6B6B6B}.bk .od{margin-left:auto;font:700 18px var(--f-body);color:var(--gold)}.bk .tbd{font-size:14px;color:#6B6B6B;padding-left:22px}
-    .bk .rh{position:absolute;top:0;width:330px;text-align:center}.bk .rh b{display:block;font:italic 700 24px var(--f-title);color:var(--gold-deep)}
-    .bk .rh span{font:700 11px var(--f-body);letter-spacing:.14em;color:var(--gold);text-transform:uppercase}</style>
-  <div class="bk-wrap"><div class="bk">
-    <svg class="l" width="1080" height="760">${join(330,103,375,183)}${join(330,236,375,249)}${join(330,446,375,561)}${join(330,686,375,627)}${join(705,216,750,395)}${join(705,594,750,461)}</svg>
-    ${rounds}
+  return head + bracketFrame(first, `
     ${bx(0,68,row(1,' · first-round bye'))}${bx(0,168,row(4)+row(5))}${bx(0,378,row(2)+row(7))}${bx(0,618,row(3)+row(6))}
     ${bx(375,148,row(1)+tbd('Winner of 4 vs 5'))}${bx(375,526,tbd('Winner of 2 vs 7')+tbd('Winner of 3 vs 6'))}
-    ${bx(750,360,tbd('Semifinal winner, top half')+tbd('Semifinal winner, bottom half'))}
-  </div></div>` + (L ? liveOddsPanelHtml(year) : '');
+    ${bx(750,360,tbd('Semifinal winner, top half')+tbd('Semifinal winner, bottom half'))}`) + (L ? liveOddsPanelHtml(year) : '');
 }

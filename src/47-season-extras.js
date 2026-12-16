@@ -162,13 +162,17 @@ function motionBracketHtml(year, q){
   const semi = (p, a, b)=> p ? box(375, a, p) : `<div class="bx" style="left:375px;top:${a}px">${tbd(b[0])}${tbd(b[1])}</div>`;
   const fin = (s1&&s2&&w(s1)&&w(s2)) ? pair(w(s1), w(s2), 2) : null;
   const champ = fin && w(fin);
-  const join = (x1,y1,x2,y2)=>`<path d="M${x1} ${y1}H${(x1+x2)/2}V${y2}H${x2}" fill="none" style="stroke:var(--gold)" stroke-width="2"/>`;
-  const rounds = ['First Round','Semifinals','Championship'].map((t,i)=>`<div class="rh" style="left:${i*375}px"><b>${t}</b><span>Week ${first+i}</span></div>`).join('');
-  return `${bracketCss()}<div class="bk-wrap"><div class="bk"><svg class="l" width="1080" height="760">${join(330,103,375,183)}${join(330,236,375,249)}${join(330,446,375,561)}${join(330,686,375,627)}${join(705,216,750,395)}${join(705,594,750,461)}</svg>
-    ${rounds}${bye}${box(0,168,p45)}${box(0,378,p27)}${box(0,618,p36)}
+  return bracketFrame(first, `${bye}${box(0,168,p45)}${box(0,378,p27)}${box(0,618,p36)}
     ${semi(s1,148,['Seed 1','Winner of 4 vs 5'])}${semi(s2,526,['Winner of 2 vs 7','Winner of 3 vs 6'])}
     ${fin ? box(750,360,fin) : `<div class="bx" style="left:750px;top:360px">${tbd('Semifinal winner, top half')}${tbd('Semifinal winner, bottom half')}</div>`}
-    ${champ?`<div style="position:absolute;left:750px;top:610px;width:330px;text-align:center;font:italic 700 22px var(--f-title);color:var(--gold-deep)">Champion: ${currentTeamName(champ)}</div>`:''}</div></div>`;
+    ${champ?`<div style="position:absolute;left:750px;top:610px;width:330px;text-align:center;font:italic 700 22px var(--f-title);color:var(--gold-deep)">Champion: ${currentTeamName(champ)}</div>`:''}`);
+}
+// One frame for every 7-team bracket on the site (Playoffs page, projected and in motion): the
+// stylesheet, connector lines, and round headers. Callers pass only the boxes.
+function bracketFrame(first, boxes){
+  const join = (x1,y1,x2,y2)=>`<path d="M${x1} ${y1}H${(x1+x2)/2}V${y2}H${x2}" fill="none" style="stroke:var(--gold)" stroke-width="2"/>`;
+  const rounds = ['First Round','Semifinals','Championship'].map((t,i)=>`<div class="rh" style="left:${i*375}px"><b>${t}</b><span>Week ${first+i}</span></div>`).join('');
+  return `${bracketCss()}<div class="bk-wrap"><div class="bk"><svg class="l" width="1080" height="760">${join(330,103,375,183)}${join(330,236,375,249)}${join(330,446,375,561)}${join(330,686,375,627)}${join(705,216,750,395)}${join(705,594,750,461)}</svg>${rounds}${boxes}</div></div>`;
 }
 function bracketCss(){ return `<style>
     .bk-wrap{overflow-x:auto;padding-bottom:8px}.bk{position:relative;width:1080px;height:760px;margin:0 auto;zoom:.74}.bk svg.l{position:absolute;inset:0}

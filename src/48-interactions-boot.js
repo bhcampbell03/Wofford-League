@@ -690,7 +690,6 @@ function attachPageHandlers(){
     setTimeout(()=>fillChampionshipOdds(+standingsBody.dataset.year), 30);
   }
 
-  if(currentPage==="Odds") fillOddsSims();
 
   const scenarioWrap = document.getElementById('scenarioWrap');
   if(scenarioWrap && standingsBody && /Working out/.test(scenarioWrap.textContent)){
@@ -1036,15 +1035,10 @@ const FEATURE_INDEX = [
   {label:"Team Leaderboards", page:"Analytics", keywords:["leaderboard","rank teams","by season","career stats","compare teams"]},
   {label:"League Leaders by Position", page:"History", subTab:"Records & Awards", keywords:["league leaders","top scorer","best qb","best rb","best wr","best te","season totals"]},
   {label:"Draft Order & Board", page:"Transactions", subTab:"Draft", keywords:["draft","pick"]},
-  {label:"Games", page:"Games", keywords:["games","trivia","higher or lower","start sit","guess the owner","blind ranking","bracket challenge","arcade","field goal","kicker","mini game"]},
   {label:"Draft Pick Value", page:"Analytics", keywords:["draft grade","steal rate","bust rate","value curve","hit rate"]},
   {label:"Trades", page:"Transactions", subTab:"Trades", keywords:["trade","traded"]},
   {label:"Trade Leaderboard", page:"Transactions", subTab:"Trades", keywords:["best trade","worst trade","trade margin","trade winner"]},
   {label:"Franchise", page:"Franchise", keywords:["manager grade","team grade","draft grade","team report","career record","photo","blurb","bio","map","location","where teams are","franchise","rank over time","draft history","trade history"]},
-  {label:"Odds: Spreads, Moneylines & Totals", page:"Odds", keywords:["odds","spread","moneyline","over under","total","betting","line","favorite","underdog"]},
-  {label:"Props", page:"Odds", keywords:["prop","highest scoring team","lowest scoring team","closest game","blowout","highest scoring player"]},
-  {label:"Futures", page:"Odds", keywords:["futures","title odds","win the league","last place odds","win total","playoff odds"]},
-  {label:"Line Tracker", page:"Odds", keywords:["tracker","against the spread","ats","line accuracy"]},
   {label:"Current Season Standings", page:"Current Season", keywords:["live standings","record","this year","sos","strength of schedule"]},
   {label:"Team Rosters", page:"Current Season", keywords:["roster","who's on the team","starters","bench","lineup"]},
   {label:"Season Schedule", page:"Current Season", keywords:["schedule","upcoming","who do i play next","remaining games","matchups"]},
@@ -1054,7 +1048,6 @@ const FEATURE_INDEX = [
   {label:"Weekly Report", page:"History", keywords:["best performer","worst performer","luckiest","unluckiest","standings swing"]},
   {label:"Box Scores", page:"History", keywords:["box score","top scorers","game detail"]},
 ];
-if(!SHOW_ODDS){ for(let i=FEATURE_INDEX.length-1;i>=0;i--) if(FEATURE_INDEX[i].page==="Odds") FEATURE_INDEX.splice(i,1); }
 
 function setupSearch(){
   const input = document.getElementById("teamSearch");
@@ -1233,8 +1226,8 @@ function renderMobileChips(){
   const el = document.getElementById('mChips'); if(!el) return;
   let html = '';
   if(_isPhone()){
-    if(['Dashboard','Current Season','Odds','Playoffs'].includes(currentPage)){
-      const items = [['Dashboard','Dashboard'],['Current Season','Current Season'],...(typeof SHOW_ODDS!=="undefined"&&SHOW_ODDS?[['Odds','Odds']]:[]),['Playoffs','Playoffs']];
+    if(['Dashboard','Current Season','Playoffs'].includes(currentPage)){
+      const items = [['Dashboard','Dashboard'],['Current Season','Current Season'],['Playoffs','Playoffs']];
       html = items.map(([pg,l])=>`<button type="button" class="m-chip${pg===currentPage?' on':''}" data-mpage="${pg}">${l}</button>`).join('');
     } else if(currentPage==='Analytics' && typeof AH_FEATURES!=="undefined"){
       const open = window.AH && window.AH.open;
@@ -1359,8 +1352,8 @@ const AH_FEATURES = [
   {key:'boards',  icon:'power',    title:'Leaderboards',      blurb:'Rank all twelve teams on any stat. Scope it to one season, a range of years or the full career.',                          years:true,  secs:[['jump-leaderboards','Leaderboards']]},
   {key:'lab',     icon:'chart',    title:'Stats Lab',         blurb:'A chart builder. Pick teams, pick a stat, pick how it is drawn, and compare trends the other pages do not show.',                           years:true,  secs:[['jump-statslab','Stats Lab']]},
   {key:'finder',  icon:'target',   title:'Finder',            blurb:'A search tool for league history. Filter every game, streak or trade by team, year, score or margin.',                             years:false, secs:[['jump-finder','Finder']]},
-  {key:'draft',   icon:'draft',    title:'Draft Value',       blurb:'How well the league drafts: pick value by slot, best and worst picks, draft skill by team, draft slot history, and a report for every team.', years:false,
-     secs:[['jump-pickvalue','Pick Value'],['jump-pickrank','Best & Worst All Time'],['jump-curve','Value Curve'],['jump-skill','Draft Skill'],['jump-slots','Draft Slots'],['jump-phase','By Phase'],['jump-position','By Position'],['jump-adpvalue','ADP vs Finish'],['jump-draftgrade','Draft Grade vs Finish'],['jump-bestworst','Best & Worst Picks'],['jump-teamreports','Team Reports']]},
+  {key:'draft',   icon:'draft',    title:'Draft Value',       blurb:'How well the league drafts: best and worst picks, draft skill by team, draft slot history, and a report for every team.', years:false,
+     secs:[['jump-pickrank','Best & Worst All Time'],['jump-curve','Value Curve'],['jump-skill','Draft Skill'],['jump-slots','Draft Slots'],['jump-hitrate','Hit Rate by Round'],['jump-phase','By Phase'],['jump-position','By Position'],['jump-adpvalue','ADP vs Finish'],['jump-draftgrade','Draft Grade vs Finish'],['jump-bestworst','Best & Worst Picks'],['jump-teamreports','Team Reports']]},
   {key:'injury',  icon:'bench',    title:'Injury Impact',     blurb:'The points each team lost to missed games, and which teams were hurt most by injuries.',                                                 years:false, secs:[['jump-injury','Injury Impact']]},
   {key:'odds',    icon:'odds',     title:'Playoff Odds by Start', blurb:'Enter a record after any number of weeks, like 1-0 or 0-2, and see how often teams that started that way made the playoffs.',               years:false, secs:[['jump-oddscalc','Playoff Odds by Start']]},
   {key:'whatif',  icon:'trade',    title:'Schedule What-If',  blurb:'Replay a season on any other team\'s schedule and see which records came from the schedule and which from the team.', years:false, secs:[['jump-whatif','Schedule What-If']]},
@@ -1375,6 +1368,17 @@ const AH_FEATURES = [
   {key:'ros',     icon:'timeline', title:'Rest of Season',    blurb:"Byes and opponents, with the betting line, for every player on a team's roster through week 18, with the fantasy playoff weeks marked.", years:false, secs:[['jump-ros','Rest of Season']]},
   {key:'proj',    icon:'target',   title:'Projections',       blurb:"How each lineup scored against ESPN's projection, with the biggest single-game beats and misses of the season.", years:false, secs:[['jump-cs-proj','Projection Accuracy'],['jump-cs-beaters','Projection Beaters']]}
 ];
+// Hub tiles are shown under these headings (lab and finder stay hidden). Order here is the display order.
+const AH_GROUPS = [
+  {name:'Scoring & Results', keys:['charts','scoring','boards','halves','injury','health']},
+  {name:'Luck & Schedule',   keys:['luck','swing','beats','luckgames','whatif','odds']},
+  {name:'Players & Sources', keys:['war','pfinder','pointsfrom']},
+  {name:'Draft & Waivers',   keys:['draft','slotcurve','waiver']},
+  {name:'Projections',       keys:['model','proj','ros']}
+];
+{ const rank = k=>{ const i = AH_GROUPS.findIndex(g=>g.keys.includes(k)); return i<0 ? 99 : i*100+AH_GROUPS[i].keys.indexOf(k); };
+  AH_FEATURES.sort((a,b)=>rank(a.key)-rank(b.key)); }
+
 const AH_ABOUT = {
   swing:{text:"Measures the opponents you drew, not your own scores. Each week your score is held against the average of the other eleven teams' scores, and Swing is your actual wins minus the wins you would have had against that average opponent. Positive means the schedule gave you wins."},
   beats:{text:"Tough Beats counts losses as the model's favorite, using the projected lineup and win probability from before each game. Closest Finishes lists the smallest margins by week, by season and all time."},
@@ -1399,11 +1403,11 @@ const AH_ABOUT = {
 const AH_SUB_ABOUT = {
   'jump-draftgrade':"Ranks each team's draft by the average Jump of its picks and sets it against the regular-season finish, with a rank correlation for each season.",
   'jump-adpvalue':"Each pick set against FantasyPros ADP and the season that followed. Jump is the player's position rank in ADP minus his position rank in total points, so a positive number means he beat the room's expectation.",
-  'jump-pickvalue':"Points produced by draft slot: what an average pick at each position in the draft has returned.",
   'jump-pickrank':"The best and worst individual picks ever made, ranked by how far a player's position rank jumped, plus points above replacement. Quarterbacks are discounted because they score more than other positions.",
   'jump-curve':"The league-wide value curve: average value by pick number, which shows how fast value falls off between early and late picks.",
   'jump-skill':"Draft skill by team: value gained compared with where the team picked, so a good pick from a bad slot counts for more.",
   'jump-slots':"Draft Slot History: for every first-round slot, who held it each year, the pick they made, and where that team finished. The right-hand column averages the finish of everyone who held the slot.",
+  'jump-hitrate':"How often a pick in each round finished in the top 12, 24 or 36 at his position, pooled across every completed draft, with a position split for the tier you choose.",
   'jump-phase':"Value by draft phase: average points per game above or below baseline for early, middle and late rounds, per team.",
   'jump-position':"Value by position: average points per game above or below baseline for QBs, RBs, WRs, TEs and kickers, per team.",
   'jump-bestworst':"The league's single best and single worst pick, with the player and the details of the pick.",
@@ -1441,8 +1445,8 @@ function analyticsHubInit(app){
   if(nav) nav.classList.add('ah-nav');
   const hub = document.createElement('div'); hub.className='ah-hub';
   hub.innerHTML = `<div class="section-title">${iconSvg('chart')}Analytics <span class="sub">pick a feature to open it</span></div>
-    <div class="ah-grid" style="--ahr:${Math.ceil(AH_FEATURES.length/4)}">${AH_FEATURES.map(f=>`<button type="button" class="ah-tile" data-ah="${f.key}">
-      <span class="ah-ic">${iconSvg(f.icon,22)}</span><span class="ah-t">${f.title}</span><span class="ah-b">${f.blurb}</span>${f.secs.length>1?`<span class="ah-n">${f.secs.length} views</span>`:''}</button>`).join('')}</div>`;
+    ${AH_GROUPS.map(g=>`<div class="ah-group"><h3 class="ah-gh">${g.name}</h3><div class="ah-grid">${g.keys.map(k=>AH_FEATURES.find(x=>x.key===k)).filter(Boolean).map(f=>`<button type="button" class="ah-tile" data-ah="${f.key}">
+      <span class="ah-ic">${iconSvg(f.icon,22)}</span><span class="ah-t">${f.title}</span><span class="ah-b">${f.blurb}</span>${f.secs.length>1?`<span class="ah-n">${f.secs.length} views</span>`:''}</button>`).join('')}</div></div>`).join('')}`;
   const bar = document.createElement('div'); bar.className='ah-bar'; bar.hidden = true;
   const firstWrap = wraps[startIds[0]];
   firstWrap.parentNode.insertBefore(hub, firstWrap);
@@ -1486,9 +1490,7 @@ function analyticsHubInit(app){
     if(e.target.closest('.ah-back')){ show(null); window.scrollTo(0,0); return; }
     const c = e.target.closest('[data-sub]'); if(c) show(window.AH.open, c.dataset.sub);
   });
-  function fitAhHub(){ const h = document.querySelector('.ah-hub'); if(!h || h.hidden) return; if(window.innerWidth<=900){ h.style.height=''; return; }
-    const top = h.getBoundingClientRect().top + window.scrollY, f2 = document.querySelector('footer');
-    h.style.height = Math.max(window.innerHeight - top - (f2?f2.offsetHeight:0) - 18, 420) + 'px'; }
+  function fitAhHub(){ const h = document.querySelector('.ah-hub'); if(h) h.style.height = ''; }   // grouped hub takes its natural height
   window.addEventListener('resize', fitAhHub);
   window.analyticsHubShow = show;
   function pickedYears(){

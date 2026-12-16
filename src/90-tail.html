@@ -5,9 +5,9 @@
   function slug(s){ return String(s).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); }
   function icon(p){ return '<svg class="nav-icon" viewBox="0 0 24 24">'+((typeof NAV_ICONS!=='undefined'&&NAV_ICONS[p])||'')+'</svg>'; }
   function label(p){ return NAV_LABELS[p]||p; }
-  var GROUPS=[{l:'Home',p:['Home']},{l:'Season',p:['Current Season','Dashboard','Playoffs','Odds']},{l:'Teams',p:['Franchise','Transactions']},{l:'Analytics',p:['Analytics','Rivalries']},{l:'History',p:['History']}];
+  var GROUPS=[{l:'Home',p:['Home']},{l:'Season',p:['Current Season','Dashboard','Playoffs']},{l:'Teams',p:['Franchise','Transactions']},{l:'Analytics',p:['Analytics','Rivalries']},{l:'History',p:['History']}];
   GROUPS.forEach(function(g){ g.p=g.p.filter(function(p){ return PAGES.indexOf(p)>=0 && (p!=='Playoffs' || playoffPageVisible()); }); });
-  var DESC={'Home':'Trophies, banners and podiums','Current Season':'Standings, power rankings, rosters, schedule','Dashboard':'League KPIs, featured game, charts','Odds':'Lines, props and futures (display only)','Franchise':'One-team deep dives','Transactions':'Draft history and trades','Analytics':'Charts, stats lab, finder, draft value','History':'Timeline, records and awards','Rivalries':'Head-to-head records and network','Bylaws':'The league constitution','Games':'Trivia, higher or lower, arcade'};
+  var DESC={'Home':'Trophies, banners and podiums','Current Season':'Standings, power rankings, rosters, schedule','Dashboard':'League KPIs, featured game, charts','Franchise':'One-team deep dives','Transactions':'Draft history and trades','Analytics':'Charts, stats lab, finder, draft value','History':'Timeline, records and awards','Rivalries':'Head-to-head records and network','Bylaws':'The league constitution','Games':'Trivia, higher or lower, arcade'};
   function gIdx(p){ for(var i=0;i<GROUPS.length;i++) if(GROUPS[i].p.indexOf(p)>=0) return i; return -1; }
   function go(p){ currentPage=p; if(p==='Franchise') _hubOwnerId=null; renderNav(); renderPage(); window.scrollTo(0,0); }
   function wire(root){ root.querySelectorAll('button[data-page]').forEach(function(b){ b.addEventListener('click',function(e){ e.stopPropagation(); go(b.dataset.page); }); }); }
@@ -46,46 +46,10 @@
   }
   if(!window.__stoneClose){ window.__stoneClose=1; document.addEventListener('click',function(){ document.querySelectorAll('.gn-grp.open').forEach(function(o){o.classList.remove('open');}); }); }
 
-  /* ---------- dusty: merged views, pages stacked into one scroll ---------- */
-  var STACKS={'Home':['Dashboard'],'Current Season':['Odds'],'Analytics':['Rivalries']};
-  var TAG={'Dashboard':'Dashboard','Odds':'Odds & Lines','Rivalries':'Rivalries'};
-  var SECOND={}; Object.keys(STACKS).forEach(function(l){ STACKS[l].forEach(function(p){ SECOND[p]=l; }); });
-  function setupDusty(){
-    var O={'Home':pageHome,'Dashboard':pageDashboard,'Current Season':pageLiveSeason,'Odds':pageOdds,'Analytics':pageAnalytics,'Rivalries':pageRecords,'Transactions':pageTransactions};
-    function stacked(lead){ return function(){ var h=O[lead](); STACKS[lead].forEach(function(p){ h+='<section class="stack-part" id="stack-'+slug(p)+'" data-tag="'+TAG[p]+'"><div class="stack-tag">'+TAG[p]+'</div>'+O[p]()+'</section>'; }); return h; }; }
-    pageHome=stacked('Home'); pageLiveSeason=stacked('Current Season'); pageAnalytics=stacked('Analytics');
-    PAGES.splice(0,PAGES.length,'Home','Current Season','Franchise','Transactions','Analytics','History','Bylaws','Games');
-    NAV_LABELS['Home']='Overview'; NAV_LABELS['Current Season']='Season'; NAV_LABELS['Transactions']='Deals'; NAV_LABELS['Analytics']='Insights'; NAV_LABELS['History']='Archive'; NAV_LABELS['Games']='Games';
-    MOBILE_PRIMARY_PAGES.splice(0,MOBILE_PRIMARY_PAGES.length,'Home','Current Season','Franchise','Analytics');
-    var _rp=renderPage, pending=null;
-    renderPage=function(){
-      if(SECOND[currentPage]){ pending='stack-'+slug(currentPage); currentPage=SECOND[currentPage]; }
-      _rp();
-      var app=document.getElementById('app'), nav=app.querySelector('.jump-nav'), parts=app.querySelectorAll('.stack-part');
-      app.querySelectorAll('.stack-part .jump-nav').forEach(function(n){ n.remove(); });
-      parts.forEach(function(sp){ if(nav) nav.insertAdjacentHTML('beforeend','<a href="#'+sp.id+'">'+sp.getAttribute('data-tag')+' ▸</a>'); });
-      try{ if(app.querySelector('#stack-odds')&&typeof fillOddsSims==='function'){ var cp=currentPage; currentPage='Odds'; fillOddsSims(); setTimeout(function(){ currentPage=cp; },120); } }catch(e){}
-      try{ if(app.querySelector('#stack-rivalries')&&typeof setupRivalryNetworkClicks==='function') setupRivalryNetworkClicks(); }catch(e){}
-      if(pending){ var t=document.getElementById(pending); pending=null; if(t) setTimeout(function(){ t.scrollIntoView({block:'start'}); },60); }
-    };
-  }
-
-  /* ---------- plum: matchday-first ordering and landing page ---------- */
-  function setupPlum(){
-    PAGES.splice(0,PAGES.length,'Current Season','Odds','Dashboard','Franchise','Transactions','Analytics','Rivalries','History','Bylaws','Glossary','Home'); if(playoffPageVisible()) PAGES.splice(3,0,'Playoffs');
-    NAV_LABELS['Current Season']='Season'; NAV_LABELS['Odds']='Lines'; NAV_LABELS['Dashboard']='Scoreboard'; NAV_LABELS['Franchise']='Teams'; NAV_LABELS['Transactions']='Trades'; NAV_LABELS['Analytics']='Insights'; NAV_LABELS['Home']='Trophy Room';
-    MOBILE_PRIMARY_PAGES.splice(0,MOBILE_PRIMARY_PAGES.length,'Current Season','Odds','Franchise','Analytics');
-  }
-
   if(theme==='sage') renderNav=navSage;
   if(theme==='gridiron') renderNav=navGridiron;
   if(theme==='linen') renderNav=navLinen;
   if(theme==='stone') renderNav=navStone;
-  if(theme==='dusty') setupDusty();
-  if(theme==='plum') setupPlum();
-  var ih=window.__initHash||''; 
-  if(theme==='plum' && (ih===''||ih==='#/home'||ih==='#')) currentPage='Current Season';
-  if(theme==='dusty' && SECOND[currentPage]) currentPage=SECOND[currentPage];
   renderNav(); renderPage();
 })();
 

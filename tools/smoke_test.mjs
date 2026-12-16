@@ -6,13 +6,13 @@ import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 
-const ROUTES = ['home', 'dashboard', 'current-season', 'odds', 'analytics', 'history', 'history/records-and-awards',
-  'history/season-awards', 'history/hall-of-fame', 'history/season-race', 'rivalries', 'transactions/trades',
-  'transactions/draft', 'transactions/waivers', 'franchise', 'franchise/bc', 'bylaws', 'glossary', 'playoffs', 'almanac'];
+const ROUTES = ['home', 'dashboard', 'current-season', 'analytics', 'history', 'history/records-and-awards',
+  'history/season-awards', 'hall-of-fame', 'history/season-race', 'rivalries', 'transactions/trades',
+  'transactions/draft', 'transactions/waivers', 'franchise', 'franchise/bc', 'bylaws', 'glossary', 'playoffs'];
 const URL = pathToFileURL(resolve('index.html')).href + '?skin=off';
 const problems = [];
 
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 for (const vp of [{ width: 1440, height: 900, tag: 'desktop' }, { width: 390, height: 800, tag: 'phone' }]) {
   const page = await browser.newPage({ viewport: { width: vp.width, height: vp.height } });
   page.on('pageerror', e => problems.push(`${vp.tag}: script error: ${e.message}`));

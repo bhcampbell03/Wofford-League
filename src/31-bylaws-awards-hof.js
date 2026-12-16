@@ -173,6 +173,22 @@ function computeHallOfFame(from, to){
   const future = list.filter(p=>p.eligibleYear>lastYear).sort((a,b)=>b.score-a.score);
   return (_hofCache[ckey] = {list, classes, ballot, future, base, lastYear, from, to});
 }
+// Hall Watch: where each candidate stands against the two bars (score and starter seasons), and what his score
+// would be at the minimum number of starter seasons if he keeps adding points, WAR and years at his current rate.
+function hofWatchRows(H){
+  const cfg = HOF_CFG, w = cfg.weights, cap = x=>Math.min(1.5, Math.max(0, x));
+  return H.list.filter(p=>p.active || p.eligibleYear>H.lastYear).map(p=>{
+    const b = H.base[p.pos], yrs = Math.max(1, p.starterSeasons), f = Math.max(1, cfg.minSeasons/yrs);
+    const pace = 100*(w.points*cap(p.pts*f/b.pts) + w.war*cap(p.war*f/b.war) + w.titles*cap(p.titles/b.titles) + w.longevity*cap(Math.max(p.starterSeasons,cfg.minSeasons)/b.longevity));
+    const needYrs = Math.max(0, cfg.minSeasons-p.starterSeasons), gap = Math.max(0, cfg.minScore-p.score);
+    let status;
+    if(p.qualifies) status = 'Clears both bars';
+    else if(needYrs && pace>=cfg.minScore) status = `${needYrs} more starter season${needYrs===1?'':'s'}; pace clears ${cfg.minScore}`;
+    else if(needYrs) status = `${needYrs} more starter season${needYrs===1?'':'s'}; pace ${pace.toFixed(0)}`;
+    else status = `${gap.toFixed(0)} points short`;
+    return {p, pace, needYrs, gap, status, earliest: Math.max(p.eligibleYear, H.lastYear+1)};
+  }).filter(r=>r.p.qualifies || (r.p.starterSeasons>=2 && r.pace>=cfg.minScore*0.6)).sort((a,b)=>b.pace-a.pace);
+}
 function pageHallOfFame(){
   if(_hofPlayer) return playerPageHtml(_hofPlayer);
   const H = computeHallOfFame(_hofFrom, _hofTo), cfg = HOF_CFG;
@@ -192,12 +208,15 @@ function pageHallOfFame(){
     ${sh("score","Score","num-cell","Hall score: points ${cfg.weights.points*100}%, total WAR ${cfg.weights.war*100}%, titles ${cfg.weights.titles*100}%, longevity ${cfg.weights.longevity*100}%, each measured against the 3rd-best player at the same position.")}</tr></thead>`;
   const sortArr = arr=>{ const k = _hofSort.key; if(!k) return arr; const d = _hofSort.dir; return arr.slice().sort((a,b)=> typeof a[k]==="string" ? d*a[k].localeCompare(b[k]) : d*((a[k]||0)-(b[k]||0))); };
   const table = (arr,numbered)=>`<div class="table-wrap"><table class="table-compact hof-table">${head}<tbody>${sortArr(arr).map((p,i)=>row(p,numbered?i:null)).join("")}</tbody></table></div>`;
-  const tabs = [["awards","Player Awards"],["classes","Inducted"],["ballot","On the Ballot"],["future","Not Yet Eligible"]];
+  const tabs = [["awards","Player Awards"],["classes","Inducted"],["ballot","On the Ballot"],["watch","Hall Watch"],["future","Not Yet Eligible"]];
   const body = _hofView==="awards" ? `<div id="paWrap">${playerAwardsHtml()}</div>${(setTimeout(paAfterRender,0),'')}`
     : _hofView==="classes"
     ? (H.classes.length ? H.classes.slice().reverse().map(c=>`<div class="section-title minor" style="margin-top:18px">Class of ${c.year}</div>${table(c.players,true)}`).join("") : `<p class="note">No class yet. A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, and then ${cfg.waitYears} seasons out of the lineup, and the box-score history starts in 2022.</p>`)
     : _hofView==="ballot"
     ? `<p class="note" style="margin-bottom:8px">Eligible, not inducted. The next class takes the top ${cfg.classSize} of this list.</p>${H.ballot.length?table(H.ballot.slice(0,25),true):'<p class="note">Nobody is waiting on the ballot.</p>'}`
+    : _hofView==="watch"
+    ? `<p class="note" style="max-width:820px;margin-bottom:8px">Active players and those inside the ${cfg.waitYears}-year wait, against the two bars: a Hall score of ${cfg.minScore} and ${cfg.minSeasons} seasons as a starter. Pace is the score he would reach at ${cfg.minSeasons} starter seasons if he keeps adding points and WAR at his current rate. Titles do not project, and a player needs two starter seasons before a pace is shown.</p>
+      <div class="table-wrap"><table class="table-compact hof-table"><thead><tr><th class="num-cell">#</th><th>Player</th><th class="num-cell">Score</th><th class="num-cell">Pace</th><th class="num-cell">Yrs</th><th class="num-cell">Titles</th><th>Where he stands</th><th class="num-cell">Earliest</th></tr></thead><tbody>${hofWatchRows(H).slice(0,25).map((r,i)=>`<tr><td class="num-cell">${i+1}</td><td>${nm(r.p)}${r.p.active?' <span class="note">active</span>':''}</td><td class="num-cell">${r.p.score.toFixed(0)}</td><td class="num-cell"><b>${r.pace.toFixed(0)}</b></td><td class="num-cell">${r.p.starterSeasons}/${cfg.minSeasons}</td><td class="num-cell">${r.p.titles}</td><td>${r.status}</td><td class="num-cell">${r.earliest}</td></tr>`).join('')}</tbody></table></div>`
     : `<p class="note" style="margin-bottom:8px">Players still active or inside the ${cfg.waitYears}-year wait, ranked by current score. Eligible in the year shown by their last season plus ${cfg.waitYears}.</p>${table(H.future.slice(0,40),true)}`;
   const yopt = (sel)=>_hy.map(y=>`<option value="${y}"${y===sel?' selected':''}>${y}</option>`).join('');
   const rangeBar = `<div class="chart-toolbar" style="margin-bottom:12px;align-items:center;gap:8px"><span class="note" style="margin:0">Seasons</span>
