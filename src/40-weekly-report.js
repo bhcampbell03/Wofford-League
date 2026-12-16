@@ -792,6 +792,16 @@ function tradeExtremeTrophy(best){
 }
 function bestTradeTrophies(){ return tradeExtremeTrophy(true); }
 function worstTradeTrophies(){ return tradeExtremeTrophy(false); }
+// Fantasy MVP: the owner who started the season's Player of the Year for the most points. Seasons still in progress are skipped.
+function mvpTrophies(){
+  const live = currentSeasonInProgressYear();
+  return Object.keys(PLAYER_SCORES).map(Number).filter(y=>y!==live && MATCHUPS[y]).sort().map(y=>{
+    const A = computeSeasonAwards(y); if(!A || !A.mvp) return null;
+    const p = paPlayers(y).by[A.mvp.name+'|'+A.mvp.pos]; if(!p) return null;
+    const o = Object.keys(p.st||{}).filter(k=>k!=='rm2').sort((a,b)=>p.st[b]-p.st[a])[0]; if(!o) return null;
+    return {year:y, owner:o, detail:`${A.mvp.name} (${A.mvp.pos}), ${p.st[o].toFixed(0)} started points`};
+  }).filter(Boolean);
+}
 const TROPHY_TYPES = [
   {key:'league', label:'League Champion', getAll:leagueTitleTrophies, color:'#C79A3C', shape:'chalice'},
   {key:'cup', label:"Commissioner's Cup", getAll:cupTitleTrophies, color:'#8A5FC2', shape:'cup'},
@@ -802,7 +812,8 @@ const TROPHY_TYPES = [
   {key:'besttrade', label:'Best Trade Ever', getAll:bestTradeTrophies, color:'#2E9E6B', shape:'gem'},
   {key:'worsttrade', label:'Worst Trade Ever', getAll:worstTradeTrophies, color:'#8C3B2E', shape:'crackedgem'},
   {key:'perfect', label:'Perfect Season', getAll:perfectSeasonTrophies, color:'#D9B44A', shape:'crown'},
-  {key:'moty', label:'Manager of the Year', getAll:managerOfYearTrophies, color:'#238A5B', shape:'laurel'}
+  {key:'moty', label:'Manager of the Year', getAll:managerOfYearTrophies, color:'#7A5A3A', shape:'plaque'},
+  {key:'mvp', label:'Fantasy MVP', getAll:mvpTrophies, color:'#238A5B', shape:'laurel'}
 ];
 // Lighten (positive amt) or darken (negative amt) a #rrggbb hex color by amt
 // per channel (0-255), for building a metallic highlight/shadow gradient out
@@ -912,8 +923,23 @@ function trophyShapeSvg(shape, color, uid){
       <rect x="9" y="39" width="22" height="5" rx="1.2" fill="url(#${g})" stroke="${deep}" stroke-width="0.9"/>
     </svg>`;
   }
+  if(shape==='plaque'){
+    // Manager of the Year: a walnut plaque with a brass plate and a coach's whistle.
+    const brass = '#C9A24D', brassD = shadeHexColor(brass, -60), brassL = shadeHexColor(brass, 60);
+    return `<svg width="40" height="44" viewBox="0 0 40 46" xmlns="http://www.w3.org/2000/svg">
+      <defs>${grad}</defs>
+      <rect x="3" y="3" width="34" height="40" rx="3" fill="url(#${g})" stroke="${deep}" stroke-width="1.3"/>
+      <rect x="6.5" y="6.5" width="27" height="33" rx="1.5" fill="none" stroke="${light}" stroke-width="0.8" opacity="0.7"/>
+      <rect x="9" y="27" width="22" height="9" rx="1" fill="${brass}" stroke="${brassD}" stroke-width="0.8"/>
+      <path d="M12,30 H28 M12,33 H25" stroke="${brassD}" stroke-width="1" stroke-linecap="round"/>
+      <circle cx="17" cy="16.5" r="5.2" fill="${brass}" stroke="${brassD}" stroke-width="1"/>
+      <rect x="20.5" y="12.8" width="10" height="6.2" rx="1.6" fill="${brass}" stroke="${brassD}" stroke-width="1"/>
+      <circle cx="17" cy="16.5" r="1.7" fill="${deep}"/>
+      <path d="M13.5,12.5 C14.5,11 16,10.6 17.5,10.8" fill="none" stroke="${brassL}" stroke-width="0.9" stroke-linecap="round"/>
+    </svg>`;
+  }
   if(shape==='laurel'){
-    // Manager of the Year: an emerald laurel wreath around a gold medallion with a star, tied with a ribbon, on a marble-and-gold plinth.
+    // Fantasy MVP: an emerald laurel wreath around a gold medallion with a star, tied with a ribbon, on a marble-and-gold plinth.
     const gold = '#E0B13C', goldL = shadeHexColor(gold, 70), goldD = shadeHexColor(gold, -70), gg = `tgold${uid}`;
     const leaf = (x,y,rot,fill)=>`<path d="M0,-5.2 C2.6,-2.6 2.6,2.6 0,5.2 C-2.6,2.6 -2.6,-2.6 0,-5.2 Z" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(0)}) scale(0.78 0.95)" fill="${fill}" stroke="${deep}" stroke-width="0.55"/>`;
     let leaves = '';

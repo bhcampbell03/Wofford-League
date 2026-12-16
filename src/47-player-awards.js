@@ -23,9 +23,6 @@ function paAwardsFor(y){
   const A = computeSeasonAwards(y);
   if(A && A.mvp){ const m = P.by[A.mvp.name+'|'+A.mvp.pos] || {name:A.mvp.name,pos:A.mvp.pos,st:{}}; add('mvp', m, `${A.mvp.reg.war.toFixed(1)} WAR, ${A.mvp.regPts.toFixed(0)} points`); }
   const sc = nonSp.slice().sort((a,b)=>b.pts-a.pts)[0]; if(sc) add('scoring', sc, `${sc.pts.toFixed(0)} points, ${sc.ppg.toFixed(1)} a game`);
-  // best single game
-  let bg = null; Object.keys(PLAYER_SCORES[y]||{}).forEach(w=>{ if(!paRegWeeks(y).has(String(w))) return; Object.keys(PLAYER_SCORES[y][w]).forEach(t=>PLAYER_SCORES[y][w][t].forEach(r=>{ if(r.pos!=='K' && r.pos!=='D/ST' && r.pts!=null && (!bg || r.pts>bg.pts)) bg = {name:r.name,pos:r.pos,pts:r.pts,w,o:ownerForTeam(y,t),bench:r.bench}; })); });
-  if(bg) out.push({key:'bestgame', p:{name:bg.name,pos:bg.pos,st:{}}, detail:`${bg.pts.toFixed(1)} points in week ${bg.w}`, owner:bg.o?currentTeamName(bg.o):null});
   // breakout: biggest jump in points per game from the season before
   const prev = (PLAYER_SCORES[y-1]) ? paPlayers(y-1) : null;
   if(prev){
@@ -38,9 +35,6 @@ function paAwardsFor(y){
       if(was && (!q || q.rank>24 || q.g<8)) back.push({p, was}); });
     back.sort((a,b)=>b.p.pts-a.p.pts); if(back[0]) add('comeback', back[0].p, `${back[0].p.pos}${back[0].p.rank} this year after ${back[0].was.pos}${back[0].was.rank} in ${back[0].was.yr} and a lost ${y-1}`);
   }
-  // most consistent: lowest week-to-week swing among real contributors
-  const cons = nonSp.filter(p=>p.g>=12 && p.ppg>=(p.pos==='QB'?16:10)).map(p=>{ const v = Object.values(p.w), m = p.ppg, sd = Math.sqrt(v.reduce((a,b)=>a+(b-m)*(b-m),0)/v.length); return {p, cv:sd/m, sd}; }).sort((a,b)=>a.cv-b.cv)[0];
-  if(cons) add('consistent', cons.p, `${cons.p.ppg.toFixed(1)} a game, weekly swing of only ${cons.sd.toFixed(1)}`);
   // waiver find
   try{ const w = waiverValues().filter(r=>r.year===y).sort((a,b)=>b.st-a.st)[0]; if(w){ const key = Object.keys(P.by).find(k=>_paNorm(P.by[k].name,P.by[k].pos).split('|')[0]===_exNorm(w.name)); const p = key ? P.by[key] : {name:w.name,pos:'',st:{}}; out.push({key:'waiver', p, detail:`${w.st.toFixed(0)} started points after the claim in week ${w.week}`, owner:currentTeamName(w.owner)}); } }catch(e){}
   // draft heist
@@ -64,10 +58,8 @@ const PA_DEFS = [
   ['mvp','Fantasy MVP','The Player of the Year: regular-season WAR and points, each against the season\'s best.'],
   ['roty','Rookie of the Year','The top scorer who had played no NFL game in an earlier season on file. 2022 has no earlier season to check, so it is blank.'],
   ['scoring','Scoring Champion','Most regular-season points of any player, kickers and defenses excluded.'],
-  ['bestgame','Best Single Game','The highest one-week score by a player in the regular season.'],
   ['breakout','Breakout Player','The biggest jump in points per game over the season before (12 or more a game, 8 or more games played).'],
   ['comeback','Comeback Player','Back among the top at his position after a down year, having been there two or more seasons earlier.'],
-  ['consistent','Most Consistent','The lowest week-to-week swing among players averaging 10 or more (16 for QBs) over 12 or more games.'],
   ['waiver','Best Waiver Find','The claim that produced the most started points after the add.'],
   ['heist','Draft Heist','A pick from round 6 on who beat his ADP by 10 or more spots, finished in his position\'s top tier, and scored 120 or more in the drafter\'s lineup.']
 ];
