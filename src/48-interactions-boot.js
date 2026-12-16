@@ -945,7 +945,7 @@ window.addEventListener("popstate", ()=>{
   let queued = false;
   new MutationObserver(()=>{
     if(queued) return; queued = true;
-    requestAnimationFrame(()=>{ queued = false; wrapBareTables(app); });
+    requestAnimationFrame(()=>{ queued = false; wrapBareTables(app); try{ linkPlayersIn(app); }catch(e){} });
   }).observe(app, {childList:true, subtree:true});
 })();
 
@@ -1062,17 +1062,37 @@ function setupSearch(){
     type:"page", page: f.page, subTab: f.subTab, label: f.label,
     search: [f.label, f.page, ...(f.keywords||[])].join(" ").toLowerCase()
   }));
-  const index = [...teamEntries, ...featureEntries];
+  // Owners also match by real name; seasons by year; players and traded players by name.
+  teamEntries.forEach(e=>{ try{ e.search += " " + String(ownerName(e.id)||"").toLowerCase(); }catch(_){} });
+  const seasonEntries = awardsYears().map(y=>({type:"season", year:y, label:y+" season", search:(y+" season awards champion"), sub:"Season Awards"}));
+  let playerEntries = null, tradeEntries = null;
+  const lazy = ()=>{
+    if(playerEntries) return;
+    const m = plNameMap();
+    playerEntries = [...m.keys()].map(n=>({type:"player", name:n, pos:m.get(n), label:n, search:n.toLowerCase()}));
+    const seen = {};
+    tradeEntries = [];
+    TRADES.forEach(t=>[...(t.sentA||[]),...(t.sentB||[])].forEach(n=>{
+      n = String(n).replace(/\s*\(.*\)\s*$/,'');
+      const k = n+"|"+t.year; if(seen[k]) return; seen[k]=1;
+      tradeEntries.push({type:"trade", year:t.year, name:n, label:n+" \u00b7 "+t.year+" trade", search:n.toLowerCase()+" trade"});
+    }));
+  };
+  const index = [...teamEntries, ...seasonEntries, ...featureEntries];
 
   function goToResult(item){
     if(item.type==="team"){ goToTeamReport(item.id); }
+    else if(item.type==="player"){ hofPlayerOpen(encodeURIComponent(item.name+"|"+item.pos)); }
+    else if(item.type==="season"){ _awardsYear = item.year; goToPage("History", null, "Season Awards"); }
+    else if(item.type==="trade"){ goToPage("Transactions", null, "Trades"); }
     else { goToPage(item.page, null, item.subTab); }
   }
 
   function show(matches){
     if(!matches.length){ box.innerHTML = '<div class="none">No matches</div>'; }
     else {
-      box.innerHTML = matches.map((m,i)=>`<button data-i="${i}">${m.label}${m.type==="page"?` <span class="note" style="margin:0">&middot; ${m.page}${m.subTab?' &rsaquo; '+m.subTab:''}</span>`:''}</button>`).join("");
+      const tag = m=> m.type==="page" ? ` &middot; ${m.page}${m.subTab?' &rsaquo; '+m.subTab:''}` : m.type==="player" ? ` &middot; ${m.pos} player page` : m.type==="season" ? " &middot; History &rsaquo; Season Awards" : m.type==="trade" ? " &middot; Transactions &rsaquo; Trades" : m.type==="team" ? " &middot; team page" : "";
+      box.innerHTML = matches.map((m,i)=>`<button data-i="${i}">${m.label}<span class="note" style="margin:0">${tag(m)}</span></button>`).join("");
     }
     box.classList.add("open");
     box._matches = matches;
@@ -1081,7 +1101,10 @@ function setupSearch(){
   input.addEventListener("input", ()=>{
     const q = input.value.trim().toLowerCase();
     if(!q){ box.classList.remove("open"); box.innerHTML=""; return; }
-    const matches = index.filter(m => m.search.includes(q)).slice(0,8);
+    if(q.length>=2) lazy();
+    const rank = m=> (m.search.startsWith(q)?0:1);
+    const pick = list=>list.filter(m=>m.search.includes(q)).sort((a,b)=>rank(a)-rank(b));
+    const matches = [...pick(index).slice(0,6), ...(playerEntries?pick(playerEntries).slice(0,5):[]), ...(tradeEntries?pick(tradeEntries).slice(0,2):[])].slice(0,12);
     show(matches);
   });
 

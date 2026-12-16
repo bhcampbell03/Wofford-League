@@ -1012,7 +1012,7 @@ if(typeof MATCHUPS==="undefined"){
   .trophy-item .trophy-type{font-size:9px;line-height:1.2;color:#EFDFBB;margin-top:1px;}
   .trophy-legend{max-width:min(100%,760px);margin:12px auto 0;display:grid;gap:8px}.trophy-legend .tl-row{display:flex;gap:10px;align-items:flex-start;font-size:13px}.trophy-legend .tl-dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:5px}
   /* Player awards and player pages */
-  .pl-link{color:inherit;font-weight:700;cursor:pointer;border-bottom:1px dotted var(--gold-deep)}.pl-link:hover{color:var(--gold-deep)}
+  .pl-link{color:inherit;font-weight:700;cursor:pointer;border-bottom:1px dotted var(--gold-deep)}.pl-link:hover{color:var(--gold-deep)}.pl-auto{font-weight:inherit}
   .pa-top{display:flex;gap:18px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:6px}.pa-pills{display:flex;gap:6px;flex-wrap:wrap}
   .pa-h{font:italic 700 20px var(--f-title);color:var(--gold-deep);margin:20px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--line)}
   .pa-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
@@ -1094,7 +1094,7 @@ if(typeof MATCHUPS==="undefined"){
     <a class="top-link" id="glossaryLink" href="#/glossary" onclick="currentPage='Glossary';renderNav();renderPage();window.scrollTo(0,0);return false;">Glossary</a>
     <a class="top-link" id="bylawsLink" href="#/bylaws" onclick="currentPage='Bylaws';renderNav();renderPage();window.scrollTo(0,0);return false;">Bylaws</a>
     <div class="search-wrap">
-      <input type="text" id="teamSearch" placeholder="Search teams or features..." autocomplete="off">
+      <input type="text" id="teamSearch" placeholder="Search owners, players, seasons, features..." autocomplete="off">
       <div class="search-results" id="searchResults"></div>
     </div>
   </div>
@@ -3728,7 +3728,7 @@ function closeMobileMoreSheet(){
 }
 
 /* ---- URL routing: #/page[/sub-tab-or-team] so refresh, back/forward, and shared links land on the right tab ---- */
-const ROUTE_PAGES = [...PAGES];
+const ROUTE_PAGES = [...PAGES, "Player"];   // "Player" is a route only: player pages are opened from links and search, not the nav
 const ROUTE_HISTORY_TABS = ["Timeline","Records & Awards","Season Awards","Season Race"];
 const ROUTE_TRANSACTIONS_TABS = ["Draft","Trades","Waivers","Draft Room"];
 function routeSlug(s){ return String(s).toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); }
@@ -3740,6 +3740,7 @@ function currentRouteHash(){
   if(currentPage==="History") parts.push(routeSlug(_historySubTab));
   else if(currentPage==="Transactions") parts.push(routeSlug(_transactionsSubTab));
   else if(currentPage==="Franchise" && _hubOwnerId) parts.push(_hubOwnerId);
+  else if(currentPage==="Player" && _hofPlayer) parts.push(encodeURIComponent(_hofPlayer.name+'|'+(_hofPlayer.pos||'')));
   return '#/' + parts.join('/');
 }
 function syncRouteHash(){
@@ -3760,6 +3761,11 @@ function applyRouteFromHash(){
   if(m[1]==="history" && m[2]==="hall-of-fame"){ m[1]="hall-of-fame"; m[2]=undefined; }
   const page = ROUTE_PAGES.find(p=>routeSlug(p)===m[1]);
   if(!page) return false;
+  if(page==="Player"){
+    if(!m[2]) return false;
+    let dec; try{ dec = decodeURIComponent(m[2]); }catch(e){ return false; }
+    const [n,ps] = dec.split('|'); _hofPlayer = {name:n, pos:ps||''};
+  }
   currentPage = page;
   _hubOwnerId = null;
   if(page==="History" && m[2]){ const o = ROUTE_HISTORY_TABS.find(x=>routeSlug(x)===m[2]); if(o) _historySubTab = o; }
@@ -3793,12 +3799,14 @@ function renderPage(){
   else if(currentPage==="Glossary") app.innerHTML = pageGlossary();
   else if(currentPage==="Playoffs") app.innerHTML = pagePlayoffs();
   else if(currentPage==="Hall of Fame") app.innerHTML = pageHallOfFame();
-  { const hl = document.getElementById("hofLink"); if(hl) hl.classList.toggle("on", currentPage==="Hall of Fame"); }
+  else if(currentPage==="Player") app.innerHTML = _hofPlayer ? playerPageHtml(_hofPlayer) : pageHallOfFame();
+  { const hl = document.getElementById("hofLink"); if(hl) hl.classList.toggle("on", currentPage==="Hall of Fame" || currentPage==="Player"); }
   attachPageHandlers();
   if(document.getElementById('pfOut')){ try{ pfRun(); }catch(e){} }
   const brandText = document.getElementById("brandText");
   if(brandText) brandText.style.display = "inline";
   wrapBareTables(app);
+  try{ linkPlayersIn(app); }catch(e){}
   document.querySelectorAll('.jump-nav a').forEach(a=>{ if(!document.getElementById(a.getAttribute('href').slice(1))) a.remove(); });
   syncRouteHash();
 }
@@ -9812,7 +9820,6 @@ function hofWatchRows(H){
   }).filter(r=>r.p.qualifies || (r.p.starterSeasons>=2 && r.pace>=cfg.minScore*0.6)).sort((a,b)=>b.pace-a.pace);
 }
 function pageHallOfFame(){
-  if(_hofPlayer) return playerPageHtml(_hofPlayer);
   const H = computeHallOfFame(_hofFrom, _hofTo), cfg = HOF_CFG;
   const _hy = hofYears(), _full = H.from===_hy[0] && H.to===_hy[_hy.length-1];
   
@@ -19180,9 +19187,41 @@ function paAllLeague(y){
 function paAllYears(){ return Object.keys(PLAYER_SCORES).map(Number).filter(y=>MATCHUPS[y]).sort((a,b)=>b-a); }
 // ---- links, styles and the season view ----
 var _hofPlayer = null, _paYear = null;
-function plLink(name,pos){ return `<a class="pl-link" data-p="${encodeURIComponent(name+'|'+(pos||''))}" onclick="hofPlayerOpen(this.dataset.p)">${name}</a>`; }
-function hofPlayerOpen(enc){ const [n,ps] = decodeURIComponent(enc).split('|'); _hofPlayer = {name:n,pos:ps}; window._hofTouched = true; renderPage(); window.scrollTo(0,0); }
-function hofPlayerClose(){ _hofPlayer = null; renderPage(); }
+function plLink(name,pos,auto){ const enc = encodeURIComponent(name+'|'+(pos||'')); return `<a class="pl-link${auto?' pl-auto':''}" href="#/player/${enc}" data-p="${enc}" onclick="hofPlayerOpen(this.dataset.p);return false;">${name}</a>`; }
+// Name -> position for every player in the box scores and drafts; built once, used to link names in any table.
+var _plNameMap = null;
+function plNameMap(){
+  if(_plNameMap) return _plNameMap;
+  const m = new Map(), cnt = {};
+  const note = (n,ps)=>{ if(!n||!ps) return; const k = n.trim(); (cnt[k] = cnt[k]||{})[ps] = (cnt[k][ps]||0)+1; };
+  Object.keys(DRAFTS||{}).forEach(y=>((DRAFTS[y]&&DRAFTS[y].picks)||[]).forEach(p=>note(p.player,p.position)));
+  Object.keys(PLAYER_SCORES||{}).forEach(y=>Object.values(PLAYER_SCORES[y]||{}).forEach(wk=>Object.values(wk||{}).forEach(rows=>(rows||[]).forEach(r=>{ if(r.pos!=="D/ST"&&r.pos!=="K") note(r.name,r.pos); }))));
+  Object.keys(cnt).forEach(k=>{ const o = cnt[k]; m.set(k, Object.keys(o).sort((a,b)=>o[b]-o[a])[0]); });
+  return (_plNameMap = m);
+}
+// Wraps exact player names found in table cells (or comma-separated lists of them) in player-page links.
+function linkPlayersIn(root){
+  const map = plNameMap();
+  const w = document.createTreeWalker(root||document.getElementById("app"), NodeFilter.SHOW_TEXT);
+  const hits = []; let n;
+  while((n = w.nextNode())){
+    const t = n.nodeValue.trim();
+    if(t.length<5 || t.length>120) continue;
+    const par = n.parentElement;
+    if(!par || par.closest("a,button,select,input,textarea,script,style,th,.pl-link,svg,.search-results")) continue;
+    if(!par.closest("td,li,.pl-cell")) continue;
+    const parts = t.split(/\s*,\s*|\s+and\s+/);
+    if(parts.every(x=>map.has(x))) hits.push([n,t,parts]);
+  }
+  hits.forEach(([node,t,parts])=>{
+    const sp = document.createElement("span");
+    const lead = node.nodeValue.match(/^\s*/)[0], tail = node.nodeValue.match(/\s*$/)[0];
+    sp.innerHTML = lead + parts.map(x=>plLink(x,map.get(x),true)).join(", ") + tail;
+    node.parentNode.replaceChild(sp, node);
+  });
+}
+function hofPlayerOpen(enc){ const [n,ps] = decodeURIComponent(enc).split('|'); _hofPlayer = {name:n,pos:ps}; window._plFromApp = true; currentPage = 'Player'; renderNav(); renderPage(); window.scrollTo(0,0); }
+function hofPlayerClose(){ if(window._plFromApp && history.length>1){ history.back(); return; } _hofPlayer = null; currentPage = 'Hall of Fame'; renderNav(); renderPage(); window.scrollTo(0,0); }
 const PA_STYLE = {mvp:['laurel','#238A5B'], roty:['gem','#4F86B8'], pmvp:['crown','#D9B44A'], scoring:['star','#C24B4B'], opoyQB:['star','#8A5FC2'], opoyRB:['star','#C2703A'], opoyWR:['star','#3F7FB8'], opoyTE:['star','#3C9A6E'],
   breakout:['cup','#8A5FC2'], comeback:['shield','#D2723C'], waiver:['gem','#2E9E6B'], heist:['chalice','#8C3B2E'], kicker:['cup','#7B8794'], dst:['shield','#5B6B7A'],
   all1:['shield','#C79A3C'], all2:['shield','#9AA3AD'], all3:['shield','#B07A45']};
@@ -19277,7 +19316,7 @@ function plBars(row, max){
 }
 function playerPageHtml(pl){
   const {name,pos} = pl, seasons = plSeasons(name,pos), honors = plHonors(name,pos), live = currentSeasonInProgressYear();
-  const back = `<button type="button" class="filter-chip chip-sm" onclick="hofPlayerClose()" style="margin-bottom:12px">&larr; Back to the Hall of Fame</button>`;
+  const back = `<button type="button" class="filter-chip chip-sm" onclick="hofPlayerClose()" style="margin-bottom:12px">&larr; Back</button>`;
   if(!seasons.length) return `${back}<p class="note">No lineup data on file for ${name}.</p>`;
   let hof = null; try{ hof = computeHallOfFame().list.find(p=>p.name===name&&p.pos===pos); }catch(e){}
   const cfg = HOF_CFG, tot = seasons.reduce((a,r)=>({pts:a.pts+r.pts,g:a.g+r.g,st:a.st+r.st}),{pts:0,g:0,st:0}), bestG = seasons.map(r=>({...r.best,y:r.y})).sort((a,b)=>b.pts-a.pts)[0];
@@ -20635,7 +20674,7 @@ window.addEventListener("popstate", ()=>{
   let queued = false;
   new MutationObserver(()=>{
     if(queued) return; queued = true;
-    requestAnimationFrame(()=>{ queued = false; wrapBareTables(app); });
+    requestAnimationFrame(()=>{ queued = false; wrapBareTables(app); try{ linkPlayersIn(app); }catch(e){} });
   }).observe(app, {childList:true, subtree:true});
 })();
 
@@ -20752,17 +20791,37 @@ function setupSearch(){
     type:"page", page: f.page, subTab: f.subTab, label: f.label,
     search: [f.label, f.page, ...(f.keywords||[])].join(" ").toLowerCase()
   }));
-  const index = [...teamEntries, ...featureEntries];
+  // Owners also match by real name; seasons by year; players and traded players by name.
+  teamEntries.forEach(e=>{ try{ e.search += " " + String(ownerName(e.id)||"").toLowerCase(); }catch(_){} });
+  const seasonEntries = awardsYears().map(y=>({type:"season", year:y, label:y+" season", search:(y+" season awards champion"), sub:"Season Awards"}));
+  let playerEntries = null, tradeEntries = null;
+  const lazy = ()=>{
+    if(playerEntries) return;
+    const m = plNameMap();
+    playerEntries = [...m.keys()].map(n=>({type:"player", name:n, pos:m.get(n), label:n, search:n.toLowerCase()}));
+    const seen = {};
+    tradeEntries = [];
+    TRADES.forEach(t=>[...(t.sentA||[]),...(t.sentB||[])].forEach(n=>{
+      n = String(n).replace(/\s*\(.*\)\s*$/,'');
+      const k = n+"|"+t.year; if(seen[k]) return; seen[k]=1;
+      tradeEntries.push({type:"trade", year:t.year, name:n, label:n+" \u00b7 "+t.year+" trade", search:n.toLowerCase()+" trade"});
+    }));
+  };
+  const index = [...teamEntries, ...seasonEntries, ...featureEntries];
 
   function goToResult(item){
     if(item.type==="team"){ goToTeamReport(item.id); }
+    else if(item.type==="player"){ hofPlayerOpen(encodeURIComponent(item.name+"|"+item.pos)); }
+    else if(item.type==="season"){ _awardsYear = item.year; goToPage("History", null, "Season Awards"); }
+    else if(item.type==="trade"){ goToPage("Transactions", null, "Trades"); }
     else { goToPage(item.page, null, item.subTab); }
   }
 
   function show(matches){
     if(!matches.length){ box.innerHTML = '<div class="none">No matches</div>'; }
     else {
-      box.innerHTML = matches.map((m,i)=>`<button data-i="${i}">${m.label}${m.type==="page"?` <span class="note" style="margin:0">&middot; ${m.page}${m.subTab?' &rsaquo; '+m.subTab:''}</span>`:''}</button>`).join("");
+      const tag = m=> m.type==="page" ? ` &middot; ${m.page}${m.subTab?' &rsaquo; '+m.subTab:''}` : m.type==="player" ? ` &middot; ${m.pos} player page` : m.type==="season" ? " &middot; History &rsaquo; Season Awards" : m.type==="trade" ? " &middot; Transactions &rsaquo; Trades" : m.type==="team" ? " &middot; team page" : "";
+      box.innerHTML = matches.map((m,i)=>`<button data-i="${i}">${m.label}<span class="note" style="margin:0">${tag(m)}</span></button>`).join("");
     }
     box.classList.add("open");
     box._matches = matches;
@@ -20771,7 +20830,10 @@ function setupSearch(){
   input.addEventListener("input", ()=>{
     const q = input.value.trim().toLowerCase();
     if(!q){ box.classList.remove("open"); box.innerHTML=""; return; }
-    const matches = index.filter(m => m.search.includes(q)).slice(0,8);
+    if(q.length>=2) lazy();
+    const rank = m=> (m.search.startsWith(q)?0:1);
+    const pick = list=>list.filter(m=>m.search.includes(q)).sort((a,b)=>rank(a)-rank(b));
+    const matches = [...pick(index).slice(0,6), ...(playerEntries?pick(playerEntries).slice(0,5):[]), ...(tradeEntries?pick(tradeEntries).slice(0,2):[])].slice(0,12);
     show(matches);
   });
 

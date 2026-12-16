@@ -45,7 +45,7 @@ function plBars(row, max){
 }
 function playerPageHtml(pl){
   const {name,pos} = pl, seasons = plSeasons(name,pos), honors = plHonors(name,pos), live = currentSeasonInProgressYear();
-  const back = `<button type="button" class="filter-chip chip-sm" onclick="hofPlayerClose()" style="margin-bottom:12px">&larr; Back to the Hall of Fame</button>`;
+  const back = `<button type="button" class="filter-chip chip-sm" onclick="hofPlayerClose()" style="margin-bottom:12px">&larr; Back</button>`;
   if(!seasons.length) return `${back}<p class="note">No lineup data on file for ${name}.</p>`;
   let hof = null; try{ hof = computeHallOfFame().list.find(p=>p.name===name&&p.pos===pos); }catch(e){}
   const cfg = HOF_CFG, tot = seasons.reduce((a,r)=>({pts:a.pts+r.pts,g:a.g+r.g,st:a.st+r.st}),{pts:0,g:0,st:0}), bestG = seasons.map(r=>({...r.best,y:r.y})).sort((a,b)=>b.pts-a.pts)[0];

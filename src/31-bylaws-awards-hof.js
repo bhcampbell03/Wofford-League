@@ -190,7 +190,6 @@ function hofWatchRows(H){
   }).filter(r=>r.p.qualifies || (r.p.starterSeasons>=2 && r.pace>=cfg.minScore*0.6)).sort((a,b)=>b.pace-a.pace);
 }
 function pageHallOfFame(){
-  if(_hofPlayer) return playerPageHtml(_hofPlayer);
   const H = computeHallOfFame(_hofFrom, _hofTo), cfg = HOF_CFG;
   const _hy = hofYears(), _full = H.from===_hy[0] && H.to===_hy[_hy.length-1];
   

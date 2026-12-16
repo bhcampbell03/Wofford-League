@@ -169,7 +169,7 @@ function closeMobileMoreSheet(){
 }
 
 /* ---- URL routing: #/page[/sub-tab-or-team] so refresh, back/forward, and shared links land on the right tab ---- */
-const ROUTE_PAGES = [...PAGES];
+const ROUTE_PAGES = [...PAGES, "Player"];   // "Player" is a route only: player pages are opened from links and search, not the nav
 const ROUTE_HISTORY_TABS = ["Timeline","Records & Awards","Season Awards","Season Race"];
 const ROUTE_TRANSACTIONS_TABS = ["Draft","Trades","Waivers","Draft Room"];
 function routeSlug(s){ return String(s).toLowerCase().replace(/&/g,'and').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,''); }
@@ -181,6 +181,7 @@ function currentRouteHash(){
   if(currentPage==="History") parts.push(routeSlug(_historySubTab));
   else if(currentPage==="Transactions") parts.push(routeSlug(_transactionsSubTab));
   else if(currentPage==="Franchise" && _hubOwnerId) parts.push(_hubOwnerId);
+  else if(currentPage==="Player" && _hofPlayer) parts.push(encodeURIComponent(_hofPlayer.name+'|'+(_hofPlayer.pos||'')));
   return '#/' + parts.join('/');
 }
 function syncRouteHash(){
@@ -201,6 +202,11 @@ function applyRouteFromHash(){
   if(m[1]==="history" && m[2]==="hall-of-fame"){ m[1]="hall-of-fame"; m[2]=undefined; }
   const page = ROUTE_PAGES.find(p=>routeSlug(p)===m[1]);
   if(!page) return false;
+  if(page==="Player"){
+    if(!m[2]) return false;
+    let dec; try{ dec = decodeURIComponent(m[2]); }catch(e){ return false; }
+    const [n,ps] = dec.split('|'); _hofPlayer = {name:n, pos:ps||''};
+  }
   currentPage = page;
   _hubOwnerId = null;
   if(page==="History" && m[2]){ const o = ROUTE_HISTORY_TABS.find(x=>routeSlug(x)===m[2]); if(o) _historySubTab = o; }
@@ -234,12 +240,14 @@ function renderPage(){
   else if(currentPage==="Glossary") app.innerHTML = pageGlossary();
   else if(currentPage==="Playoffs") app.innerHTML = pagePlayoffs();
   else if(currentPage==="Hall of Fame") app.innerHTML = pageHallOfFame();
-  { const hl = document.getElementById("hofLink"); if(hl) hl.classList.toggle("on", currentPage==="Hall of Fame"); }
+  else if(currentPage==="Player") app.innerHTML = _hofPlayer ? playerPageHtml(_hofPlayer) : pageHallOfFame();
+  { const hl = document.getElementById("hofLink"); if(hl) hl.classList.toggle("on", currentPage==="Hall of Fame" || currentPage==="Player"); }
   attachPageHandlers();
   if(document.getElementById('pfOut')){ try{ pfRun(); }catch(e){} }
   const brandText = document.getElementById("brandText");
   if(brandText) brandText.style.display = "inline";
   wrapBareTables(app);
+  try{ linkPlayersIn(app); }catch(e){}
   document.querySelectorAll('.jump-nav a').forEach(a=>{ if(!document.getElementById(a.getAttribute('href').slice(1))) a.remove(); });
   syncRouteHash();
 }

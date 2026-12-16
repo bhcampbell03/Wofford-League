@@ -108,9 +108,41 @@ function paAllLeague(y){
 function paAllYears(){ return Object.keys(PLAYER_SCORES).map(Number).filter(y=>MATCHUPS[y]).sort((a,b)=>b-a); }
 // ---- links, styles and the season view ----
 var _hofPlayer = null, _paYear = null;
-function plLink(name,pos){ return `<a class="pl-link" data-p="${encodeURIComponent(name+'|'+(pos||''))}" onclick="hofPlayerOpen(this.dataset.p)">${name}</a>`; }
-function hofPlayerOpen(enc){ const [n,ps] = decodeURIComponent(enc).split('|'); _hofPlayer = {name:n,pos:ps}; window._hofTouched = true; renderPage(); window.scrollTo(0,0); }
-function hofPlayerClose(){ _hofPlayer = null; renderPage(); }
+function plLink(name,pos,auto){ const enc = encodeURIComponent(name+'|'+(pos||'')); return `<a class="pl-link${auto?' pl-auto':''}" href="#/player/${enc}" data-p="${enc}" onclick="hofPlayerOpen(this.dataset.p);return false;">${name}</a>`; }
+// Name -> position for every player in the box scores and drafts; built once, used to link names in any table.
+var _plNameMap = null;
+function plNameMap(){
+  if(_plNameMap) return _plNameMap;
+  const m = new Map(), cnt = {};
+  const note = (n,ps)=>{ if(!n||!ps) return; const k = n.trim(); (cnt[k] = cnt[k]||{})[ps] = (cnt[k][ps]||0)+1; };
+  Object.keys(DRAFTS||{}).forEach(y=>((DRAFTS[y]&&DRAFTS[y].picks)||[]).forEach(p=>note(p.player,p.position)));
+  Object.keys(PLAYER_SCORES||{}).forEach(y=>Object.values(PLAYER_SCORES[y]||{}).forEach(wk=>Object.values(wk||{}).forEach(rows=>(rows||[]).forEach(r=>{ if(r.pos!=="D/ST"&&r.pos!=="K") note(r.name,r.pos); }))));
+  Object.keys(cnt).forEach(k=>{ const o = cnt[k]; m.set(k, Object.keys(o).sort((a,b)=>o[b]-o[a])[0]); });
+  return (_plNameMap = m);
+}
+// Wraps exact player names found in table cells (or comma-separated lists of them) in player-page links.
+function linkPlayersIn(root){
+  const map = plNameMap();
+  const w = document.createTreeWalker(root||document.getElementById("app"), NodeFilter.SHOW_TEXT);
+  const hits = []; let n;
+  while((n = w.nextNode())){
+    const t = n.nodeValue.trim();
+    if(t.length<5 || t.length>120) continue;
+    const par = n.parentElement;
+    if(!par || par.closest("a,button,select,input,textarea,script,style,th,.pl-link,svg,.search-results")) continue;
+    if(!par.closest("td,li,.pl-cell")) continue;
+    const parts = t.split(/\s*,\s*|\s+and\s+/);
+    if(parts.every(x=>map.has(x))) hits.push([n,t,parts]);
+  }
+  hits.forEach(([node,t,parts])=>{
+    const sp = document.createElement("span");
+    const lead = node.nodeValue.match(/^\s*/)[0], tail = node.nodeValue.match(/\s*$/)[0];
+    sp.innerHTML = lead + parts.map(x=>plLink(x,map.get(x),true)).join(", ") + tail;
+    node.parentNode.replaceChild(sp, node);
+  });
+}
+function hofPlayerOpen(enc){ const [n,ps] = decodeURIComponent(enc).split('|'); _hofPlayer = {name:n,pos:ps}; window._plFromApp = true; currentPage = 'Player'; renderNav(); renderPage(); window.scrollTo(0,0); }
+function hofPlayerClose(){ if(window._plFromApp && history.length>1){ history.back(); return; } _hofPlayer = null; currentPage = 'Hall of Fame'; renderNav(); renderPage(); window.scrollTo(0,0); }
 const PA_STYLE = {mvp:['laurel','#238A5B'], roty:['gem','#4F86B8'], pmvp:['crown','#D9B44A'], scoring:['star','#C24B4B'], opoyQB:['star','#8A5FC2'], opoyRB:['star','#C2703A'], opoyWR:['star','#3F7FB8'], opoyTE:['star','#3C9A6E'],
   breakout:['cup','#8A5FC2'], comeback:['shield','#D2723C'], waiver:['gem','#2E9E6B'], heist:['chalice','#8C3B2E'], kicker:['cup','#7B8794'], dst:['shield','#5B6B7A'],
   all1:['shield','#C79A3C'], all2:['shield','#9AA3AD'], all3:['shield','#B07A45']};
