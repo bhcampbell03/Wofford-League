@@ -85,20 +85,24 @@ const PA_DEFS = [
   ['heist','Draft Heist','A pick from round 6 on who beat his ADP by 10 or more spots, finished in his position\'s top tier, and scored 120 or more in the drafter\'s lineup.']
 ];
 // All-League teams: three tiers of a full lineup (QB, 2 RB, 2 WR, TE, FLEX, K, D/ST) from regular-season points.
-// Manual swaps of two players' All-League spots for a season, applied after the point-based selection.
-// Each swap only takes effect while both players are on that year's All-League teams.
-const PA_ALL_SWAPS = [{year:2026, a:'Kenneth Walker III', b:'Javonte Williams'}];
+// All-League order: season points, except that two players at a position within 5% of each other in points
+// are ordered by points per game played, so a player who missed weeks is not ranked ahead of a better one.
+function paPlayedPpg(p){ const n = Object.keys(p.w).filter(w=>p.w[w]>0).length; return n ? p.pts/n : 0; }
+function paNearTieOrder(list){
+  const a = list.slice();
+  for(let pass=0; pass<4; pass++){ let moved = false;
+    for(let i=0; i<a.length-1; i++){ const x = a[i], y = a[i+1];
+      if(y.pts>=0.95*x.pts && paPlayedPpg(y)>paPlayedPpg(x)){ a[i] = y; a[i+1] = x; moved = true; } }
+    if(!moved) break; }
+  return a;
+}
 function paAllLeague(y){
   const P = paPlayers(y), used = new Set(), tiers = [];
-  const pick = (pos,i)=>{ const p = (P.pos[pos]||[])[i]; if(p) used.add(p.key); return p; };
+  const ordered = {}; Object.keys(P.pos).forEach(k=>{ ordered[k] = (k==='K'||k==='D/ST') ? P.pos[k] : paNearTieOrder(P.pos[k]); });
+  const pick = (pos,i)=>{ const p = (ordered[pos]||[])[i]; if(p) used.add(p.key); return p; };
   for(let t=0;t<3;t++) tiers.push({QB:[pick('QB',t)], RB:[pick('RB',2*t),pick('RB',2*t+1)], WR:[pick('WR',2*t),pick('WR',2*t+1)], TE:[pick('TE',t)], K:[pick('K',t)], 'D/ST':[pick('D/ST',t)]});
-  const pool = P.list.filter(p=>['RB','WR','TE'].includes(p.pos) && !used.has(p.key)).sort((a,b)=>b.pts-a.pts);
+  const pool = paNearTieOrder(P.list.filter(p=>['RB','WR','TE'].includes(p.pos) && !used.has(p.key)).sort((a,b)=>b.pts-a.pts));
   tiers.forEach((T,t)=>{ T.FLEX = [pool[t]]; });
-  PA_ALL_SWAPS.filter(w=>w.year===y).forEach(w=>{
-    let A = null, B = null;
-    tiers.forEach(T=>Object.keys(T).forEach(slot=>T[slot].forEach((p,i)=>{ if(!p) return; if(p.name===w.a) A = {T,slot,i}; if(p.name===w.b) B = {T,slot,i}; })));
-    if(A && B){ const pa = A.T[A.slot][A.i]; A.T[A.slot][A.i] = B.T[B.slot][B.i]; B.T[B.slot][B.i] = pa; }
-  });
   return tiers;
 }
 function paAllYears(){ return Object.keys(PLAYER_SCORES).map(Number).filter(y=>MATCHUPS[y]).sort((a,b)=>b-a); }
