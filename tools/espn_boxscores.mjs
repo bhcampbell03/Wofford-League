@@ -122,6 +122,43 @@ async function positionMap(teamIds) {
   return map;
 }
 
+
+// Next week's slate (opponent, spread, total, weather) and the league-wide injury report, for the projections.
+async function writeNext(year, sb) {
+  let week = sb.week?.number, events = sb.events || [];
+  if (events.length && events.every(e => e.status?.type?.completed)) {
+    const nx = await getJson(`${BASE}/scoreboard?dates=${year}&seasontype=2&week=${week + 1}`);
+    if ((nx.events || []).length) { week += 1; events = nx.events; }
+  }
+  const g = {};
+  for (const e of events) {
+    if (e.status?.type?.completed) continue;
+    const c = e.competitions?.[0]; if (!c) continue;
+    const o = c.odds?.[0] || {};
+    const home = c.competitors.find(x => x.homeAway === 'home'), away = c.competitors.find(x => x.homeAway === 'away');
+    let sp = Number.isFinite(+o.spread) ? -(+o.spread) : null;            // spread is the home line (negative = home favored); sp is the home team's edge
+    if (sp == null && o.details) { const m = /([A-Z]{2,4})\s+(-?[\d.]+)/.exec(o.details); if (m && +m[2] < 0) sp = m[1] === home.team.abbreviation ? -(+m[2]) : +m[2]; }
+    const wx = e.weather ? { t: e.weather.temperature ?? null, d: e.weather.displayValue || '' } : null;
+    const hid = String(home.team.id), aid = String(away.team.id);
+    g[hid] = { opp: aid, home: true, sp, ou: o.overUnder ?? null, wx };
+    g[aid] = { opp: hid, home: false, sp: sp == null ? null : -sp, ou: o.overUnder ?? null, wx };
+  }
+  const inj = {};
+  try {
+    const r = await getJson(`${BASE}/injuries`);
+    for (const t of r.injuries || []) for (const i of t.injuries || []) {
+      const id = String(i.athlete?.id ?? (/\/id\/(\d+)/.exec(i.athlete?.links?.[0]?.href || '') || [])[1] ?? '');
+      if (!id || !['Out', 'Doubtful', 'Questionable'].includes(i.status)) continue;
+      inj[id] = { s: i.status, t: String(t.id) };
+    }
+  } catch (e) { console.warn('injuries: ' + e.message); }
+  mkdirSync(`data/nfl/${year}`, { recursive: true });
+  const file = `data/nfl/${year}/next.json`, body = { week, g, inj };
+  if (existsSync(file) && JSON.stringify(JSON.parse(readFileSync(file, 'utf8')).data) === JSON.stringify(body)) return;
+  writeFileSync(file, JSON.stringify({ scraped: new Date().toISOString(), data: body }));
+  console.log(`wrote ${file}: week ${week}, ${Object.keys(g).length / 2} games, ${Object.keys(inj).length} injury entries`);
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const fx = args.indexOf('--fixture');
@@ -134,6 +171,7 @@ async function main() {
     if (sb.season?.type !== 2) { console.log(`Season type ${sb.season?.type}, not the regular season; nothing to do.`); return; }
   }
   const sb = await getJson(`${BASE}/scoreboard?dates=${year}&seasontype=2&week=${week}`);
+  try { await writeNext(year, sb); } catch (e) { console.warn('next week: ' + e.message); }
   const events = sb.events || [];
   const done = events.filter(e => e.status?.type?.completed || e.status?.type?.name === 'STATUS_FINAL');
   console.log(`${year} week ${week}: ${done.length} of ${events.length} games final`);

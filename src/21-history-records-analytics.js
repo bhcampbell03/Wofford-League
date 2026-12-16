@@ -1708,6 +1708,10 @@ function pageAnalytics(){
       {id:'jump-charts', label:'Charts'},
       {id:'jump-scoringluck', label:'Scoring & Luck'},
       {id:'jump-luck', label:'Luck'},
+      {id:'jump-swing', label:'Schedule Swing'},
+      {id:'jump-toughbeats', label:'Tough Beats'},
+      {id:'jump-closest', label:'Closest Finishes'},
+      {id:'jump-reportcard', label:'Model Report Card'},
       {id:'jump-leaderboards', label:'Leaderboards'},
       {id:'jump-statslab', label:'Stats Lab'},
       {id:'jump-finder', label:'Finder'},
@@ -1812,6 +1816,12 @@ function pageAnalytics(){
     <div id="scoringLuckWrap">${renderScoringTableBody('scoringluck', [currentAnalyticsYear])}</div>
 
     ${luckSectionHtml()}
+
+    ${swingSectionHtml()}
+
+    ${beatsSectionsHtml()}
+
+    ${modelSectionsHtml()}
 
     ${renderLeaderboardsSectionHtml()}
 

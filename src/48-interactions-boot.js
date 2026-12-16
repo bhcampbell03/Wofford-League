@@ -303,6 +303,7 @@ function attachPageHandlers(){
   }
 
   mountLuckChart();
+  mountPlayoffExtras();
 
   // Analytics page: one shared Single Season / Multiple Seasons picker (top
   // of the page, Fangraphs-style) drives the Charts section, the Scoring &
@@ -1353,6 +1354,9 @@ const AH_FEATURES = [
   {key:'charts',  icon:'chart',    title:'Charts',            blurb:'Season-long visuals: schedule luck, standings by week, power rankings, points for versus against, and a team radar. Compare teams at a glance.', years:true,  secs:[['jump-charts','Charts']]},
   {key:'scoring', icon:'standings',title:'Scoring & Luck',    blurb:'Where the points came from and how much was luck: expected wins, margins, primetime games, weekly highs and lows, and points left on the bench.', years:true,  secs:[['jump-scoringluck','Scoring & Luck']]},
   {key:'luck',    icon:'target',   title:'Luck',              blurb:'Who has been robbed and who has been gifted: career totals, the best and worst single seasons, and a running total week by week. Negative means bad luck.', years:false, secs:[['jump-luck','Luck']]},
+  {key:'swing',   icon:'timeline', title:'Schedule Swing',    blurb:'Wins gained or lost to the opponents you drew, measured against the average opponent each week. Separate from luck.', years:false, secs:[['jump-swing','Schedule Swing']]},
+  {key:'beats',   icon:'target',   title:'Beats & Close Calls', blurb:'Tough beats (losing as the model\'s favorite) and the closest finishes of each week, season and all time.', years:false, secs:[['jump-toughbeats','Tough Beats'],['jump-closest','Closest Finishes']]},
+  {key:'model',   icon:'chart',    title:'Model',             blurb:"The site's own projections: report card, this week's players and win probability, how each team compares with its projection, accuracy by position, and what an injury would cost.", years:false, secs:MODEL_SECS},
   {key:'boards',  icon:'power',    title:'Leaderboards',      blurb:'Rank all twelve teams on any stat. Scope it to one season, a range of years or the full career.',                          years:true,  secs:[['jump-leaderboards','Leaderboards']]},
   {key:'lab',     icon:'chart',    title:'Stats Lab',         blurb:'A chart builder. Pick teams, pick a stat, pick how it is drawn, and compare trends the other pages do not show.',                           years:true,  secs:[['jump-statslab','Stats Lab']]},
   {key:'finder',  icon:'target',   title:'Finder',            blurb:'A search tool for league history. Filter every game, streak or trade by team, year, score or margin.',                             years:false, secs:[['jump-finder','Finder']]},
@@ -1369,6 +1373,9 @@ const AH_FEATURES = [
   {key:'proj',    icon:'target',   title:'Projections',       blurb:"How each lineup scored against ESPN's projection, with the biggest single-game beats and misses of the season.", years:false, secs:[['jump-cs-proj','Projection Accuracy'],['jump-cs-beaters','Projection Beaters']]}
 ];
 const AH_ABOUT = {
+  swing:{text:"Measures the opponents you drew, not your own scores. Each week your score is held against the average of the other eleven teams' scores, and Swing is your actual wins minus the wins you would have had against that average opponent. Positive means the schedule gave you wins."},
+  beats:{text:"Tough Beats counts losses as the model's favorite, using the projected lineup and win probability from before each game. Closest Finishes lists the smallest margins by week, by season and all time."},
+  model:{text:"The site's own projections. Each player is projected from a 60/40 mix of his last three games and his season, pulled toward his position's average, then adjusted for the opponent, usage, injuries, game script and the position's recent bias. Players add up to teams, and teams give win probability. The report card grades every week, and the other views show this week's projections, how each team compares with them, accuracy by position and what an injury would cost."},
   charts:{text:"Season-long visuals for comparing teams at a glance. Use it to see who has been lucky or unlucky with the schedule, how each team's standing has moved week by week, how the power rankings compare, how points scored stack up against points allowed, and how any team's strengths look on the radar. Every chart follows the season or year range chosen above, and hovering a point shows the exact number."},
   scoring:{text:"Where the points came from and how much luck was involved. It covers scoring averages and consistency, expected wins (what each score earned on the season's bell curve), margins of victory and defeat, primetime performance, each week's highs and lows, and points left on the bench. A team whose actual wins run well above its expected wins has been lucky, and one below has been unlucky. Follows the season or range chosen above."},
   boards:{text:"Rank all twelve teams on any stat, then switch the scope between a single season, a range of years or the full career. Pick a stat, choose how to scope it, and the table re-sorts. Good for settling questions such as who has scored the most points or who has the best record in a given stretch."},
@@ -1462,6 +1469,7 @@ function analyticsHubInit(app){
       const body = t.nextElementSibling;
       if(body && body.classList.contains('sec-body')){ body.hidden = false; t.classList.add('sec-open'); }
     }
+    try{ if(window.modelOnShow) window.modelOnShow(subId); }catch(e){ console.error(e); }
     setTimeout(()=>{ try{ Object.values(_chartInstances).forEach(c=>c && c.resize && c.resize()); }catch(e){} window.dispatchEvent(new Event('resize')); }, 30);
   }
   hub.addEventListener('click', e=>{ const b = e.target.closest('.ah-tile'); if(b){ show(b.dataset.ah); window.scrollTo(0,0); } });

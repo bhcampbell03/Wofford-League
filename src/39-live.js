@@ -105,6 +105,8 @@ function playoffTopBracketHtml(year){
   const L = liveState(year);
   const real = PLAYOFF_QUALIFIERS[year] && (MATCHUPS[year]||[]).some(w=>w.playoff);
   const head = `<div id="jump-bracket" class="section-title">Bracket <span class="sub">${real?'as it has played out':'projected'}</span></div>${asOfHtml()}`;
+  const seeds = motionSeeds(year), done = (MATCHUPS[year]||[]).filter(w=>w.playoff).length>=3;
+  if(seeds && !(real && done)) return `<div id="jump-bracket" class="section-title">Bracket <span class="sub">${real||(L&&L.playoff)?'in motion':'seeded from the final standings'}</span></div>${asOfHtml()}` + motionBracketHtml(year, seeds) + (L ? liveOddsPanelHtml(year) : '');
   if(real || (L && L.playoff)) return head + (real ? renderBracketHtml(year) : '') + (L ? liveOddsPanelHtml(year) : '');
   const rec = {}; computeCurrentStandings(year).forEach(r=>{ rec[r.owner] = {w:r.w,l:r.l,pf:r.pf}; });
   if(L) L.games.forEach(g=>{

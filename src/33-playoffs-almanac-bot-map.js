@@ -798,6 +798,7 @@ function pagePlayoffs(){
   return `
   <div class="section-title" style="margin-top:6px">Playoffs <span class="sub">${year} &middot; ${spots} of ${allOwnerIdsSorted().filter(i=>i!=='rm2').length} teams qualify</span></div>
   ${playoffTopBracketHtml(year)}
+  ${playoffExtrasHtml(year)}
   ${seasonSimulatorHtml()}
   <div class="section-title minor" style="margin-top:14px">Clinching Picture</div>
   <div class="card" style="padding:10px 14px">${renderClinchTableHtml(year)}</div>

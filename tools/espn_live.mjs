@@ -1,7 +1,7 @@
 // Pulls the week now being played from ESPN and writes live.js: each team's points so far and the
 // projected points still to come. The site uses it to update odds between game windows.
 // Env: ESPN_LEAGUE_ID, ESPN_S2, ESPN_SWID (repo secrets); SEASON, ESPN_HOST, NOW optional.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import vm from 'node:vm';
 
 const { ESPN_LEAGUE_ID: LEAGUE, ESPN_S2: S2, ESPN_SWID: SWID } = process.env;
@@ -12,6 +12,7 @@ const SEASON = Number(process.env.SEASON) || (now.getUTCMonth() >= 7 ? now.getUT
 const GAME_MS = 3.2 * 3600 * 1000;                    // typical NFL game length
 const BENCH = [20, 21];
 const r2 = n => Math.round(n * 100) / 100;
+const POS = { 1: 'QB', 2: 'RB', 3: 'WR', 4: 'TE', 5: 'K', 16: 'D/ST' };
 
 async function get(path) {
   let last;
@@ -52,18 +53,20 @@ if (week != null) {
     const data = await get(`${base}?scoringPeriodId=${week}&view=mRoster&view=mTeam`);
     const side = {};
     (data.teams || []).forEach(t => {
-      let pts = 0, rem = 0, left = 0;
+      let pts = 0, rem = 0, left = 0; const pl = [];
       (t.roster?.entries || []).forEach(e => {
         const p = e.playerPoolEntry?.player;
         if (!p || BENCH.includes(e.lineupSlotId)) return;
         const stat = src => (p.stats || []).find(x => x.scoringPeriodId === week && x.statSourceId === src)?.appliedTotal || 0;
         pts += stat(0);
         const k = kickoff[p.proTeamId];
+        const frac = k == null ? 0 : Math.max(0, Math.min(1, 1 - (now.getTime() - k) / GAME_MS));
+        // one row per starter: points so far, ESPN's projection for the whole game, and the share of the game still to play
+        pl.push({ n: p.fullName, i: p.id, pos: POS[p.defaultPositionId] || '', pts: r2(stat(0)), proj: r2(Math.max(0, stat(1))), f: r2(frac) });
         if (k == null) return;
-        const frac = Math.max(0, Math.min(1, 1 - (now.getTime() - k) / GAME_MS));
         if (frac > 0) { left++; rem += Math.max(0, stat(1)) * frac; }
       });
-      side[t.id] = { pts: r2(pts), rem: r2(rem), left };
+      side[t.id] = { pts: r2(pts), rem: r2(rem), left, pl };
     });
     const these = games.filter(g => g.matchupPeriodId === week);
     live.week = week;
@@ -72,10 +75,20 @@ if (week != null) {
       const h = side[g.home.teamId], a = side[g.away.teamId];
       if (!h || !a) { console.error('ERROR: a team in this week has no roster.'); process.exit(1); }
       const bonus = live.playoff ? homeBonus : 0;
-      return { a: names[g.home.teamId], aPts: r2(h.pts + bonus), aRem: h.rem, aLeft: h.left,
-               b: names[g.away.teamId], bPts: a.pts, bRem: a.rem, bLeft: a.left };
+      return { a: names[g.home.teamId], aPts: r2(h.pts + bonus), aRem: h.rem, aLeft: h.left, aPl: h.pl,
+               b: names[g.away.teamId], bPts: a.pts, bRem: a.rem, bLeft: a.left, bPl: a.pl };
     });
   }
 }
 writeFileSync('live.js', '// Written by tools/espn_live.mjs after each game window.\nconst LIVE = ' + JSON.stringify(live) + ';\n');
 console.log(live.week ? `Week ${live.week}: ${live.games.length} games as of ${live.asOf}` : `No week in progress as of ${live.asOf}`);
+
+// Keep one line per scrape (scores and projected remainder, no player detail) so the site can chart how a week unfolded
+// and grade the live win probabilities afterward. LIVE_LOG[season][week] = [{t, g: [[teamA, ptsA, remA, teamB, ptsB, remB], ...]}]
+if (live.week && live.games.length) {
+  let log = {};
+  if (existsSync('live_log.js')) { try { log = JSON.parse(readFileSync('live_log.js', 'utf8').replace(/^[\s\S]*?const LIVE_LOG\s*=\s*/, '').replace(/;\s*$/, '')); } catch { log = {}; } }
+  const wk = ((log[SEASON] ||= {})[live.week] ||= []);
+  if (!wk.some(e => e.t === live.asOf)) wk.push({ t: live.asOf, g: live.games.map(g => [g.a, g.aPts, g.aRem, g.b, g.bPts, g.bRem]) });
+  writeFileSync('live_log.js', '// Written by tools/espn_live.mjs: one entry per scrape.\nconst LIVE_LOG = ' + JSON.stringify(log) + ';\n');
+}

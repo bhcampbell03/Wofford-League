@@ -1,0 +1,236 @@
+// ===================== Site projections: players -> teams -> win probability =====================
+// Every number here comes from the site's own data (PLAYER_SCORES, MATCHUPS) plus, when it exists, the NFL box
+// score file nfl_model.js (built by tools/build_nfl_model.mjs from the scraped box scores). Without that file the
+// model runs on scoring history alone; each box-score layer switches on by itself once its data is there.
+const PROJ_CFG = {
+  recentGames: 3, recentWeight: 0.6,      // 60% last three games, 40% full season
+  shrinkK: 6,                             // games of evidence needed to trust a player's own average as much as his position's
+  usageWeight: 0.2,                       // box-score usage (targets, carries) counts lightly
+  posDefPower: 0.5, posDefClip: 0.15,     // how far the opponent's points allowed to the position can move a projection
+  biasWeight: 0.5, biasStrength: 40,      // report-card correction: half of the average miss, scaled by how many games back it
+  calibDefault: 0.6                       // win-probability stretch before there is enough history to fit
+};
+const nflm = () => (typeof NFL_MODEL !== 'undefined' && NFL_MODEL && NFL_MODEL.pl) ? NFL_MODEL : null;
+const projKey = p => p.i != null ? 'i' + p.i : p.name + '|' + p.pos;
+const projMean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
+const projClip = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+function projPhi(z){ const t = 1/(1+0.2316419*Math.abs(z)), d = 0.3989423*Math.exp(-z*z/2);
+  const p = d*t*(0.3193815+t*(-0.3565638+t*(1.781478+t*(-1.821256+t*1.330274)))); return z>0 ? 1-p : p; }
+
+// ---- history ----
+const _projHist = {};
+function projHistory(year){
+  const weeks = Object.keys(PLAYER_SCORES[year]||{}).map(Number).sort((a,b)=>a-b);
+  const k = year+':'+(weeks[weeks.length-1]||0);
+  if(_projHist[k]) return _projHist[k];
+  const map = {};
+  weeks.forEach(w=>{ const teams = PLAYER_SCORES[year][w];
+    Object.keys(teams).forEach(t=>teams[t].forEach(p=>{
+      const e = map[projKey(p)] || (map[projKey(p)] = {key:projKey(p), name:p.name, pos:p.pos, i:p.i, g:[]});
+      e.g.push({w, pts:p.pts, started:!p.bench}); })); });
+  return _projHist[k] = map;
+}
+const _projPos = {};
+function projPosMeans(year, before){
+  const k = year+':'+before+':'+Object.keys(PLAYER_SCORES[year]||{}).length;
+  if(_projPos[k]) return _projPos[k];
+  const sum = {}, n = {};
+  Object.keys(PLAYER_SCORES[year]||{}).map(Number).filter(w=>w<before).forEach(w=>Object.values(PLAYER_SCORES[year][w]).forEach(t=>t.forEach(p=>{
+    if(p.bench) return; sum[p.pos] = (sum[p.pos]||0)+p.pts; n[p.pos] = (n[p.pos]||0)+1; })));
+  const out = {}; Object.keys(sum).forEach(p=>{ out[p] = sum[p]/n[p]; });
+  return _projPos[k] = out;
+}
+// Games that count as played: a zero for a skill player is a bye, an inactive or an injury, not a score.
+function projGames(e, before){
+  const skill = e.pos==='QB'||e.pos==='RB'||e.pos==='WR'||e.pos==='TE';
+  return e.g.filter(g=>g.w<before && (!skill || g.pts!==0)).sort((a,b)=>a.w-b.w);
+}
+// 60% last three games, 40% season, pulled toward the position average by n/(n+K).
+function projBaseline(e, before, means){
+  const pm = means[e.pos] != null ? means[e.pos] : 8;
+  const g = projGames(e, before); if(!g.length) return {base:pm, n:0, recent:pm, season:pm};
+  const pts = g.map(x=>x.pts), recent = projMean(pts.slice(-PROJ_CFG.recentGames)), season = projMean(pts);
+  const blend = PROJ_CFG.recentWeight*recent + (1-PROJ_CFG.recentWeight)*season, s = pts.length/(pts.length+PROJ_CFG.shrinkK);
+  return {base: pm + s*(blend-pm), n:pts.length, recent, season};
+}
+
+// ---- box-score layers ----
+let _usageFit = null;
+// Points per target and per carry by position, fit across every player-week in the box score file.
+function projUsageFit(){
+  const M = nflm(); if(!M) return null; if(_usageFit && _usageFit.key===M.through) return _usageFit;
+  const acc = {};
+  Object.values(M.pl).forEach(p=>{ if(!['RB','WR','TE'].includes(p.pos)) return; const a = acc[p.pos] || (acc[p.pos] = {tt:0,tc:0,cc:0,tp:0,cp:0});
+    p.u.forEach(([w,tg,ca,pts])=>{ a.tt+=tg*tg; a.tc+=tg*ca; a.cc+=ca*ca; a.tp+=tg*pts; a.cp+=ca*pts; }); });
+  const fit = {key:M.through};
+  Object.keys(acc).forEach(pos=>{ const a = acc[pos], det = a.tt*a.cc-a.tc*a.tc;
+    fit[pos] = Math.abs(det)<1e-6 ? {t:1.4,c:0.7} : {t:(a.tp*a.cc-a.cp*a.tc)/det, c:(a.cp*a.tt-a.tp*a.tc)/det}; });
+  return _usageFit = fit;
+}
+function projUsageRecent(p, before){ return (p&&p.u||[]).filter(r=>r[0]<before).slice(-4); }
+function projOppPoints(p, before){   // expected points from opportunity alone (targets and carries at league rates)
+  const fit = projUsageFit(), f = fit && fit[p.pos]; const rows = projUsageRecent(p, before);
+  if(!f || rows.length<3) return null;
+  return projMean(rows.map(r=>Math.max(0, f.t*r[1]+f.c*r[2])));
+}
+function projPosAllowed(M, opp, pos, before){
+  const d = M.dp && M.dp[opp] && M.dp[opp][pos]; if(!d) return null;
+  const rows = d.filter(r=>r[0]<before); if(!rows.length) return null;
+  const lg = []; Object.values(M.dp).forEach(t=>{ const x = t[pos]; if(x) x.filter(r=>r[0]<before).forEach(r=>lg.push(r[1])); });
+  if(!lg.length) return null;
+  const s = rows.length/(rows.length+4);
+  return {factor: 1 + s*(projMean(rows.map(r=>r[1]))/projMean(lg)-1), n:rows.length};
+}
+// Expected points a defense scores from the league's tier tables, spread over a bell curve (ported from tools/nfl_model.mjs).
+const PROJ_PA = [[0,0,5],[1,6,4],[7,13,3],[14,17,1],[18,27,0],[28,34,-1],[35,45,-3],[46,999,-5]];
+const PROJ_YA = [[0,99,5],[100,199,3],[200,299,2],[300,349,0],[350,399,-1],[400,449,-3],[450,499,-5],[500,549,-6],[550,9999,-7]];
+function projTierExpect(tiers, mean, sd){
+  let tot = 0, mass = 0;
+  tiers.forEach(([lo,hi,pts])=>{ const a = lo<=0?-Infinity:lo-0.5, b = hi>=9000?Infinity:hi+0.5, pr = projPhi((b-mean)/sd)-projPhi((a-mean)/sd); tot += pr*pts; mass += pr; });
+  return mass>0 ? tot/mass : 0;
+}
+function projDefenseDelta(M, defId, oppId, before, implied){
+  // Points the defense gains or loses against this opponent compared with a league-average offense.
+  const T = M.tm || {}, d = T[defId], o = T[oppId]; if(!d || !o) return null;
+  const rows = (t,k)=>(t[k]||[]).filter((v,i)=>t.wk[i]<before);
+  const pa = rows(d,'pa'), ya = rows(d,'ya'), pf = rows(o,'pf'), yd = rows(o,'yds');
+  if(pa.length<3 || pf.length<3) return null;
+  const LG = {pts:22.5, yds:330};
+  const sh = (n,k)=>n/(n+k);
+  const pts = (impl)=>{ const m = LG.pts + sh(pf.length,6)*(projMean(pf)-LG.pts) + sh(pa.length,6)*(projMean(pa)-LG.pts); return impl==null?m:0.6*impl+0.4*m; };
+  const yds = LG.yds + sh(yd.length,6)*(projMean(yd)-LG.yds) + sh(ya.length,6)*(projMean(ya)-LG.yds);
+  const f = (p,y)=>projTierExpect(PROJ_PA, Math.max(6,p), 9.6)+projTierExpect(PROJ_YA, Math.max(150,y), 75);
+  return projClip(f(pts(implied), yds) - f(LG.pts, LG.yds), -4, 4);
+}
+
+// ---- a single player ----
+// Returns {proj, base, layers:{...}} for `week`, using only information from before that week.
+function projectPlayer(year, week, p, ctx){
+  ctx = ctx || {};
+  const hist = projHistory(year), means = projPosMeans(year, week);
+  const e = hist[projKey(p)] || {key:projKey(p), name:p.name, pos:p.pos, i:p.i, g:[]};
+  const b = projBaseline(e, week, means);
+  let proj = b.base; const layers = {};
+  const M = nflm(), nx = (!ctx.noFuture && M && M.next && M.next.week===week) ? M.next : null;
+  const pid = p.i != null ? String(p.i) : null, rec = M && pid ? M.pl[pid] : null;
+  const teamId = rec ? rec.t : (p.pos==='D/ST' && p.i<0 ? String(-p.i-16000) : null);
+  // usage, light weight
+  if(M && rec){ const op = projOppPoints({pos:p.pos, u:rec.u}, week); if(op!=null){ const w = PROJ_CFG.usageWeight; layers.usage = w*(op-proj); proj += layers.usage; } }
+  // opponent against the position (2)
+  const g = nx && teamId ? nx.g[teamId] : null;
+  if(M && g && ['QB','RB','WR','TE'].includes(p.pos)){
+    const a = projPosAllowed(M, g.opp, p.pos, week);
+    if(a){ const f = projClip(Math.pow(a.factor, PROJ_CFG.posDefPower), 1-PROJ_CFG.posDefClip, 1+PROJ_CFG.posDefClip); layers.opp = proj*(f-1); proj *= f; }
+  }
+  if(M && g && p.pos==='D/ST'){
+    const imp = g.ou!=null && g.sp!=null ? g.ou/2 - g.sp/2 : null;   // the opponent's implied total (sp = this team's spread, positive when favored)
+    const d = projDefenseDelta(M, teamId, g.opp, week, imp);
+    if(d!=null){ layers.oppOffense = d; proj += d; }
+  }
+  // game script from the spread (5): favorites run, underdogs throw
+  if(g && g.sp!=null){ const s = projClip(g.sp, -14, 14); const k = {RB:0.006, WR:-0.003, TE:-0.003, QB:-0.002}[p.pos];
+    if(k){ layers.script = proj*k*s; proj += layers.script; } }
+  // injuries (4): the player himself, then his teammates' targets and carries
+  const inj = nx && pid && M.inj ? M.inj[pid] : null;
+  if(inj){ const f = {Out:0, Doubtful:0.3, Questionable:0.92}[inj.s]; if(f!=null){ layers.injury = proj*(f-1); proj *= f; } }
+  if(nx && rec && ['RB','WR','TE'].includes(p.pos)){
+    const mates = Object.keys(M.pl).filter(id=>M.pl[id].t===rec.t && M.pl[id].pos===p.pos);
+    const load = id => { const rows = projUsageRecent(M.pl[id], week); return rows.length ? projMean(rows.map(r=>r[1]+0.6*r[2])) : 0; };
+    let lost = 0, rest = 0;
+    mates.forEach(id=>{ const st = M.inj && M.inj[id] ? M.inj[id].s : null; const l = load(id);
+      if(st==='Out') lost += l; else rest += l; });
+    const mine = load(pid);
+    if(lost>0 && rest>0 && mine>0){ const op = projOppPoints({pos:p.pos,u:rec.u}, week)||proj; const per = op/Math.max(1,mine); layers.teammates = 0.45*lost*(mine/rest)*per*0.5; proj += layers.teammates; }
+  }
+  // calibration (9): half of the position's average miss so far this season
+  if(!ctx.noBias){ const bias = projBias(year, week)[p.pos]; if(bias && !(inj && inj.s==='Out')){ layers.bias = bias; proj += bias; } }
+  return {proj: Math.max(0, proj), base:b.base, n:b.n, layers, pos:p.pos, name:p.name};
+}
+
+// ---- report-card calibration of the baseline ----
+const _projBias = {};
+function projBias(year, week){
+  const k = year+':'+week; if(_projBias[k]) return _projBias[k];
+  const out = {}, sum = {}, n = {};
+  const done = Object.keys(PLAYER_SCORES[year]||{}).map(Number).filter(w=>w>=3 && w<week);
+  done.forEach(w=>Object.values(PLAYER_SCORES[year][w]).forEach(t=>t.forEach(p=>{
+    if(p.bench) return;
+    const r = projectPlayer(year, w, p, {noBias:true, noFuture:true});
+    sum[p.pos] = (sum[p.pos]||0)+(p.pts-r.proj); n[p.pos] = (n[p.pos]||0)+1; })));
+  Object.keys(sum).forEach(pos=>{ out[pos] = PROJ_CFG.biasWeight*(sum[pos]/n[pos])*(n[pos]/(n[pos]+PROJ_CFG.biasStrength)); });
+  return _projBias[k] = out;
+}
+
+// ---- a team ----
+function projRosterKey(year, week, owner){
+  const w = PLAYER_SCORES[year] && PLAYER_SCORES[year][week]; if(!w) return null;
+  return Object.keys(w).find(t=>ownerForTeam(year,t)===owner) || null;
+}
+// Lineup: the one actually started that week when it is on file (so a finished week is graded on the lineup used),
+// otherwise last week's starters, minus anyone ruled out.
+function projLineup(year, week, owner){
+  const key = projRosterKey(year, week, owner);
+  if(key) return {source:'week', players: PLAYER_SCORES[year][week][key].filter(p=>!p.bench)};
+  for(let w=week-1; w>=1; w--){ const k = projRosterKey(year, w, owner); if(k) return {source:'last', players: PLAYER_SCORES[year][w][k].filter(p=>!p.bench)}; }
+  return {source:'none', players:[]};
+}
+function projTeam(year, week, owner, ctx){
+  const L = projLineup(year, week, owner);
+  const rows = L.players.map(p=>{ const r = projectPlayer(year, week, p, ctx); return {name:p.name, pos:p.pos, actual:p.pts, proj:r.proj, layers:r.layers, id:p.i}; });
+  return {owner, week, source:L.source, rows, proj: rows.reduce((a,r)=>a+r.proj,0)};
+}
+const _projSd = {};
+function projSd(year, week, owner){
+  const k = year+':'+week+':'+owner; if(_projSd[k]!=null) return _projSd[k];
+  const mine = [], all = [];
+  (MATCHUPS[year]||[]).filter(w=>!w.playoff && w.w<week).forEach(wk=>wk.g.forEach(([a,sa,b,sb])=>{
+    all.push(sa, sb); if(ownerForTeam(year,a)===owner) mine.push(sa); if(ownerForTeam(year,b)===owner) mine.push(sb); }));
+  const sd = a => { const m = projMean(a); return Math.sqrt(projMean(a.map(x=>(x-m)*(x-m)))); };
+  const lg = all.length>=12 ? sd(all) : 22, w = Math.min(1, mine.length/10);
+  return _projSd[k] = Math.max(14, mine.length>=4 ? sd(mine)*w + lg*(1-w) : lg);
+}
+// Stretch (or shrink) the raw probability by how far past weeks' results followed it.
+const _projCal = {};
+function projCalibration(year, week){
+  const k = year+':'+week; if(_projCal[k]!=null) return _projCal[k];
+  const xs = [], ys = [];
+  (MATCHUPS[year]||[]).filter(w=>!w.playoff && w.w>=4 && w.w<week).forEach(wk=>wk.g.forEach(([a,sa,b,sb])=>{
+    const oa = ownerForTeam(year,a), ob = ownerForTeam(year,b); if(!oa||!ob||sa===sb) return;
+    const p = projRawWin(year, wk.w, oa, ob); xs.push(p-0.5); ys.push((sa>sb?1:0)-0.5); }));
+  if(xs.length<12) return _projCal[k] = PROJ_CFG.calibDefault;
+  let num = 0, den = 0; xs.forEach((x,i)=>{ num += x*ys[i]; den += x*x; });
+  return _projCal[k] = projClip(den>0 ? num/den : PROJ_CFG.calibDefault, 0.2, 1);
+}
+const _projTeamCache = {};
+function projTeamCached(year, week, owner){
+  const k = year+':'+week+':'+owner+':'+(nflm()?nflm().through:0); return _projTeamCache[k] || (_projTeamCache[k] = projTeam(year, week, owner));
+}
+function projRawWin(year, week, a, b){
+  const A = projTeamCached(year, week, a), B = projTeamCached(year, week, b);
+  const sd = Math.sqrt(projSd(year,week,a)**2 + projSd(year,week,b)**2);
+  return projPhi((A.proj-B.proj)/sd);
+}
+// Pregame win probability of owner `a` against `b`.
+function projWinProb(year, week, a, b){ const p = projRawWin(year, week, a, b); return 0.5 + projCalibration(year, week)*(p-0.5); }
+
+// ---- a whole week ----
+function projWeek(year, week){
+  const sched = (FULL_SCHEDULE[year]||[]).find(w=>w.w===week); if(!sched) return null;
+  const done = (MATCHUPS[year]||[]).find(w=>w.w===week);
+  return sched.g.map(([ta,tb], i)=>{
+    const a = ownerForTeam(year,ta), b = ownerForTeam(year,tb);
+    const A = projTeamCached(year,week,a), B = projTeamCached(year,week,b), p = projWinProb(year,week,a,b);
+    const g = done && done.g[i] && ownerForTeam(year,done.g[i][0])===a ? done.g[i] : done && done.g.find(x=>ownerForTeam(year,x[0])===a);
+    return {a, b, ta, tb, pa:p, raw:projRawWin(year,week,a,b), projA:A.proj, projB:B.proj, source:A.source, actualA: g?g[1]:null, actualB: g?g[3]:null, rowsA:A.rows, rowsB:B.rows};
+  });
+}
+
+// ---- live: win probability with part of the week banked ----
+// g is a LIVE game ({a,b,aPts,aRem,bPts,bRem}). Spread of what is left scales with the share of the week still to play.
+function projLiveGame(year, week, g){
+  const a = ownerForTeam(year,g.a), b = ownerForTeam(year,g.b);
+  const fa = Math.min(1, Math.max(0.02, g.aRem/Math.max(40, teamBaseMean(a,year)))), fb = Math.min(1, Math.max(0.02, g.bRem/Math.max(40, teamBaseMean(b,year))));
+  const mu = (g.aPts+g.aRem) - (g.bPts+g.bRem);
+  const sd = Math.sqrt(projSd(year,week,a)**2*fa + projSd(year,week,b)**2*fb);
+  return {a, b, projA:g.aPts+g.aRem, projB:g.bPts+g.bRem, pa: sd>0 ? projPhi(mu/sd) : (mu>0?1:0)};
+}

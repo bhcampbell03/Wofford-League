@@ -34,12 +34,20 @@ jobs:
           ESPN_S2: ${{ secrets.ESPN_S2 }}
           ESPN_SWID: ${{ secrets.ESPN_SWID }}
         run: node tools/espn_live.mjs
+      - name: Save the odds after this scrape
+        continue-on-error: true      # the scores still publish if this step fails
+        run: |
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+          SIMS=6000 node tools/snapshot_live_odds.mjs
       - name: Commit
         run: |
           node --check live.js
+          [ -f odds_log.js ] && node --check odds_log.js
+          [ -f live_log.js ] && node --check live_log.js
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add live.js
+          for f in live.js live_log.js odds_log.js; do if [ -f "$f" ]; then git add "$f"; fi; done
           if git diff --cached --quiet; then echo "No change."; exit 0; fi
           git commit -m "Live scores"
           git pull --rebase origin "${GITHUB_REF_NAME}"
