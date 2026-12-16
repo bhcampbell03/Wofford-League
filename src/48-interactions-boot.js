@@ -995,7 +995,6 @@ const FEATURE_INDEX = [
   {label:"Draft Room", page:"Transactions", subTab:"Draft Room", keywords:["draft room","mock draft","draft prep","cheat sheet"]},
   {label:"Season Calendar", page:"Home", keywords:["calendar","deadlines","lineup lock","schedule dates"]},
   {label:"Player Finder", page:"Analytics", keywords:["player finder","week range","points over weeks"]},
-  {label:"League Almanac", page:"Almanac", keywords:["almanac","encyclopedia","entry","profile"]},
   {label:"Storylines", page:"Home", keywords:["storylines","storyline","streaks","what is happening"]},
   {label:"Season Simulator", page:"Playoffs", keywords:["simulator","simulate","season simulator","what if","playoff odds"]},
   {label:"Franchise Grades", page:"History", keywords:["franchise grades","team grades","grade breakdown"]},

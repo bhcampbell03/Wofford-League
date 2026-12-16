@@ -2,7 +2,7 @@
 
 // Set SHOW_ODDS to true to bring the Odds tab (and its menu, directory and search entries) back.
 const SHOW_ODDS = false;
-const PAGES = ["Home","Dashboard","Current Season","Odds","Analytics","History","Rivalries","Transactions","Franchise","Bylaws","Glossary","Playoffs","Almanac"].filter(p=>SHOW_ODDS || p!=="Odds");
+const PAGES = ["Home","Dashboard","Current Season","Odds","Analytics","History","Rivalries","Transactions","Franchise","Bylaws","Glossary","Playoffs"].filter(p=>SHOW_ODDS || p!=="Odds");
 // Shorter label for the nav bar only -- the page id (routing, search index,
 // PLAYOFF_QUALIFIERS lookups, etc.) stays "Records & Awards" everywhere else.
 const NAV_LABELS = {};
@@ -237,8 +237,6 @@ function renderPage(){
   else if(currentPage==="Bylaws") app.innerHTML = pageBylaws();
   else if(currentPage==="Glossary") app.innerHTML = pageGlossary();
   else if(currentPage==="Playoffs") app.innerHTML = pagePlayoffs();
-  else if(currentPage==="Almanac") app.innerHTML = pageAlmanac();
-  { const al = document.getElementById("almanacLink"); if(al) al.classList.toggle("on", currentPage==="Almanac"); }
   attachPageHandlers();
   if(document.getElementById('pfOut')){ try{ pfRun(); }catch(e){} }
   const brandText = document.getElementById("brandText");

@@ -279,11 +279,11 @@ function simGo(){
 }
 
 // ===================== QUEUE PACK 4: League Almanac =====================
+// The Almanac is not a public page. Its entries are a database the league bot reads (almanacBotAnswer); pageAlmanac stays defined but nothing routes to it.
 let _alm = {q:'', type:'All', sel:null}, _almIdx = null, _almPlayers = null;
 const _almF1 = v=>(+v).toFixed(1);
 const _almOrd = k=>k+(["th","st","nd","rd"][(k%100>10&&k%100<14)?0:Math.min(k%10,4)%4]||"th");
-function almL(type, id, label){ return `<a href="#" class="alm-link" data-alm="${type}:${String(id).replace(/"/g,'&quot;')}">${label}</a>`; }
-document.addEventListener('click', e=>{ const a = e.target.closest && e.target.closest('[data-alm]'); if(!a) return; e.preventDefault(); const v = a.getAttribute('data-alm'), i = v.indexOf(':'); almanacOpen(v.slice(0,i), v.slice(i+1)); });
+function almL(type, id, label){ return label; }
 function almPlayerMap(){
   if(_almPlayers) return _almPlayers;
   const m = new Map();
@@ -343,7 +343,7 @@ function almPlayer(k){
   const best = started.slice().sort((a,b)=>b.pts-a.pts)[0];
   const latest = rows.reduce((a,r)=>(r.y>a.y||(r.y===a.y&&r.w>a.w))?r:a, {y:0,w:0}), allLatest = askPlayerRows().reduce((a,r)=>(r.y>a.y||(r.y===a.y&&r.w>a.w))?r:a, {y:0,w:0});
   const drafts = []; Object.keys(DRAFTS).sort().forEach(y=>(DRAFTS[y].picks||[]).forEach(p=>{ if(_askNorm(p.player)===k) drafts.push({y,p}); }));
-  const trades = []; TRADES.forEach((t,i)=>{ [...(t.sentA||[]),...(t.sentB||[])].forEach(raw=>{ const pr = parseTradeAssetLabel(raw); if(pr && _askNorm(pr.name)===k && !trades.some(x=>x.i===i)) trades.push({i,t}); }); });
+  const trades = []; TRADES.forEach((t,i)=>{ [...(t.sentA||[]),...(t.sentB||[])].forEach(raw=>{ const pr = tradeAssetParse(raw); if(pr && _askNorm(pr.name)===k && !trades.some(x=>x.i===i)) trades.push({i,t}); }); });
   const adds = WAIVER_MOVES.filter(m=>(m.add||[]).some(n=>_askNorm(n)===k));
   const facts = [];
   facts.push(`${pos}. ${_almF1(tot)} points in ${started.length} starts across ${owners.length} team${owners.length>1?'s':''}.`);
@@ -466,7 +466,7 @@ function almanacBotAnswer(raw, t, oneEnt){
   else { const idx = BYLAWS.findIndex(a=>{ const ti = a.title.toLowerCase().replace(/article [ivx]+ – /,''); return ti.length>3 && t.includes(ti.split(' ')[0].toLowerCase()) && ti.split(' ')[0].length>4; }); if(idx>=0 && /(rule|bylaw|article|constitution)/.test(t)) sel = {type:'rule', id:String(idx)}; }
   if(!sel) return null;
   const e = almEntry(sel.type, sel.id); if(!e) return null;
-  return {lead:e.lead, extra:`<ul class="alm-facts">${e.facts.slice((sel.type==='rule'||sel.type==='rivalry'||sel.type==='trade')?0:1, (sel.type==='rule')?6:5).map(f=>`<li>${f}</li>`).join('')}</ul><p style="margin:6px 0 0"><button type="button" class="toggle-btn" data-alm="${sel.type}:${sel.id}">Open in the Almanac</button></p>`};
+  return {lead:e.lead, extra:`<ul class="alm-facts">${e.facts.slice((sel.type==='rule'||sel.type==='rivalry'||sel.type==='trade')?0:1, (sel.type==='rule')?6:5).map(f=>`<li>${f}</li>`).join('')}</ul>`};
 }
 
 // ===================== QUEUE PACK 5: bot upgrades (follow-ups, week ranges, charts) + Player Finder =====================
