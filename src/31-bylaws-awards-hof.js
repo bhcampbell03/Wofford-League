@@ -17,7 +17,7 @@ function pageBylaws(){
 
 /* ============ SEASON AWARDS, HALL OF FAME, ACHIEVEMENTS ============ */
 let _awardsYear = null, _hofView = "awards";
-const HOF_CFG = {classSize:3, waitYears:3, minScore:40, minSeasons:2, starterSeasonMinStarts:6, weights:{points:.35, war:.25, titles:.2, longevity:.2}};
+const HOF_CFG = {classSize:3, waitYears:3, minScore:85, minSeasons:5, starterSeasonMinStarts:6, weights:{points:.35, war:.25, titles:.2, longevity:.2}};
 function awardsYears(){ return [...new Set([...Object.keys(SEASONS), ...Object.keys(MATCHUPS)].map(Number))].sort((a,b)=>b-a); }
 const nmOwner = id=>{ try{ return currentTeamName(id); }catch(e){ return id; } };
 
