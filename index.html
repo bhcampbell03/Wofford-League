@@ -684,6 +684,7 @@ if(typeof MATCHUPS==="undefined"){
   .toggle-btn.active{background:var(--gold);color:#fff;}
   .ext-col{display:none;}
   table.extended .ext-col{display:table-cell;}
+  .hof-table th:nth-child(2), .hof-table td:nth-child(2){min-width:190px;}
   .pl-ext-col{display:none;}
   table.extended.scope-pl .pl-ext-col{display:table-cell;}
   table.scope-pl .ext-col, table.scope-pl .gr-col{display:none !important;}
@@ -9784,6 +9785,7 @@ function computeHallOfFame(from, to){
     p.bestRank = Math.min(...ys.map(y=>p.seasons[y].rank||99));
     p.starterSeasons = ys.filter(y=>p.seasons[y].starts>=cfg.starterSeasonMinStarts).length;
     p.titles = p.titleYears.size;
+    p.ppg = p.starts ? p.pts/p.starts : 0;
     p.ownerCount = p.owners.size;
     p.eligibleYear = p.lastYear + cfg.waitYears;
     p.active = p.lastYear >= lastYear;
@@ -9830,6 +9832,24 @@ function hofWatchRows(H){
     return {p, pace, needYrs, gap, status, earliest: Math.max(p.eligibleYear, H.lastYear+1)};
   }).filter(r=>r.p.qualifies || (r.p.starterSeasons>=2 && r.pace>=cfg.minScore*0.6)).sort((a,b)=>b.pace-a.pace);
 }
+// Awards per player for the Hall table: counts by kind, from the same data as the player pages.
+var _hofAwIdx = null;
+function hofAwardIndex(){
+  if(_hofAwIdx) return _hofAwIdx;
+  const idx = {}, bump = (n,ps,k)=>{ const key = n+'|'+ps, o = idx[key]||(idx[key]={}); o[k] = (o[k]||0)+1; };
+  paYears().forEach(y=>{
+    (paAwardsFor(y)||[]).forEach(a=>{ if(!a.p||a.wait) return; const k = a.key==='mvp'?'MVP':a.key==='scoring'?'Scoring title':/^opoy/.test(a.key)||a.key==='kicker'||a.key==='dst'?'Position POY':a.key==='pmvp'?'Playoff MVP':null; if(k) bump(a.p.name, a.p.pos, k); });
+    paAllLeague(y).forEach((tm,t)=>Object.values(tm).flat().forEach(p=>{ if(p) bump(p.name, p.pos, t===0?'All-League 1st':'All-League other'); }));
+  });
+  return (_hofAwIdx = idx);
+}
+function hofAwardText(p){
+  const o = hofAwardIndex()[p.name+'|'+p.pos] || {}, parts = [];
+  ['MVP','Scoring title','Position POY','Playoff MVP'].forEach(k=>{ if(o[k]) parts.push(`${o[k]}&times; ${k}`); });
+  const al1 = o['All-League 1st']||0, alo = o['All-League other']||0;
+  if(al1||alo) parts.push(`${al1+alo}&times; All-League${al1?` (${al1} first team)`:''}`);
+  return parts.length ? parts.join(', ') : '&mdash;';
+}
 function pageHallOfFame(){
   const H = computeHallOfFame(_hofFrom, _hofTo), cfg = HOF_CFG;
   const _hy = hofYears(), _full = H.from===_hy[0] && H.to===_hy[_hy.length-1];
@@ -9838,16 +9858,16 @@ function pageHallOfFame(){
   const inducted = new Set(H.classes.flatMap(c=>c.players)), onBallot = new Set(H.ballot);
   const status = p=> inducted.has(p) ? `<b>Class of ${p.classYear}</b>` : onBallot.has(p) ? 'On the ballot' : `Eligible ${p.eligibleYear}`;
   const row = (p,i)=>`<tr><td class="num-cell">${i!=null?i+1:""}</td><td>${nm(p)}${p.active?' <span class="note">active</span>':''}</td><td class="num-cell">${p.firstYear===p.lastYear?p.firstYear:p.firstYear+"&ndash;"+String(p.lastYear).slice(-2)}</td>
-    <td class="num-cell">${p.pts.toFixed(0)}</td><td class="num-cell">${p.titles}</td><td class="num-cell">${p.war.toFixed(2)}</td>
-    <td class="num-cell">${p.starterSeasons}</td><td class="num-cell">${p.starts}</td><td class="num-cell">${p.bestWeek.toFixed(1)}</td><td class="num-cell"><b>${p.score.toFixed(0)}</b></td><td>${status(p)}</td></tr>`;
+    <td class="num-cell">${p.starterSeasons}</td><td class="num-cell">${p.starts}</td><td class="num-cell">${p.pts.toFixed(0)}</td><td class="num-cell">${p.starts?(p.pts/p.starts).toFixed(1):'&mdash;'}</td>
+    <td class="num-cell">${p.peakYear}, ${p.seasons[p.peakYear].pts.toFixed(0)} pts${p.bestRank<99?` (#${p.bestRank} ${p.pos})`:''}</td><td class="num-cell">${p.bestWeek.toFixed(1)}</td><td class="num-cell">${p.titles||'&mdash;'}</td>
+    <td style="font-size:13px;min-width:200px">${hofAwardText(p)}</td><td>${status(p)}</td></tr>`;
   const sh = (k,label,cls,tip)=>`<th class="${cls||""} sortable${_hofSort.key===k?" sorted":""}"${tip?` data-tip="${tip}"`:""} onclick="hofSort('${k}')">${label}${_hofSort.key===k?(_hofSort.dir<0?" &#9660;":" &#9650;"):""}</th>`;
   const head = `<thead><tr><th class="num-cell">#</th>${sh("name","Player","")}${sh("lastYear","Seasons","num-cell","Sorts by last season played.")}
+    ${sh("starterSeasons","Starter<br>seasons","num-cell","Seasons with at least ${cfg.starterSeasonMinStarts} starts.")}${sh("starts","Starts","num-cell")}
     ${sh("pts","Points","num-cell","Total points scored while in a winners-bracket or regular-season starting lineup for a league owner.")}
-    ${sh("titles","Titles","num-cell","Seasons in which an owner who started him in the winners bracket won the championship.")}
-    ${sh("war","Total WAR","num-cell","Career WAR across every regular-season start for a league owner, on the baseball-style scale (10 is an MVP season, about 2 a typical starter).")}
-    ${sh("starterSeasons","Yrs","num-cell","Seasons with at least ${cfg.starterSeasonMinStarts} starts.")}
-    ${sh("starts","Starts","num-cell")}${sh("bestWeek","Best Wk","num-cell","Highest single-week score as a starter.")}
-    ${sh("score","Score","num-cell","Hall score: points ${cfg.weights.points*100}%, total WAR ${cfg.weights.war*100}%, titles ${cfg.weights.titles*100}%, longevity ${cfg.weights.longevity*100}%, each measured against the 3rd-best player at the same position.")}<th>Status</th></tr></thead>`;
+    ${sh("ppg","Pts per<br>start","num-cell","Points divided by starts.")}${sh("peakWar","Best<br>season","num-cell","The season with his highest WAR, with his points that year and his rank at his position.")}
+    ${sh("bestWeek","Best<br>week","num-cell","Highest single-week score as a starter.")}
+    ${sh("titles","Titles","num-cell","Seasons in which an owner who started him in the winners bracket won the championship.")}<th>Awards</th><th>Status</th></tr></thead>`;
   const sortArr = arr=>{ const k = _hofSort.key; if(!k) return arr; const d = _hofSort.dir; return arr.slice().sort((a,b)=> typeof a[k]==="string" ? d*a[k].localeCompare(b[k]) : d*((a[k]||0)-(b[k]||0))); };
   const table = (arr,numbered)=>`<div class="table-wrap no-collapse"><table class="table-compact hof-table">${head}<tbody>${sortArr(arr).map((p,i)=>row(p,numbered?i:null)).join("")}</tbody></table></div>`;
   const tabs = [["awards","Player Awards"],["hall","Hall"],["watch","Hall Watch"]];
