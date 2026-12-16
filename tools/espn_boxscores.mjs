@@ -105,7 +105,7 @@ export function parseSummary(sum) {
     id: String(sum.header?.id ?? comp?.id ?? ''), date: comp?.date, teams, defense, players,
     line: { provider: pc.provider?.name, details: pc.details, spread: pc.spread, over_under: pc.overUnder,
       favorite: [pc.homeTeamOdds, pc.awayTeamOdds].find(o => o?.favorite) ? ([pc.homeTeamOdds, pc.awayTeamOdds].find(o => o?.favorite)).teamId : null },
-    weather: sum.gameInfo?.weather || null, venue: sum.gameInfo?.venue?.fullName,
+    weather: sum.gameInfo?.weather ? { t: sum.gameInfo.weather.temperature ?? null, g: sum.gameInfo.weather.gust ?? null, p: sum.gameInfo.weather.precipitation ?? null, c: sum.gameInfo.weather.conditionId ?? null } : null, venue: sum.gameInfo?.venue?.fullName,
     injuries,
   };
 }
@@ -139,9 +139,10 @@ async function writeNext(year, sb) {
     let sp = Number.isFinite(+o.spread) ? -(+o.spread) : null;            // spread is the home line (negative = home favored); sp is the home team's edge
     if (sp == null && o.details) { const m = /([A-Z]{2,4})\s+(-?[\d.]+)/.exec(o.details); if (m && +m[2] < 0) sp = m[1] === home.team.abbreviation ? -(+m[2]) : +m[2]; }
     const wx = e.weather ? { t: e.weather.temperature ?? null, d: e.weather.displayValue || '' } : null;
+    const hab = home.team.abbreviation;
     const hid = String(home.team.id), aid = String(away.team.id);
-    g[hid] = { opp: aid, home: true, sp, ou: o.overUnder ?? null, wx };
-    g[aid] = { opp: hid, home: false, sp: sp == null ? null : -sp, ou: o.overUnder ?? null, wx };
+    g[hid] = { opp: aid, home: true, hab, sp, ou: o.overUnder ?? null, wx };
+    g[aid] = { opp: hid, home: false, hab, sp: sp == null ? null : -sp, ou: o.overUnder ?? null, wx };
   }
   const inj = {};
   try {
@@ -159,44 +160,30 @@ async function writeNext(year, sb) {
   console.log(`wrote ${file}: week ${week}, ${Object.keys(g).length / 2} games, ${Object.keys(inj).length} injury entries`);
 }
 
-async function main() {
-  const args = process.argv.slice(2);
-  const fx = args.indexOf('--fixture');
-  if (fx >= 0) { console.log(JSON.stringify(parseSummary(JSON.parse(readFileSync(args[fx + 1], 'utf8'))), null, 1)); return; }
-
-  let year = +args[0], week = +args[1];
-  if (!year || !week) {
-    const sb = await getJson(`${BASE}/scoreboard`);
-    year = sb.season?.year; week = sb.week?.number;
-    if (sb.season?.type !== 2) { console.log(`Season type ${sb.season?.type}, not the regular season; nothing to do.`); return; }
-  }
-  const sb = await getJson(`${BASE}/scoreboard?dates=${year}&seasontype=2&week=${week}`);
-  try { await writeNext(year, sb); } catch (e) { console.warn('next week: ' + e.message); }
+let POS_CACHE = null;
+async function scrapeWeek(year, week, sb) {
+  sb = sb || await getJson(`${BASE}/scoreboard?dates=${year}&seasontype=2&week=${week}`);
   const events = sb.events || [];
   const done = events.filter(e => e.status?.type?.completed || e.status?.type?.name === 'STATUS_FINAL');
   console.log(`${year} week ${week}: ${done.length} of ${events.length} games final`);
   if (!done.length) return;
-
   const games = [];
-  const teamIds = new Set();
   for (const e of done) {
     const sum = await getJson(`${BASE}/summary?event=${e.id}`);
     const g = parseSummary(sum);
     g.id = String(e.id); g.date = e.date;
     // the scoreboard knows the weather even when the summary does not
-    g.weather = g.weather || e.weather || null;
+    if (!g.weather && e.weather) g.weather = { t: e.weather.temperature ?? null, d: e.weather.displayValue || '' };
     if (!g.line.over_under) { const o = e.competitions?.[0]?.odds?.[0]; if (o) g.line = { provider: o.provider?.name, details: o.details, spread: o.spread, over_under: o.overUnder, favorite: null }; }
-    g.teams.forEach(t => teamIds.add(t.id));
     games.push(g);
   }
-  const pos = await positionMap([...teamIds]);
+  POS_CACHE ||= await positionMap(Array.from({ length: 34 }, (_, i) => i + 1).filter(i => ![31, 32].includes(i)));
   let filled = 0, missing = 0;
   for (const g of games) for (const tb of g.players) for (const p of tb.players) {
-    if (!p.pos && pos[p.id]) { p.pos = pos[p.id]; filled++; }
+    if (!p.pos && POS_CACHE[p.id]) { p.pos = POS_CACHE[p.id]; filled++; }
     if (!p.pos) missing++;
   }
   console.log(`positions filled from rosters: ${filled}; still missing: ${missing}`);
-
   const dir = `data/nfl/${year}`;
   mkdirSync(dir, { recursive: true });
   const file = `${dir}/w${String(week).padStart(2, '0')}.json`;
@@ -205,6 +192,25 @@ async function main() {
   if (existsSync(file)) { const old = JSON.parse(readFileSync(file, 'utf8')); if (JSON.stringify(old.data) === JSON.stringify(games)) { console.log('No changes.'); return; } }
   writeFileSync(file, JSON.stringify(out));
   console.log(`wrote ${file} (${games.length} games)`);
+}
+
+async function main() {
+  const args = process.argv.slice(2);
+  const fx = args.indexOf('--fixture');
+  if (fx >= 0) { console.log(JSON.stringify(parseSummary(JSON.parse(readFileSync(args[fx + 1], 'utf8'))), null, 1)); return; }
+  const backfill = args.includes('--backfill'), nums = args.filter(a => /^\d+$/.test(a)).map(Number);
+  let year = nums[0], week = nums[1];
+  let sb0 = null;
+  if (!year || !week) {
+    sb0 = await getJson(`${BASE}/scoreboard`);
+    year = sb0.season?.year; week = sb0.week?.number;
+    if (sb0.season?.type !== 2) { console.log(`Season type ${sb0.season?.type}, not the regular season; nothing to do.`); return; }
+  }
+  const sb = sb0 && sb0.week?.number === week ? sb0 : await getJson(`${BASE}/scoreboard?dates=${year}&seasontype=2&week=${week}`);
+  try { await writeNext(year, sb); } catch (e) { console.warn('next week: ' + e.message); }
+  // --backfill: every earlier week of the season too, so the model has history to be tested on right away
+  if (backfill) for (let w = 1; w < week; w++) await scrapeWeek(year, w);
+  await scrapeWeek(year, week, sb);
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) main().catch(e => { console.error(e); process.exit(1); });

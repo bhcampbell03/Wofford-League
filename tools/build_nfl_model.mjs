@@ -15,12 +15,19 @@ if (!year) { console.log('No box scores yet; nfl_model.js not written.'); proces
 const dir = `${DATA}/${year}`;
 const weeks = readdirSync(dir).filter(f => /^w\d+\.json$/.test(f)).sort();
 const r1 = n => Math.round(n * 10) / 10;
-const pl = {}, dp = {}, tm = {};
+const pl = {}, dp = {}, tm = {}, lines = {};
 let through = 0;
 for (const f of weeks) {
   const wk = JSON.parse(readFileSync(`${dir}/${f}`, 'utf8')); through = Math.max(through, wk.week);
   for (const g of wk.data) {
     const byTeam = {};
+    // the betting line and weather each game had, keyed by team, so past weeks can be tested with the same inputs the next week gets
+    { const home = g.teams.find(t => t.home), away = g.teams.find(t => !t.home);
+      const m = /^([A-Z]{2,4})\s+(-?\d+(?:\.\d+)?)/.exec(g.line?.details || '');
+      const edge = ab => m ? (ab === m[1] ? Math.abs(+m[2]) : -Math.abs(+m[2])) : (/EVEN|PK/i.test(g.line?.details || '') ? 0 : null);
+      if (home && away) { const L = lines[wk.week] ||= {};
+        for (const [t, o, h] of [[home, away, true], [away, home, false]])
+          L[t.id] = { opp: o.id, home: h, hab: home.abbr, sp: edge(t.abbr), ou: g.line?.over_under ?? null, wx: g.weather || null }; } }
     for (const tb of g.players) {
       byTeam[tb.team] = tb.players;
       for (const p of tb.players) {
@@ -44,7 +51,7 @@ for (const f of weeks) {
     }
   }
 }
-const model = { year, through, pl, dp, tm };
+const model = { year, through, pl, dp, tm, lines };
 const nf = `${dir}/next.json`;
 if (existsSync(nf)) { const n = JSON.parse(readFileSync(nf, 'utf8')).data; model.next = { week: n.week, g: n.g }; model.inj = n.inj; }
 writeFileSync(OUT, '// Written by tools/build_nfl_model.mjs from the scraped NFL box scores.\nconst NFL_MODEL = ' + JSON.stringify(model) + ';\n');

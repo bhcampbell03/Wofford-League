@@ -57,6 +57,14 @@ function rcEspnPlayers(year){
   return `<h3 style="margin:18px 0 6px">ESPN projections vs. the site</h3><p class="note" style="margin:0 0 6px">Average miss on team scores, by lineup. Weight on ESPN in the blend: ${(projEspnWeight(year, 99)*100).toFixed(0)}%.</p><div class="table-wrap"><table class="table-compact"><thead><tr><th>Week</th><th class="num-cell">Teams</th><th class="num-cell">ESPN only</th><th class="num-cell">History only</th><th class="num-cell">Blend</th></tr></thead><tbody>
     ${rows.map(r=>`<tr><td>${r.w}</td><td class="num-cell">${r.n}</td><td class="num-cell">${fm1(r.espn)}</td><td class="num-cell">${fm1(r.hist)}</td><td class="num-cell">${fm1(r.blend)}</td></tr>`).join('')}</tbody></table></div>`;
 }
+function rcInputCheck(year){
+  const a = projAblation(year);
+  if(!a) return `<h3 style="margin:18px 0 6px">Input check</h3><p class="note">Appears once box scores are scraped. For each input it compares the average player miss with and without it, and an input stays only if it helps.</p>`;
+  const verdict = d => d>0.02 ? 'Helps' : d<-0.02 ? 'Hurts, drop it' : 'No effect';
+  return `<h3 style="margin:18px 0 6px">Input check</h3><p class="note" style="margin:0 0 6px">Weeks ${a.weeks[0]}&ndash;${a.weeks[a.weeks.length-1]}, ${a.n} starters. Average player miss with every input: ${a.full.toFixed(3)}. Each row takes one input out.</p>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Input</th><th class="num-cell">Miss without it</th><th class="num-cell">Change</th><th>Verdict</th></tr></thead><tbody>
+    ${a.rows.map(r=>`<tr><td>${r.label}</td><td class="num-cell">${r.without.toFixed(3)}</td><td class="num-cell ${r.delta>0.02?'luck-pos':r.delta<-0.02?'luck-neg':''}">${r.delta>0?'+':''}${r.delta.toFixed(3)}</td><td>${verdict(r.delta)}</td></tr>`).join('')}</tbody></table></div>`;
+}
 function rcPlayerMiss(year, week){
   let worst = null;
   Object.keys(PLAYER_SCORES[year][week]||{}).forEach(t=>PLAYER_SCORES[year][week][t].forEach(p=>{ if(p.bench) return;
@@ -140,6 +148,7 @@ function reportCardHtml(year, W){
     ${rcOddsAccuracy(year)}
     ${rcVsEspn(year, W)}
     ${rcEspnPlayers(year)}
+    ${rcInputCheck(year)}
     <h3 style="margin:18px 0 6px">Tune-up log</h3>
     <div class="table-wrap"><table class="table-compact"><thead><tr><th>Date</th><th>Change</th><th>Effect</th></tr></thead><tbody>${MODEL_TUNELOG.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div>`;
 }
@@ -168,7 +177,7 @@ function modelNextWeek(y){
   return nxt ? {week:nxt, live:null} : null;
 }
 function layerNote(layers){
-  const names = {usage:'usage',opp:'opponent',oppOffense:'opposing offense',script:'game script',injury:'injury',teammates:'teammates out',bias:'correction'};
+  const names = {usage:'usage',total:'team total',weather:'weather',espn:'ESPN',opp:'opponent',oppOffense:'opposing offense',script:'game script',injury:'injury',teammates:'teammates out',bias:'correction'};
   return Object.keys(layers).filter(k=>Math.abs(layers[k])>=0.25).map(k=>`${names[k]} ${layers[k]>0?'+':''}${layers[k].toFixed(1)}`).join(', ');
 }
 function mountThisWeek(body){

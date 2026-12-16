@@ -21587,6 +21587,7 @@ const PROJ_CFG = {
   usageWeight: 0.2,                       // box-score usage (targets, carries) counts lightly
   posDefPower: 0.5, posDefClip: 0.15,     // how far the opponent's points allowed to the position can move a projection
   biasWeight: 0.5, biasStrength: 40,      // report-card correction: half of the average miss, scaled by how many games back it
+  totalPower: 0.4,                        // how much the betting line's implied team total moves a player
   espnDefault: 0.7,                       // weight on ESPN's projection until enough saved weeks exist to fit it
   calibDefault: 0.6                       // win-probability stretch before there is enough history to fit
 };
@@ -21683,6 +21684,17 @@ function projDefenseDelta(M, defId, oppId, before, implied){
   return projClip(f(pts(implied), yds) - f(LG.pts, LG.yds), -4, 4);
 }
 
+// Wind and rain cut passing and kicking; domes (or retractable roofs, assumed closed) get no adjustment.
+const PROJ_DOMES = ['ATL','DET','MIN','NO','LV','DAL','HOU','IND','ARI','LAR','LAC'];
+function projWeather(pos, wx, homeAbbr){
+  if(PROJ_DOMES.includes(homeAbbr)) return 1;
+  const gust = +wx.g||0, rain = (+wx.p||0)>=0.4 || /rain|snow|shower|storm/i.test(wx.d||''), cold = wx.t!=null && wx.t<=25;
+  if(pos==='QB'||pos==='WR'||pos==='TE') return (gust>=25?0.90:gust>=18?0.95:1)*(rain?0.96:1);
+  if(pos==='K') return (gust>=20?0.93:1)*(cold?0.96:1);
+  if(pos==='RB') return (gust>=20||rain)?1.02:1;
+  return 1;
+}
+
 // ---- a single player ----
 // Returns {proj, base, layers:{...}} for `week`, using only information from before that week.
 function projectPlayer(year, week, p, ctx){
@@ -21691,29 +21703,37 @@ function projectPlayer(year, week, p, ctx){
   const e = hist[projKey(p)] || {key:projKey(p), name:p.name, pos:p.pos, i:p.i, g:[]};
   const b = projBaseline(e, week, means);
   let proj = b.base; const layers = {};
-  const M = nflm(), nx = (!ctx.noFuture && M && M.next && M.next.week===week) ? M.next : null;
+  const M = nflm(), on = k => !(ctx.skip && ctx.skip.has(k));
+  // the week's slate: next week's line and weather, or the line each past week had (so history can test the same inputs)
+  const nx = (!ctx.noFuture && M && M.next && M.next.week===week) ? M.next : null;
+  const slate = ctx.noFuture || !M ? null : (nx ? nx.g : (M.lines && M.lines[week]) || null);
   const pid = p.i != null ? String(p.i) : null, rec = M && pid ? M.pl[pid] : null;
   const teamId = rec ? rec.t : (p.pos==='D/ST' && p.i<0 ? String(-p.i-16000) : null);
+  const g = slate && teamId ? slate[teamId] : null;
   // usage, light weight
-  if(M && rec){ const op = projOppPoints({pos:p.pos, u:rec.u}, week); if(op!=null){ const w = PROJ_CFG.usageWeight; layers.usage = w*(op-proj); proj += layers.usage; } }
+  if(on('usage') && M && rec){ const op = projOppPoints({pos:p.pos, u:rec.u}, week); if(op!=null){ const w = PROJ_CFG.usageWeight; layers.usage = w*(op-proj); proj += layers.usage; } }
   // opponent against the position (2)
-  const g = nx && teamId ? nx.g[teamId] : null;
-  if(M && g && ['QB','RB','WR','TE'].includes(p.pos)){
+  if(on('opp') && M && g && ['QB','RB','WR','TE'].includes(p.pos)){
     const a = projPosAllowed(M, g.opp, p.pos, week);
     if(a){ const f = projClip(Math.pow(a.factor, PROJ_CFG.posDefPower), 1-PROJ_CFG.posDefClip, 1+PROJ_CFG.posDefClip); layers.opp = proj*(f-1); proj *= f; }
   }
-  if(M && g && p.pos==='D/ST'){
+  if(on('oppOffense') && M && g && p.pos==='D/ST'){
     const imp = g.ou!=null && g.sp!=null ? g.ou/2 - g.sp/2 : null;   // the opponent's implied total (sp = this team's spread, positive when favored)
     const d = projDefenseDelta(M, teamId, g.opp, week, imp);
     if(d!=null){ layers.oppOffense = d; proj += d; }
   }
+  // the team's implied total from the betting line: a high-scoring game lifts everyone on the offense
+  if(on('total') && g && g.ou!=null && g.sp!=null && ['QB','RB','WR','TE','K'].includes(p.pos)){
+    const f = projClip(Math.pow((g.ou/2+g.sp/2)/22.5, PROJ_CFG.totalPower), 0.9, 1.12); layers.total = proj*(f-1); proj *= f; }
+  // weather: wind and rain hurt the pass game and kickers; domes are ignored
+  if(on('weather') && g && g.wx){ const f = projWeather(p.pos, g.wx, g.hab); if(f!==1){ layers.weather = proj*(f-1); proj *= f; } }
   // game script from the spread (5): favorites run, underdogs throw
-  if(g && g.sp!=null){ const s = projClip(g.sp, -14, 14); const k = {RB:0.006, WR:-0.003, TE:-0.003, QB:-0.002}[p.pos];
+  if(on('script') && g && g.sp!=null){ const s = projClip(g.sp, -14, 14); const k = {RB:0.006, WR:-0.003, TE:-0.003, QB:-0.002}[p.pos];
     if(k){ layers.script = proj*k*s; proj += layers.script; } }
   // injuries (4): the player himself, then his teammates' targets and carries
-  const inj = nx && pid && M.inj ? M.inj[pid] : null;
+  const inj = on('injury') && nx && pid && M.inj ? M.inj[pid] : null;
   if(inj){ const f = {Out:0, Doubtful:0.3, Questionable:0.92}[inj.s]; if(f!=null){ layers.injury = proj*(f-1); proj *= f; } }
-  if(nx && rec && ['RB','WR','TE'].includes(p.pos)){
+  if(on('injury') && nx && rec && ['RB','WR','TE'].includes(p.pos)){
     const mates = Object.keys(M.pl).filter(id=>M.pl[id].t===rec.t && M.pl[id].pos===p.pos);
     const load = id => { const rows = projUsageRecent(M.pl[id], week); return rows.length ? projMean(rows.map(r=>r[1]+0.6*r[2])) : 0; };
     let lost = 0, rest = 0;
@@ -21723,9 +21743,9 @@ function projectPlayer(year, week, p, ctx){
     if(lost>0 && rest>0 && mine>0){ const op = projOppPoints({pos:p.pos,u:rec.u}, week)||proj; const per = op/Math.max(1,mine); layers.teammates = 0.45*lost*(mine/rest)*per*0.5; proj += layers.teammates; }
   }
   // ESPN's own projection already counts the matchup, byes, injuries and volume; blend it in by how well it has done
-  if(!ctx.noEspn){ const e = projEspn(year, week, p); if(e!=null){ layers.espn = projEspnWeight(year, week)*(e-proj); proj += layers.espn; } }
+  if(on('espn') && !ctx.noEspn){ const e = projEspn(year, week, p); if(e!=null){ layers.espn = projEspnWeight(year, week)*(e-proj); proj += layers.espn; } }
   // calibration (9): half of the position's average miss so far this season
-  if(!ctx.noBias){ const bias = projBias(year, week)[p.pos]; if(bias && !(inj && inj.s==='Out')){ layers.bias = bias; proj += bias; } }
+  if(on('bias') && !ctx.noBias){ const bias = projBias(year, week)[p.pos]; if(bias && !(inj && inj.s==='Out')){ layers.bias = bias; proj += bias; } }
   return {proj: Math.max(0, proj), base:b.base, n:b.n, layers, pos:p.pos, name:p.name};
 }
 
@@ -21832,6 +21852,23 @@ function projLiveGame(year, week, g){
   const sd = Math.sqrt(projSd(year,week,a)**2*fa + projSd(year,week,b)**2*fb);
   return {a, b, projA:g.aPts+g.aRem, projB:g.bPts+g.bRem, pa: sd>0 ? projPhi(mu/sd) : (mu>0?1:0)};
 }
+
+// ---- input check: does each input make the projections better? ----
+// For every week that has box-score data, the same starters are projected with and without each input.
+const PROJ_INPUTS = [['usage','Usage (targets, carries)'],['opp','Opponent by position'],['oppOffense','Opposing offense (D/ST)'],['total','Betting line: team total'],['weather','Weather'],['script','Game script (spread)'],['espn','ESPN projection'],['bias','Report-card correction']];
+const _projAbl = {};
+function projAblation(year){
+  const M = nflm(); if(!M || !M.lines) return null;
+  const k = year+':'+M.through+':'+Object.keys((typeof ESPN_PROJ!=='undefined'&&ESPN_PROJ[year])||{}).length; if(_projAbl[k]) return _projAbl[k];
+  const weeks = Object.keys(M.lines).map(Number).filter(w=>w>=3 && PLAYER_SCORES[year] && PLAYER_SCORES[year][w]).sort((a,b)=>a-b);
+  if(!weeks.length) return null;
+  const sets = {all:null}; PROJ_INPUTS.forEach(([id])=>{ sets[id] = new Set([id]); });
+  const acc = {}; Object.keys(sets).forEach(id=>{ acc[id] = {ae:0, n:0}; });
+  weeks.forEach(w=>Object.values(PLAYER_SCORES[year][w]).forEach(t=>t.forEach(p=>{ if(p.bench) return;
+    Object.keys(sets).forEach(id=>{ const r = projectPlayer(year, w, p, {skip:sets[id]}); acc[id].ae += Math.abs(r.proj-p.pts); acc[id].n++; }); })));
+  const full = acc.all.ae/acc.all.n;
+  return _projAbl[k] = {weeks, n:acc.all.n, full, rows:PROJ_INPUTS.map(([id,label])=>({id, label, without:acc[id].ae/acc[id].n, delta:acc[id].ae/acc[id].n-full}))};
+}
 //@@ src/46-model-pages.js
 // ===================== Model pages: report card, this week, projection vs actual, position accuracy, injury impact =====================
 // Sections sit on the Analytics page under the "Model" tile. Each one fills in the first time it is opened
@@ -21891,6 +21928,14 @@ function rcEspnPlayers(year){
   if(!rows.length) return `<h3 style="margin:18px 0 6px">ESPN projections vs. the site</h3><p class="note">Saved before each game from now on (Tuesday, Thursday and Sunday). Once a week is final this table grades ESPN's numbers, the site's history-only numbers and the blend, and the blend weight is refit from the results.</p>`;
   return `<h3 style="margin:18px 0 6px">ESPN projections vs. the site</h3><p class="note" style="margin:0 0 6px">Average miss on team scores, by lineup. Weight on ESPN in the blend: ${(projEspnWeight(year, 99)*100).toFixed(0)}%.</p><div class="table-wrap"><table class="table-compact"><thead><tr><th>Week</th><th class="num-cell">Teams</th><th class="num-cell">ESPN only</th><th class="num-cell">History only</th><th class="num-cell">Blend</th></tr></thead><tbody>
     ${rows.map(r=>`<tr><td>${r.w}</td><td class="num-cell">${r.n}</td><td class="num-cell">${fm1(r.espn)}</td><td class="num-cell">${fm1(r.hist)}</td><td class="num-cell">${fm1(r.blend)}</td></tr>`).join('')}</tbody></table></div>`;
+}
+function rcInputCheck(year){
+  const a = projAblation(year);
+  if(!a) return `<h3 style="margin:18px 0 6px">Input check</h3><p class="note">Appears once box scores are scraped. For each input it compares the average player miss with and without it, and an input stays only if it helps.</p>`;
+  const verdict = d => d>0.02 ? 'Helps' : d<-0.02 ? 'Hurts, drop it' : 'No effect';
+  return `<h3 style="margin:18px 0 6px">Input check</h3><p class="note" style="margin:0 0 6px">Weeks ${a.weeks[0]}&ndash;${a.weeks[a.weeks.length-1]}, ${a.n} starters. Average player miss with every input: ${a.full.toFixed(3)}. Each row takes one input out.</p>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Input</th><th class="num-cell">Miss without it</th><th class="num-cell">Change</th><th>Verdict</th></tr></thead><tbody>
+    ${a.rows.map(r=>`<tr><td>${r.label}</td><td class="num-cell">${r.without.toFixed(3)}</td><td class="num-cell ${r.delta>0.02?'luck-pos':r.delta<-0.02?'luck-neg':''}">${r.delta>0?'+':''}${r.delta.toFixed(3)}</td><td>${verdict(r.delta)}</td></tr>`).join('')}</tbody></table></div>`;
 }
 function rcPlayerMiss(year, week){
   let worst = null;
@@ -21975,6 +22020,7 @@ function reportCardHtml(year, W){
     ${rcOddsAccuracy(year)}
     ${rcVsEspn(year, W)}
     ${rcEspnPlayers(year)}
+    ${rcInputCheck(year)}
     <h3 style="margin:18px 0 6px">Tune-up log</h3>
     <div class="table-wrap"><table class="table-compact"><thead><tr><th>Date</th><th>Change</th><th>Effect</th></tr></thead><tbody>${MODEL_TUNELOG.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div>`;
 }
@@ -22003,7 +22049,7 @@ function modelNextWeek(y){
   return nxt ? {week:nxt, live:null} : null;
 }
 function layerNote(layers){
-  const names = {usage:'usage',opp:'opponent',oppOffense:'opposing offense',script:'game script',injury:'injury',teammates:'teammates out',bias:'correction'};
+  const names = {usage:'usage',total:'team total',weather:'weather',espn:'ESPN',opp:'opponent',oppOffense:'opposing offense',script:'game script',injury:'injury',teammates:'teammates out',bias:'correction'};
   return Object.keys(layers).filter(k=>Math.abs(layers[k])>=0.25).map(k=>`${names[k]} ${layers[k]>0?'+':''}${layers[k].toFixed(1)}`).join(', ');
 }
 function mountThisWeek(body){
