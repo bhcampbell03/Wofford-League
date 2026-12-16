@@ -17,7 +17,7 @@ function pageBylaws(){
 
 /* ============ SEASON AWARDS, HALL OF FAME, ACHIEVEMENTS ============ */
 let _awardsYear = null, _hofView = "awards";
-const HOF_CFG = {classSize:3, waitYears:3, minScore:85, minSeasons:5, starterSeasonMinStarts:6, weights:{points:.35, war:.15, titles:.2, longevity:.2, playoffs:.1}};
+const HOF_CFG = {classSize:3, waitYears:3, minScore:85, minSeasons:5, starterSeasonMinStarts:6, posFactor:{K:0.8}, weights:{points:.35, war:.15, titles:.2, longevity:.2, playoffs:.1}};
 function awardsYears(){ return [...new Set([...Object.keys(SEASONS), ...Object.keys(MATCHUPS)].map(Number))].sort((a,b)=>b-a); }
 const nmOwner = id=>{ try{ return currentTeamName(id); }catch(e){ return id; } };
 
@@ -108,7 +108,8 @@ function pageSeasonAwards(){
 }
 
 // ---- Player Hall of Fame ----------------------------------------------------------------
-let _hofCache = {}, _hofSort = {key:null, dir:-1}, _hofFrom = null, _hofTo = null;
+let _hofCache = {}, _hofSort = {key:null, dir:-1}, _hofFrom = null, _hofTo = null, _hofPos = null;
+function hofSetPos(ps){ _hofPos = ps || null; window._hofTouched = true; renderPage(); }
 function hofSetRange(){ const f = +document.getElementById('hofFrom').value, t = +document.getElementById('hofTo').value; _hofFrom = Math.min(f,t); _hofTo = Math.max(f,t); window._hofTouched = true; renderPage(); }
 function hofSort(k){ _hofSort = {key:k, dir:(_hofSort.key===k ? -_hofSort.dir : (k==='name'?1:-1))}; window._hofTouched = true; renderPage(); }
 function hofYears(){ return Object.keys(PLAYER_SCORES).map(Number).filter(y=>Object.keys(PLAYER_SCORES[y]||{}).length).sort((a,b)=>a-b); }
@@ -165,6 +166,7 @@ function computeHallOfFame(from, to){
     const b = base[p.pos], w = cfg.weights;
     p.parts = {points:cap(p.pts/b.pts), war:cap(p.war/b.war), titles:cap(p.titles/b.titles), longevity:cap(p.starterSeasons/b.longevity), playoffs:cap(p.playoffApps/b.playoffs)};
     p.score = 100*(w.points*p.parts.points + w.war*p.parts.war + w.titles*p.parts.titles + w.longevity*p.parts.longevity + w.playoffs*p.parts.playoffs);
+    p.score *= cfg.posFactor[p.pos] || 1;
   });
   list.forEach(p=>{ p.qualifies = p.starterSeasons>=cfg.minSeasons && p.score>=cfg.minScore; });
   // classes: each year, the top N eligible, not-yet-inducted players by score
@@ -189,7 +191,7 @@ function hofWatchRows(H){
   const ballotSet = new Set(H.ballot);
   return H.list.filter(p=>p.active || p.eligibleYear>H.lastYear || ballotSet.has(p)).map(p=>{
     const b = H.base[p.pos], yrs = Math.max(1, p.starterSeasons), f = Math.max(1, cfg.minSeasons/yrs);
-    const pace = 100*(w.points*cap(p.pts*f/b.pts) + w.war*cap(p.war*f/b.war) + w.titles*cap(p.titles/b.titles) + w.longevity*cap(Math.max(p.starterSeasons,cfg.minSeasons)/b.longevity) + w.playoffs*cap(p.playoffApps/b.playoffs));
+    const pace = 100*(w.points*cap(p.pts*f/b.pts) + w.war*cap(p.war*f/b.war) + w.titles*cap(p.titles/b.titles) + w.longevity*cap(Math.max(p.starterSeasons,cfg.minSeasons)/b.longevity) + w.playoffs*cap(p.playoffApps/b.playoffs)) * (cfg.posFactor[p.pos] || 1);
     const needYrs = Math.max(0, cfg.minSeasons-p.starterSeasons), gap = Math.max(0, cfg.minScore-p.score);
     let status;
     if(p.qualifies) status = 'Clears both bars';
@@ -258,15 +260,16 @@ function pageHallOfFame(){
   const body = _hofView==="awards" ? `<div id="paWrap">${playerAwardsHtml()}</div>${(setTimeout(paAfterRender,0),'')}`
     : _hofView==="watch"
     ? `<p class="note" style="max-width:820px;margin-bottom:8px">Active players, those inside the ${cfg.waitYears}-year wait and qualified players waiting for a class, ranked by how close they are to the two bars: a Hall score of ${cfg.minScore} and ${cfg.minSeasons} seasons as a starter. Earliest is the first class he could be in.</p>
-      ${watchTable(hofWatchRows(H).slice(0,25))}`
-    : `<p class="note" style="max-width:820px;margin-bottom:8px">${H.classes.length?`Inducted players, newest class first. Each class is the top ${cfg.classSize} on the ballot once a player has ${cfg.minSeasons}+ seasons as a starter, a Hall score of ${cfg.minScore}+ and a ${cfg.waitYears}-year wait after his last season.`:`No one has been elected yet. A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, then a ${cfg.waitYears}-year wait after his last season. Candidates and their progress are on Hall Watch.`}</p>${H.classes.length ? table(H.classes.slice().reverse().flatMap(c=>c.players),true) : `<div class="table-wrap no-collapse"><table class="table-compact hof-table">${head(false)}<tbody><tr><td colspan="14" style="text-align:center;padding:22px;color:var(--soft)">No one has been elected yet.</td></tr></tbody></table></div>`}`;
+      ${watchTable(hofWatchRows(H).filter(r=>!_hofPos||r.p.pos===_hofPos).slice(0,25))}`
+    : `<p class="note" style="max-width:820px;margin-bottom:8px">${H.classes.length?`Inducted players, newest class first. Each class is the top ${cfg.classSize} on the ballot once a player has ${cfg.minSeasons}+ seasons as a starter, a Hall score of ${cfg.minScore}+ and a ${cfg.waitYears}-year wait after his last season.`:`No one has been elected yet. A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, then a ${cfg.waitYears}-year wait after his last season. Candidates and their progress are on Hall Watch.`}</p>${H.classes.length ? table(H.classes.slice().reverse().flatMap(c=>c.players).filter(p=>!_hofPos||p.pos===_hofPos),true) : `<div class="table-wrap no-collapse"><table class="table-compact hof-table">${head(false)}<tbody><tr><td colspan="14" style="text-align:center;padding:22px;color:var(--soft)">No one has been elected yet.</td></tr></tbody></table></div>`}`;
   const yopt = (sel)=>_hy.map(y=>`<option value="${y}"${y===sel?' selected':''}>${y}</option>`).join('');
   const rangeBar = `<div class="chart-toolbar" style="margin-bottom:12px;align-items:center;gap:8px"><span class="note" style="margin:0">Seasons</span>
       <select id="hofFrom" onchange="hofSetRange()">${yopt(H.from)}</select><span class="note" style="margin:0">to</span><select id="hofTo" onchange="hofSetRange()">${yopt(H.to)}</select>
       ${_full?'':`<button type="button" class="toggle-btn" onclick="_hofFrom=null;_hofTo=null;window._hofTouched=true;renderPage()">All seasons</button>`}</div>
+    <div class="chart-toolbar" style="margin-bottom:12px;align-items:center;gap:6px"><span class="note" style="margin:0">Position</span>${[[null,'All'],['QB','QB'],['RB','RB'],['WR','WR'],['TE','TE'],['K','K']].map(([k,l])=>`<button type="button" class="toggle-btn${(_hofPos||null)===k?' active':''}" onclick="hofSetPos(${k?`'${k}'`:'null'})">${l}</button>`).join('')}</div>
     ${_full?'':`<p class="note" style="max-width:820px;margin-bottom:12px">Counting only ${H.from===H.to?H.from:H.from+'&ndash;'+H.to}. Points, WAR, titles and starts come from those seasons, and the Hall is judged as of ${H.to}.</p>`}`;
   return `<div class="section-title">${iconSvg('grade')}Player Hall of Fame <span class="sub">${H.list.length} players judged${_full?'':' &middot; '+(H.from===H.to?H.from:H.from+'&ndash;'+H.to)}</span></div>
-    <p class="note" style="max-width:820px;margin-bottom:12px">Players are judged against their own position on five things: points scored for league owners (35%), championships won by owners who started them (20%), seasons as a league starter (20%), WAR (15%), and playoff appearances for owners who started them (10%). A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, and becomes eligible ${cfg.waitYears} seasons after his last start. Each year the top ${cfg.classSize} eligible players go in. Team defenses (D/ST) are not eligible.</p>
+    <p class="note" style="max-width:820px;margin-bottom:12px">Players are judged against their own position on five things: points scored for league owners (35%), championships won by owners who started them (20%), seasons as a league starter (20%), WAR (15%), and playoff appearances for owners who started them (10%). A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, and becomes eligible ${cfg.waitYears} seasons after his last start. Each year the top ${cfg.classSize} eligible players go in. Kicker scores are multiplied by ${cfg.posFactor.K}, an adjustment so kickers do not crowd out the other positions. Team defenses (D/ST) are not eligible.</p>
     ${_hofView==='awards'?'':rangeBar}
     <div class="chart-toolbar" style="margin-bottom:12px">${tabs.map(([k,l])=>`<button type="button" class="toggle-btn${_hofView===k?" active":""}" onclick="_hofPlayer=null;_hofView='${k}';window._hofTouched=true;renderPage()">${l}</button>`).join("")}</div>
     ${body}`;
