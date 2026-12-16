@@ -63,3 +63,24 @@ function pagePlayoffHistory(){
     ${seedHistoryHtml()}
     ${homeFieldEdgeHtml()}`;
 }
+
+// Extended columns for All-Time Results in Playoffs mode: bracket games only (championship bracket).
+let _poxCache = null;
+function playoffExtStats(id){
+  if(!_poxCache){
+    const R = {};
+    const get = o=>R[o]||(R[o]={seasons:0, finals:0, f:[], a:[], bw:0, bl:0, seeds:[]});
+    playoffHistoryYears().forEach(y=>{
+      let seed = {}; try{ seed = playoffSeeds(y); }catch(e){}
+      (PLAYOFF_QUALIFIERS[y]||[]).forEach(o=>{ const x = get(o); x.seasons++; if(seed[o]) x.seeds.push(seed[o]); });
+      const path = buildChampionshipPath(y), last = path.rounds.length-1;
+      path.rounds.forEach((r,ri)=>r.games.forEach(g=>[[g.oA,g.sA,g.sB],[g.oB,g.sB,g.sA]].forEach(([o,s,t])=>{
+        if(!o) return; const x = get(o); x.f.push(s); x.a.push(t); if(g.isChamp||ri===last) x.finals++;
+        if(Math.abs(s-t)>=30){ s>t ? x.bw++ : x.bl++; } })));
+    });
+    _poxCache = R;
+  }
+  const x = _poxCache[id], m = a=>a.length ? a.reduce((p,q)=>p+q,0)/a.length : null, f1 = v=>v==null?'&mdash;':v.toFixed(1);
+  if(!x) return {seasons:0, finals:0, avgF:'&mdash;', avgA:'&mdash;', hi:'&mdash;', lo:'&mdash;', bw:0, bl:0, seed:'&mdash;'};
+  return {seasons:x.seasons, finals:x.finals, avgF:f1(m(x.f)), avgA:f1(m(x.a)), hi:x.f.length?Math.max(...x.f).toFixed(1):'&mdash;', lo:x.f.length?Math.min(...x.f).toFixed(1):'&mdash;', bw:x.bw, bl:x.bl, seed:f1(m(x.seeds))};
+}

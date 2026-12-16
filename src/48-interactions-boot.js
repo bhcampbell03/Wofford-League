@@ -220,6 +220,7 @@ function attachPageHandlers(){
     recToggle.addEventListener("click", e=>{
       const btn = e.target.closest("[data-scope]"); if(!btn) return;
       recToggle.querySelectorAll(".toggle-btn").forEach(b=>b.classList.toggle("active", b===btn));
+      stTable.classList.toggle("scope-pl", btn.dataset.scope==="pl");
       const key = btn.dataset.scope==="all" ? "data-all" : btn.dataset.scope==="pl" ? "data-pl" : "data-reg";
       stTable.querySelectorAll("td[data-reg]").forEach(td=>{ td.innerHTML = td.getAttribute(key); });
     });

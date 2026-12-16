@@ -315,12 +315,13 @@ function pageHistory(){
     <div class="table-wrap freeze-col">
     <table id="standingsTable" class="sortable">
       <thead><tr>
-        <th>Team</th><th class="num-cell">Grade</th><th class="num-cell">W</th><th class="num-cell">L</th>
+        <th>Team</th><th class="num-cell gr-col">Grade</th><th class="num-cell">W</th><th class="num-cell">L</th>
         <th class="num-cell">Win%</th><th class="num-cell">Titles</th><th class="num-cell">Avg. finish</th>
         <th class="num-cell">Playoff W-L*</th><th class="num-cell" data-tip="All-time points for, regular season only (2022 on, current season to date). Switch to Playoffs or Both for points from real playoff-bracket games.">PF</th><th class="num-cell" data-tip="All-time points against, regular season only (2022 on, current season to date). Switch to Playoffs or Both for points against in real playoff-bracket games.">PA</th>
         <th class="num-cell ext-col">Blowout W</th><th class="num-cell ext-col">Blowout L</th>
         <th class="num-cell ext-col" data-tip="Weeks in 1st place: regular-season weeks this team sat first in the standings after that week's games.">Weeks in 1st</th><th class="num-cell ext-col">xW</th><th class="num-cell ext-col">xL</th>
         <th class="num-cell ext-col">Bench Left**</th>
+        <th class="num-cell pl-ext-col">Seasons</th><th class="num-cell pl-ext-col">Title games</th><th class="num-cell pl-ext-col">Avg score</th><th class="num-cell pl-ext-col">Avg allowed</th><th class="num-cell pl-ext-col">High</th><th class="num-cell pl-ext-col">Low</th><th class="num-cell pl-ext-col" data-tip="Playoff wins by 30 or more.">Blowout W</th><th class="num-cell pl-ext-col" data-tip="Playoff losses by 30 or more.">Blowout L</th><th class="num-cell pl-ext-col" data-tip="Average seed across playoff seasons; 1 is best.">Avg seed</th>
       </tr></thead>
       <tbody>
         ${standingRows.map(r=>{
@@ -328,7 +329,7 @@ function pageHistory(){
           const bench = benchById[r.id];
           return `<tr>
           <td class="team-name">${currentTeamName(r.id)}</td>
-          <td class="num-cell" style="font-weight:700;color:var(--gold-deep)">${r.grade.toFixed(1)}</td>
+          <td class="num-cell gr-col" style="font-weight:700;color:var(--gold-deep)">${r.grade.toFixed(1)}</td>
           <td class="num-cell" data-reg="${r.w}" data-all="${r.w+ext.playoffW}" data-pl="${ext.playoffW}">${r.w}</td>
           <td class="num-cell" data-reg="${r.l}" data-all="${r.l+ext.playoffL}" data-pl="${ext.playoffL}">${r.l}</td>
           <td class="num-cell" data-reg="${pctFmt(r.pct)}" data-all="${pctFmt((r.w+ext.playoffW)/((r.w+ext.playoffW+r.l+ext.playoffL)||1))}" data-pl="${ext.playoffW+ext.playoffL ? pctFmt(ext.playoffW/(ext.playoffW+ext.playoffL)) : '&mdash;'}">${pctFmt(r.pct)}</td>
@@ -343,6 +344,7 @@ function pageHistory(){
           <td class="num-cell ext-col">${ext.xW}</td>
           <td class="num-cell ext-col">${ext.xL}</td>
           <td class="num-cell ext-col">${bench? bench.left.toFixed(1) : '&mdash;'}</td>
+          ${(()=>{ const q = playoffExtStats(r.id); return `<td class="num-cell pl-ext-col">${q.seasons}</td><td class="num-cell pl-ext-col">${q.finals}</td><td class="num-cell pl-ext-col">${q.avgF}</td><td class="num-cell pl-ext-col">${q.avgA}</td><td class="num-cell pl-ext-col">${q.hi}</td><td class="num-cell pl-ext-col">${q.lo}</td><td class="num-cell pl-ext-col">${q.bw}</td><td class="num-cell pl-ext-col">${q.bl}</td><td class="num-cell pl-ext-col">${q.seed}</td>`; })()}
         </tr>`;
         }).join("")}
       </tbody>
