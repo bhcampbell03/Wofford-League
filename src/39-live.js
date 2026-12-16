@@ -127,7 +127,7 @@ function playoffTopBracketHtml(year){
   const first = Math.max(...(FULL_SCHEDULE[year]||[]).filter(w=>!w.playoff).map(w=>w.w))+1;
   const rounds = ['First Round','Semifinals','Championship'].map((t,i)=>`<div class="rh" style="left:${i*375}px"><b>${t}</b><span>Week ${first+i}</span></div>`).join('');
   return head + `<style>
-    .bk-wrap{overflow-x:auto;padding-bottom:8px}.bk{position:relative;width:1080px;height:760px;margin:0 auto}.bk svg.l{position:absolute;inset:0}
+    .bk-wrap{overflow-x:auto;padding-bottom:8px}.bk{position:relative;width:1080px;height:760px;margin:0 auto;zoom:.74}.bk svg.l{position:absolute;inset:0}
     .bk .bx{position:absolute;width:330px;background:linear-gradient(#fff,var(--panel2));border:1px solid var(--line);border-top:4px solid var(--gold);box-shadow:0 3px 10px rgba(0,0,0,.08)}
     .bk .tr{height:66px;display:flex;align-items:center;gap:10px;padding:0 14px;border-top:1px solid var(--line)}.bk .tr:first-child{border-top:0}
     .bk .sd{width:12px;font:700 14px var(--f-body);color:var(--gold-deep)}.bk .nm{font:italic 700 16px var(--f-title);line-height:1.2;white-space:nowrap}
