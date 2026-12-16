@@ -35,7 +35,7 @@ for (const f of weeks) {
         const pts = fantasyPoints({ ...p, fg_dists: Array(p.fg_made || 0).fill(40) });
         const rec = pl[p.id] || (pl[p.id] = { t: tb.team, pos: p.pos, u: [] });
         rec.t = tb.team;
-        rec.u.push([wk.week, p.targets || 0, p.rush_att || 0, r1(pts)]);
+        rec.u.push([wk.week, p.targets || 0, p.rush_att || 0, r1(pts), p.rec_td || 0, p.rush_td || 0, tb.team]);
       }
     }
     for (const t of g.teams) {

@@ -5,8 +5,10 @@
 const PROJ_CFG = {
   recentGames: 3, recentWeight: 0.6,      // 60% last three games, 40% full season
   shrinkK: 6,                             // games of evidence needed to trust a player's own average as much as his position's
-  usageWeight: 0.2,                       // box-score usage (targets, carries) counts lightly
-  off: ['opp','oppOffense'],               // inputs the report-card test showed do not help, kept in code but switched off
+  usageWeight: 0.3,
+  trendWeight: 0.3,                       // how much a rise or drop in opportunity over the last three games moves a projection
+  tdWeight: 0.5, tdCap: 3,                // how much of the gap between actual and expected touchdowns is expected to reverse                       // box-score usage (targets, carries) counts lightly
+  off: ['opp','oppOffense','trend'],               // inputs the report-card test showed do not help, kept in code but switched off
   posDefPower: 0.5, posDefClip: 0.15,     // how far the opponent's points allowed to the position can move a projection
   biasWeight: 0.5, biasStrength: 40,      // report-card correction: half of the average miss, scaled by how many games back it
   totalPower: 0.4,                        // how much the betting line's implied team total moves a player
@@ -117,6 +119,31 @@ function projWeather(pos, wx, homeAbbr){
   return 1;
 }
 
+// The team a player was on going into `week` (players get traded; the file's top-level team is only the latest).
+function projTeamAt(rec, week){ const r = (rec.u||[]).filter(x=>x[0]<week && x[6]!=null).pop() || (rec.u||[]).find(x=>x[6]!=null); return r ? String(r[6]) : rec.t; }
+// Touchdowns per target and per carry across the league, then what a player's recent opportunity should have produced.
+let _tdRate = null;
+function projTdRate(){
+  const M = nflm(); if(!M) return null; if(_tdRate && _tdRate.key===M.through) return _tdRate;
+  const a = {}; Object.values(M.pl).forEach(p=>{ if(!['RB','WR','TE'].includes(p.pos)) return; const x = a[p.pos] || (a[p.pos] = {tg:0,rt:0,ca:0,ct:0});
+    p.u.forEach(r=>{ x.tg+=r[1]; x.ca+=r[2]; x.rt+=(r[4]||0); x.ct+=(r[5]||0); }); });
+  const out = {key:M.through}; Object.keys(a).forEach(k=>{ out[k] = {rec:a[k].tg?a[k].rt/a[k].tg:0, rush:a[k].ca?a[k].ct/a[k].ca:0}; }); return _tdRate = out;
+}
+// Touchdown regression: points owed back (or owed forward) from the last four games' touchdown luck.
+function projTdLuck(rec, pos, before){
+  const R = projTdRate(), r = R && R[pos], rows = projUsageRecent(rec, before).filter(x=>x[4]!=null);
+  if(!r || rows.length<3) return null;
+  const exp = projMean(rows.map(x=>x[1]*r.rec + x[2]*r.rush)), act = projMean(rows.map(x=>(x[4]||0)+(x[5]||0)));
+  return projClip(PROJ_CFG.tdWeight*6*(exp-act), -PROJ_CFG.tdCap, PROJ_CFG.tdCap);
+}
+// Usage trend: opportunity points over the last three games against every earlier game, independent of what those games scored.
+function projUsageTrend(rec, pos, before){
+  const f = projUsageFit() && projUsageFit()[pos], rows = (rec&&rec.u||[]).filter(r=>r[0]<before);
+  if(!f || rows.length<5) return null;
+  const op = r=>Math.max(0, f.t*r[1]+f.c*r[2]), recent = rows.slice(-3), earlier = rows.slice(0,-3);
+  return projMean(recent.map(op)) - projMean(earlier.map(op));
+}
+
 // ---- a single player ----
 // Returns {proj, base, layers:{...}} for `week`, using only information from before that week.
 function projectPlayer(year, week, p, ctx){
@@ -130,10 +157,12 @@ function projectPlayer(year, week, p, ctx){
   const nx = (!ctx.noFuture && M && M.next && M.next.week===week) ? M.next : null;
   const slate = ctx.noFuture || !M ? null : (nx ? nx.g : (M.lines && M.lines[week]) || null);
   const pid = p.i != null ? String(p.i) : null, rec = M && pid ? M.pl[pid] : null;
-  const teamId = rec ? rec.t : (p.pos==='D/ST' && p.i<0 ? String(-p.i-16000) : null);
+  const teamId = rec ? projTeamAt(rec, week) : (p.pos==='D/ST' && p.i<0 ? String(-p.i-16000) : null);
   const g = slate && teamId ? slate[teamId] : null;
   // usage, light weight
   if(on('usage') && M && rec){ const op = projOppPoints({pos:p.pos, u:rec.u}, week); if(op!=null){ const w = PROJ_CFG.usageWeight; layers.usage = w*(op-proj); proj += layers.usage; } }
+  if(on('tdreg') && M && rec && ['RB','WR','TE'].includes(p.pos)){ const d = projTdLuck(rec, p.pos, week); if(d!=null){ layers.tdreg = d; proj += d; } }
+  if(on('trend') && M && rec && ['RB','WR','TE'].includes(p.pos)){ const d = projUsageTrend(rec, p.pos, week); if(d!=null){ layers.trend = PROJ_CFG.trendWeight*d; proj += layers.trend; } }
   // opponent against the position (2)
   if(on('opp') && M && g && ['QB','RB','WR','TE'].includes(p.pos)){
     const a = projPosAllowed(M, g.opp, p.pos, week);
@@ -168,6 +197,8 @@ function projectPlayer(year, week, p, ctx){
   if(on('espn') && !ctx.noEspn){ const e = projEspn(year, week, p); if(e!=null){ layers.espn = projEspnWeight(year, week)*(e-proj); proj += layers.espn; } }
   // calibration (9): half of the position's average miss so far this season
   if(on('bias') && !ctx.noBias){ const bias = projBias(year, week)[p.pos]; if(bias && !(inj && inj.s==='Out')){ layers.bias = bias; proj += bias; } }
+  // a team on its bye scores nothing: the slate lists every team playing that week
+  if(on('bye') && slate && teamId && Object.keys(slate).length>=20 && !slate[teamId]){ layers.bye = -proj; proj = 0; }
   return {proj: Math.max(0, proj), base:b.base, n:b.n, layers, pos:p.pos, name:p.name};
 }
 
@@ -277,7 +308,7 @@ function projLiveGame(year, week, g){
 
 // ---- input check: does each input make the projections better? ----
 // For every week that has box-score data, the same starters are projected with and without each input.
-const PROJ_INPUTS = [['usage','Usage (targets, carries)'],['opp','Opponent by position'],['oppOffense','Opposing offense (D/ST)'],['total','Betting line: team total'],['weather','Weather'],['script','Game script (spread)'],['espn','ESPN projection'],['bias','Report-card correction']];
+const PROJ_INPUTS = [['bye','Bye weeks'],['tdreg','Touchdown regression'],['trend','Usage trend'],['usage','Usage (targets, carries)'],['opp','Opponent by position'],['oppOffense','Opposing offense (D/ST)'],['total','Betting line: team total'],['weather','Weather'],['script','Game script (spread)'],['espn','ESPN projection'],['bias','Report-card correction']];
 const _projAbl = {};
 function projAblation(year){
   const M = nflm(); if(!M || !M.lines) return null;
