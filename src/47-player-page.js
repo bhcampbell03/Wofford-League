@@ -43,6 +43,25 @@ function plBars(row, max){
     bars += `<text x="${bx+8}" y="78" text-anchor="middle" font-size="9" fill="#6B6B6B">${w}</text>`; }
   return `<svg viewBox="0 0 ${W} ${H}" width="${W}" style="max-width:100%;height:auto"><line x1="22" x2="${W-4}" y1="66" y2="66" stroke="#CFC8B4"/>${bars}</svg>`;
 }
+// ---- NFL season lines from Pro Football Reference (pfr_stats.js): full-season NFL production, not just weeks on a league roster ----
+function pfrRows(name,pos){ if(typeof PFR_STATS==='undefined') return []; const o = PFR_STATS[name+'|'+pos]; if(!o) return [];
+  return Object.keys(o).map(Number).sort((a,b)=>a-b).map(y=>{ const r = {y}; PFR_COLS.forEach((c,i)=>{ r[c] = o[y][i]; }); return r; }); }
+function pfrLatest(name,pos){ const r = pfrRows(name,pos); return r.length ? r[r.length-1] : null; }
+function pfrLine(r,pos){
+  const f = n=>Math.round(n).toLocaleString();
+  if(pos==='QB'){ const bits = [`${f(r.cmp)}/${f(r.patt)}, ${f(r.pyds)} yds, ${r.ptd} TD, ${r.int} INT`]; if(r.ratt>=15) bits.push(`${f(r.ratt)} rush, ${f(r.ryds)} yds, ${r.rtd} TD`); return bits.join(' &middot; '); }
+  const bits = [];
+  if(pos==='RB' || r.ratt>=10) bits.push(`${f(r.ratt)} rush, ${f(r.ryds)} yds, ${r.rtd} TD`);
+  bits.push(`${f(r.rec)}/${f(r.tgt)} rec, ${f(r.recyds)} yds, ${r.rectd} TD`);
+  return bits.join(' &middot; ');
+}
+function pfrSeasonsHtml(name,pos,seasons){
+  const rows = pfrRows(name,pos); if(!rows.length) return '';
+  const mine = {}; seasons.forEach(r=>{ mine[r.y] = r; });
+  const body = rows.slice().reverse().map(r=>{ const m = mine[r.y], share = m && r.ppr>0 ? Math.round(m.pts/r.ppr*100) : null;
+    return `<tr><td>${r.y}</td><td>${r.tm}</td><td class="num-cell">${r.age}</td><td class="num-cell">${r.g}${r.gs?' <span class="note">('+r.gs+' st)</span>':''}</td><td>${pfrLine(r,pos)}</td><td class="num-cell">${r.ppr.toFixed(1)}</td><td class="num-cell">${r.posrank?pos+r.posrank:'&mdash;'}</td><td class="num-cell">${r.ovrank||'&mdash;'}</td><td class="num-cell">${m?m.pts.toFixed(1)+' <span class="note">'+share+'%</span>':'<span class="note">never rostered</span>'}</td></tr>`; }).join('');
+  return `<div class="section-title minor" style="margin-top:22px">NFL seasons</div><p class="note" style="margin:0 0 8px">Full regular-season NFL production from Pro Football Reference, scored with the league's PPR settings. The last column is what he scored while on a Wofford roster and the share of his season that covers.</p><div class="table-wrap"><table class="table-compact"><thead><tr><th>Year</th><th>Team</th><th class="num-cell">Age</th><th class="num-cell">Games</th><th>Stat line</th><th class="num-cell">PPR pts</th><th class="num-cell">Pos rank</th><th class="num-cell">Overall</th><th class="num-cell">On rosters</th></tr></thead><tbody>${body}</tbody></table></div>`;
+}
 function playerPageHtml(pl){
   const {name,pos} = pl, seasons = plSeasons(name,pos), honors = plHonors(name,pos), live = currentSeasonInProgressYear();
   const back = `<button type="button" class="filter-chip chip-sm" onclick="hofPlayerClose()" style="margin-bottom:12px">&larr; Back</button>`;
@@ -51,7 +70,7 @@ function playerPageHtml(pl){
   const cfg = HOF_CFG, tot = seasons.reduce((a,r)=>({pts:a.pts+r.pts,g:a.g+r.g,st:a.st+r.st}),{pts:0,g:0,st:0}), bestG = seasons.map(r=>({...r.best,y:r.y})).sort((a,b)=>b.pts-a.pts)[0];
   const status = pos==='D/ST' ? 'Team defenses are not eligible for the Hall of Fame.' : !hof ? '' : hof.classYear ? `Inducted, class of ${hof.classYear}.` : `Hall score ${hof.score.toFixed(0)} (${cfg.minScore} needed), ${hof.starterSeasons} of ${cfg.minSeasons} starter seasons. ${hof.eligibleYear>computeHallOfFame().lastYear?`Eligible ${hof.eligibleYear}${hof.active?' if he stays active until then':''}.`:'Eligible now.'}`;
   const stat = (v,l)=>`<div class="pl-stat"><div class="pl-v">${v}</div><div class="pl-l">${l}</div></div>`;
-  const head = `<div class="card pl-head"><div><div class="pl-name">${name} <span class="aw-pos" style="font-size:13px">${pos}</span></div><div class="note">${seasons[0].y===seasons[seasons.length-1].y?seasons[0].y:seasons[0].y+'&ndash;'+seasons[seasons.length-1].y} &middot; ${[...new Set(seasons.flatMap(r=>r.owners))].map(currentTeamName).join(', ')||'never started'}</div><div class="note" style="margin-top:6px;max-width:520px">${status}</div></div>
+  const head = `<div class="card pl-head"><div><div class="pl-name">${name} <span class="aw-pos" style="font-size:13px">${pos}</span></div><div class="note">${(()=>{ const L = pfrLatest(name,pos); return L ? L.tm+' &middot; age '+L.age+' in '+L.y+' &middot; ' : ''; })()}${seasons[0].y===seasons[seasons.length-1].y?seasons[0].y:seasons[0].y+'&ndash;'+seasons[seasons.length-1].y} &middot; ${[...new Set(seasons.flatMap(r=>r.owners))].map(currentTeamName).join(', ')||'never started'}</div><div class="note" style="margin-top:6px;max-width:520px">${status}</div></div>
     <div class="pl-stats">${stat(tot.pts.toFixed(0),'Points rostered')}${stat(tot.st.toFixed(0),'Started points')}${stat(tot.g,'Games')}${stat(bestG.pts.toFixed(1),'Best week')}${stat(honors.length,'Honors')}</div></div>`;
   const cab = `<div class="section-title minor" style="margin-top:22px">Trophy Case</div>${honors.length?`<div class="trophy-cabinet"><div class="trophy-nameplate">${name} &middot; Trophy Case</div><div class="trophy-shelf"><div class="trophy-row">${trophyItemsHtml(honors,'pl')}</div><div class="trophy-shelf-floor"></div></div></div>`:'<p class="note">No player awards or All-League selections yet.</p>'}`;
   const hist = HOF_WAR_SEASONS(hof);
@@ -60,6 +79,6 @@ function playerPageHtml(pl){
   const charts = `<div class="section-title minor" style="margin-top:22px">Week by week</div><p class="note" style="margin:0 0 8px">Green bars are weeks he started for a league owner, gray bars are weeks on a bench. A dash is a week on no roster. Hover a bar for the owner.</p>${seasons.slice().reverse().map(r=>`<div class="plp-chart"><div class="plp-chart-h"><b>${r.y}${r.y===live?'*':''}</b> <span class="note">${r.pts.toFixed(0)} points in ${r.g} games</span></div>${plBars(r,max)}</div>`).join('')}`;
   const games = seasons.flatMap(r=>r.weeks.map(x=>({...x,y:r.y}))).sort((a,b)=>b.pts-a.pts).slice(0,6);
   const bestHtml = `<div class="section-title minor" style="margin-top:22px">Best games</div><div class="table-wrap"><table class="table-compact"><thead><tr><th>Game</th><th class="num-cell">Points</th><th>Owner</th><th>Lineup spot</th></tr></thead><tbody>${games.map(g=>`<tr><td>${g.y} week ${g.w}</td><td class="num-cell">${g.pts.toFixed(1)}</td><td>${g.owner?currentTeamName(g.owner):''}</td><td>${g.started?'Started':'Bench'}</td></tr>`).join('')}</tbody></table></div>`;
-  return `${back}${head}${cab}${table}${charts}${bestHtml}`;
+  return `${back}${head}${cab}${table}${pfrSeasonsHtml(name,pos,seasons)}${charts}${bestHtml}`;
 }
 function HOF_WAR_SEASONS(hof){ const o = {}; if(hof) Object.keys(hof.seasons).forEach(y=>{ o[y] = hof.seasons[y].war; }); return o; }

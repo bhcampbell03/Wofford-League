@@ -148,7 +148,8 @@ function computeHallOfFame(from, to){
     p.playoffApps = p.playoffYears.size;
     p.ppg = p.starts ? p.pts/p.starts : 0;
     { const b = (typeof PLAYER_BIRTHS!=='undefined' && PLAYER_BIRTHS[p.name+'|'+p.pos]) || null;
-      if(b){ const d = new Date(b+'T12:00:00'), n = new Date(); let a = n.getFullYear()-d.getFullYear(); if(n.getMonth()<d.getMonth() || (n.getMonth()===d.getMonth() && n.getDate()<d.getDate())) a--; p.age = a; } }
+      if(b){ const d = new Date(b+'T12:00:00'), n = new Date(); let a = n.getFullYear()-d.getFullYear(); if(n.getMonth()<d.getMonth() || (n.getMonth()===d.getMonth() && n.getDate()<d.getDate())) a--; p.age = a; }
+      else { const L = pfrLatest(p.name,p.pos); if(L) p.age = L.age + (new Date().getFullYear()-L.y); } }
     p.ownerCount = p.owners.size;
     p.eligibleYear = p.lastYear + cfg.waitYears;
     p.active = p.lastYear >= lastYear;
