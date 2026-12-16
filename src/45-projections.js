@@ -16,6 +16,8 @@ const PROJ_CFG = {
   espnDefault: 0.7,                       // weight on ESPN's projection until enough saved weeks exist to fit it
   calibDefault: 0.6                       // win-probability stretch before there is enough history to fit
 };
+// Weights re-fit every week by tools/refit_model.mjs (model_params.js); without that file the values above stand.
+if(typeof MODEL_PARAMS!=='undefined' && MODEL_PARAMS){ Object.assign(PROJ_CFG, MODEL_PARAMS.params||{}); if(MODEL_PARAMS.off) PROJ_CFG.off = MODEL_PARAMS.off.slice(); }
 const nflm = () => (typeof NFL_MODEL !== 'undefined' && NFL_MODEL && NFL_MODEL.pl) ? NFL_MODEL : null;
 const projKey = p => p.i != null ? 'i' + p.i : p.name + '|' + p.pos;
 const projMean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
@@ -366,6 +368,14 @@ function projLiveGame(year, week, g){
 // ---- input check: does each input make the projections better? ----
 // For every week that has box-score data, the same starters are projected with and without each input.
 const PROJ_INPUTS = [['bye','Bye weeks'],['tdreg','Touchdown regression'],['trend','Usage trend'],['usage','Usage (targets, carries)'],['opp','Opponent by position'],['oppOffense','Opposing offense (D/ST)'],['total','Betting line: team total'],['weather','Weather'],['script','Game script (spread)'],['espn','ESPN projection'],['bias','Report-card correction']];
+// Average starter miss over every week with box-score data, under the current settings (what the weekly refit minimizes).
+function projFullMiss(year, fromWeek){
+  const M = nflm(); if(!M || !M.lines) return null;
+  const weeks = Object.keys(M.lines).map(Number).filter(w=>w>=(fromWeek||3) && PLAYER_SCORES[year] && PLAYER_SCORES[year][w]).sort((a,b)=>a-b);
+  let ae = 0, n = 0;
+  weeks.forEach(w=>Object.values(PLAYER_SCORES[year][w]).forEach(t=>t.forEach(p=>{ if(p.bench) return; ae += Math.abs(projectPlayer(year, w, p, {}).proj-p.pts); n++; })));
+  return n ? {miss:ae/n, n, weeks:weeks.length} : null;
+}
 const _projAbl = {};
 function projAblation(year){
   const M = nflm(); if(!M || !M.lines) return null;

@@ -9,6 +9,7 @@ on:
       - Live scores
       - ESPN projections
       - NFL box scores
+      - Model refit
       - ESPN drafts, trades and waivers
       - Merge scrape into data.js
       - Close out season

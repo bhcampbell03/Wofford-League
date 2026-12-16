@@ -1,0 +1,37 @@
+name: Model refit
+
+# Every Wednesday after the box scores land (6:00 ET): re-tune the projection weights on every week with data and
+# turn inputs on or off when the evidence is clear. Writes model_params.js, which the site reads.
+on:
+  schedule:
+    - { cron: '30 7 * 9-12,1 3', timezone: 'America/New_York' }
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  refit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Refit
+        run: node tools/refit_model.mjs
+      - name: Commit
+        run: |
+          node --check model_params.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add model_params.js
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git commit -m "Model refit"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push

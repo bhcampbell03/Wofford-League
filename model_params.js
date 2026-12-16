@@ -1,0 +1,2 @@
+// Written by tools/refit_model.mjs every week: the model's tuned weights and which inputs are on.
+const MODEL_PARAMS = {"fit":"2026-12-16","through":14,"n":1186,"miss":6.1831,"params":{"shrinkK":10,"usageWeight":0.3,"tdWeight":0.5,"totalPower":0.6,"biasWeight":0.5},"off":["opp","oppOffense","trend"],"log":[{"d":"Dec 16","c":"shrinkK 6 to 8; totalPower 0.4 to 0.6; shrinkK 8 to 10","e":"Starter miss 6.20 to 6.18 (1186 starters)"}]};

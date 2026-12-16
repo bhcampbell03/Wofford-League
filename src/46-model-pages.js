@@ -202,7 +202,7 @@ function reportCardHtml(year, W){
     <h3 class="rc-h">Average miss by week</h3>
     <div class="chart-wrap" style="height:230px"><canvas id="rcMissChart" role="img" aria-label="Average miss on team scores by week against the unavoidable floor"></canvas></div>
     <h3 class="rc-h">What helps the projections</h3>
-    <p class="rc-sub" style="margin-bottom:4px">Change in average starter miss when each input is switched. Positive means it makes projections better. Inputs that hurt stay off.</p>
+    <p class="rc-sub" style="margin-bottom:4px">Change in average starter miss when each input is switched. Positive means it makes projections better. Inputs that hurt stay off. ${(typeof MODEL_PARAMS!=='undefined'&&MODEL_PARAMS)?`Weights were last refit ${MODEL_PARAMS.fit} on ${MODEL_PARAMS.n} starters; the refit runs every Wednesday.`:'Weights are refit every Wednesday once box scores are in.'}</p>
     <div class="chart-wrap" style="height:${(projAblation(year)?projAblation(year).rows.length:6)*26+50}px"><canvas id="rcInputChart" role="img" aria-label="Effect of each model input on accuracy"></canvas></div>
     ${rcTestsHtml(year)}
     <details class="rc-det"><summary>Calibration and the season by week</summary>
@@ -214,7 +214,7 @@ function reportCardHtml(year, W){
     <details class="rc-det"><summary>Input check table</summary>${rcInputCheck(year)}</details>
     <details class="rc-det"><summary>ESPN comparison</summary>${rcVsEspn(year, W)}${rcEspnPlayers(year)}</details>
     <details class="rc-det"><summary>Live win probability and playoff odds</summary>${rcHourTable(year) || '<p class="note">Fills in as live scrapes are saved after each game window.</p>'}${rcOddsAccuracy(year)}</details>
-    <details class="rc-det"><summary>Tune-up log</summary><div class="table-wrap"><table class="table-compact"><thead><tr><th>Date</th><th>Change</th><th>Effect</th></tr></thead><tbody>${MODEL_TUNELOG.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div></details>`;
+    <details class="rc-det"><summary>Tune-up log</summary><div class="table-wrap"><table class="table-compact"><thead><tr><th>Date</th><th>Change</th><th>Effect</th></tr></thead><tbody>${MODEL_TUNELOG.concat(((typeof MODEL_PARAMS!=='undefined'&&MODEL_PARAMS&&MODEL_PARAMS.log)||[]).map(r=>[r.d+' (auto refit)',r.c,r.e])).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
 let _rcCharts = [];
 function mountReportCharts(year, W){

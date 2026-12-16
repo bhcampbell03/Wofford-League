@@ -63,7 +63,7 @@ document.write('<script src="adp_fantasypros.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="history_lineups.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="trades_inferred.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="activity_trades.js?v='+Date.now()+'"><\/script>');
-document.write('<script src="nfl_model.js?v='+Date.now()+'"><\/script>');
+document.write('<script src="model_params.js?v='+Date.now()+'"><\/script>');document.write('<script src="nfl_model.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="live_log.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="espn_proj.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="odds_log.js?v='+Date.now()+'"><\/script>');
@@ -21595,6 +21595,8 @@ const PROJ_CFG = {
   espnDefault: 0.7,                       // weight on ESPN's projection until enough saved weeks exist to fit it
   calibDefault: 0.6                       // win-probability stretch before there is enough history to fit
 };
+// Weights re-fit every week by tools/refit_model.mjs (model_params.js); without that file the values above stand.
+if(typeof MODEL_PARAMS!=='undefined' && MODEL_PARAMS){ Object.assign(PROJ_CFG, MODEL_PARAMS.params||{}); if(MODEL_PARAMS.off) PROJ_CFG.off = MODEL_PARAMS.off.slice(); }
 const nflm = () => (typeof NFL_MODEL !== 'undefined' && NFL_MODEL && NFL_MODEL.pl) ? NFL_MODEL : null;
 const projKey = p => p.i != null ? 'i' + p.i : p.name + '|' + p.pos;
 const projMean = a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0;
@@ -21945,6 +21947,14 @@ function projLiveGame(year, week, g){
 // ---- input check: does each input make the projections better? ----
 // For every week that has box-score data, the same starters are projected with and without each input.
 const PROJ_INPUTS = [['bye','Bye weeks'],['tdreg','Touchdown regression'],['trend','Usage trend'],['usage','Usage (targets, carries)'],['opp','Opponent by position'],['oppOffense','Opposing offense (D/ST)'],['total','Betting line: team total'],['weather','Weather'],['script','Game script (spread)'],['espn','ESPN projection'],['bias','Report-card correction']];
+// Average starter miss over every week with box-score data, under the current settings (what the weekly refit minimizes).
+function projFullMiss(year, fromWeek){
+  const M = nflm(); if(!M || !M.lines) return null;
+  const weeks = Object.keys(M.lines).map(Number).filter(w=>w>=(fromWeek||3) && PLAYER_SCORES[year] && PLAYER_SCORES[year][w]).sort((a,b)=>a-b);
+  let ae = 0, n = 0;
+  weeks.forEach(w=>Object.values(PLAYER_SCORES[year][w]).forEach(t=>t.forEach(p=>{ if(p.bench) return; ae += Math.abs(projectPlayer(year, w, p, {}).proj-p.pts); n++; })));
+  return n ? {miss:ae/n, n, weeks:weeks.length} : null;
+}
 const _projAbl = {};
 function projAblation(year){
   const M = nflm(); if(!M || !M.lines) return null;
@@ -22191,7 +22201,7 @@ function reportCardHtml(year, W){
     <h3 class="rc-h">Average miss by week</h3>
     <div class="chart-wrap" style="height:230px"><canvas id="rcMissChart" role="img" aria-label="Average miss on team scores by week against the unavoidable floor"></canvas></div>
     <h3 class="rc-h">What helps the projections</h3>
-    <p class="rc-sub" style="margin-bottom:4px">Change in average starter miss when each input is switched. Positive means it makes projections better. Inputs that hurt stay off.</p>
+    <p class="rc-sub" style="margin-bottom:4px">Change in average starter miss when each input is switched. Positive means it makes projections better. Inputs that hurt stay off. ${(typeof MODEL_PARAMS!=='undefined'&&MODEL_PARAMS)?`Weights were last refit ${MODEL_PARAMS.fit} on ${MODEL_PARAMS.n} starters; the refit runs every Wednesday.`:'Weights are refit every Wednesday once box scores are in.'}</p>
     <div class="chart-wrap" style="height:${(projAblation(year)?projAblation(year).rows.length:6)*26+50}px"><canvas id="rcInputChart" role="img" aria-label="Effect of each model input on accuracy"></canvas></div>
     ${rcTestsHtml(year)}
     <details class="rc-det"><summary>Calibration and the season by week</summary>
@@ -22203,7 +22213,7 @@ function reportCardHtml(year, W){
     <details class="rc-det"><summary>Input check table</summary>${rcInputCheck(year)}</details>
     <details class="rc-det"><summary>ESPN comparison</summary>${rcVsEspn(year, W)}${rcEspnPlayers(year)}</details>
     <details class="rc-det"><summary>Live win probability and playoff odds</summary>${rcHourTable(year) || '<p class="note">Fills in as live scrapes are saved after each game window.</p>'}${rcOddsAccuracy(year)}</details>
-    <details class="rc-det"><summary>Tune-up log</summary><div class="table-wrap"><table class="table-compact"><thead><tr><th>Date</th><th>Change</th><th>Effect</th></tr></thead><tbody>${MODEL_TUNELOG.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div></details>`;
+    <details class="rc-det"><summary>Tune-up log</summary><div class="table-wrap"><table class="table-compact"><thead><tr><th>Date</th><th>Change</th><th>Effect</th></tr></thead><tbody>${MODEL_TUNELOG.concat(((typeof MODEL_PARAMS!=='undefined'&&MODEL_PARAMS&&MODEL_PARAMS.log)||[]).map(r=>[r.d+' (auto refit)',r.c,r.e])).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
 let _rcCharts = [];
 function mountReportCharts(year, W){

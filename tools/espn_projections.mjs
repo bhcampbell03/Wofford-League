@@ -28,6 +28,31 @@ async function get(path) {
 
 const base = `/apis/v3/games/ffl/seasons/${SEASON}/segments/0/leagues/${LEAGUE}`;
 const sched = await get(`${base}?view=mMatchupScore`);
+
+// BACKFILL=1: ESPN keeps the projection it showed for every past scoring period, so pull weeks already played.
+// A week is stored only when the numbers look like projections (not the final scores written back), and weeks
+// already saved live before kickoff are never replaced.
+if (process.env.BACKFILL) {
+  let all = {};
+  if (existsSync(FILE)) { try { all = JSON.parse(readFileSync(FILE, 'utf8').replace(/^[\s\S]*?const ESPN_PROJ\s*=\s*/, '').replace(/;\s*$/, '')); } catch { all = {}; } }
+  const done = [...new Set((sched.schedule || []).filter(g => g.winner && g.winner !== 'UNDECIDED').map(g => g.matchupPeriodId))].sort((a, b) => a - b);
+  for (const w of done) {
+    const have = all[SEASON]?.[w]; if (have && !have.bf) { console.log(`Week ${w}: saved live, kept.`); continue; }
+    const data = await get(`${base}?scoringPeriodId=${w}&view=mRoster&view=mTeam`);
+    const p = {}; let same = 0, both = 0;
+    (data.teams || []).forEach(t => (t.roster?.entries || []).forEach(e => {
+      const pl = e.playerPoolEntry?.player; if (!pl) return;
+      const pr = (pl.stats || []).find(x => x.scoringPeriodId === w && x.statSourceId === 1), ac = (pl.stats || []).find(x => x.scoringPeriodId === w && x.statSourceId === 0);
+      if (!pr) return; p[pl.id] = r2(pr.appliedTotal || 0);
+      if (ac && (pr.appliedTotal || ac.appliedTotal)) { both++; if (Math.abs((pr.appliedTotal || 0) - (ac.appliedTotal || 0)) < 0.05) same++; } }));
+    const n = Object.keys(p).length;
+    if (n < 50) { console.log(`Week ${w}: only ${n} projections found, skipped.`); continue; }
+    if (both && same / both > 0.35) { console.log(`Week ${w}: ${same} of ${both} projections equal the actual score, so ESPN has overwritten them; skipped.`); continue; }
+    (all[SEASON] ||= {})[w] = { asOf: 'backfill', bf: 1, p }; console.log(`Week ${w}: ${n} projections saved from the past (${same} of ${both} match the actual).`);
+  }
+  writeFileSync(FILE, '// Written by tools/espn_projections.mjs: ESPN\'s last projection for each rostered player before his game.\nconst ESPN_PROJ = ' + JSON.stringify(all) + ';\n');
+  process.exit(0);
+}
 const open = (sched.schedule || []).filter(g => g.home && g.away && (!g.winner || g.winner === 'UNDECIDED')).map(g => g.matchupPeriodId);
 if (!open.length) { console.log('No week left to project.'); process.exit(0); }
 const week = Math.min(...open);
