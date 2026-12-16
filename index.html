@@ -19502,7 +19502,7 @@ function paAwardsFor(y){
   const add = (key, p, detail)=>out.push({key, p, detail, owner:paOwner(p)});
   const A = computeSeasonAwards(y);
   if(A && A.mvp){ const m = P.by[A.mvp.name+'|'+A.mvp.pos] || {name:A.mvp.name,pos:A.mvp.pos,st:{}}; add('mvp', m, `${A.mvp.reg.war.toFixed(1)} WAR, ${A.mvp.regPts.toFixed(0)} points`); }
-  const sc = nonSp.slice().sort((a,b)=>b.pts-a.pts)[0]; if(sc) add('scoring', sc, `${sc.pts.toFixed(0)} points, ${sc.ppg.toFixed(1)} a game`);
+  const sc = P.list.slice().sort((a,b)=>b.pts-a.pts)[0]; if(sc) add('scoring', sc, `${sc.pts.toFixed(0)} points, ${sc.ppg.toFixed(1)} a game`);
   // breakout: biggest jump in points per game from the season before
   const prev = (PLAYER_SCORES[y-1]) ? paPlayers(y-1) : null;
   if(prev){
@@ -19551,7 +19551,7 @@ function paRoty(y){
 const PA_DEFS = [
   ['mvp','Fantasy MVP','The Player of the Year: regular-season WAR and points, each against the season\'s best.'],
   ['roty','Rookie of the Year','The top scorer who had played no NFL game in an earlier season on file. 2022 has no earlier season to check, so it is blank.'],
-  ['scoring','Scoring Champion','Most regular-season points of any player, kickers and defenses excluded.'],
+  ['scoring','Scoring Champion','Most regular-season points of any player at any position.'],
   ['kicker','Kicker of the Year','The top-scoring kicker of the regular season.'],
   ['dst','Defense of the Year','The top-scoring team defense of the regular season.'],
   ['opoyQB','OPOY: Quarterback','The top-scoring quarterback of the regular season.'],
