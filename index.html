@@ -236,8 +236,8 @@ if(typeof MATCHUPS==="undefined"){
   .hc-dots span{width:9px;height:9px;border-radius:50%;background:#d6c9ac;cursor:pointer}.hc-dots span.on{background:var(--hc-gold);transform:scale(1.2)}
   .hc-sh{font:italic 700 28px var(--f-title);padding-bottom:12px;border-bottom:3px solid var(--hc-red);margin:36px 0 18px;color:var(--hc-red)}
   .hc-shame{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:16px}
-  .hc-sc{background:#FBF1EF;border-top:4px solid var(--hc-red);padding:16px 10px 14px;display:flex;flex-direction:column;align-items:center;text-align:center}
-  .hc-sc .y{font:italic 700 20px var(--f-title);letter-spacing:.02em;color:var(--hc-red);margin-bottom:8px}
+  .hc-sc{background:#FBF4DF;border-top:4px solid #D4A72C;padding:16px 10px 14px;display:flex;flex-direction:column;align-items:center;text-align:center}
+  .hc-sc .y{font:italic 700 20px var(--f-title);letter-spacing:.02em;color:#8A6A12;margin-bottom:8px}
   .hc-sc .t{font:700 15px/1.2 var(--f-body);margin-top:8px;color:#111}.hc-sc .r{font:700 12px var(--f-body);color:var(--hc-mut);margin-top:4px}
   .hc-stories{margin-top:6px}
   .hc-story{display:flex;gap:18px;align-items:center;padding:18px 0;border-bottom:1px solid var(--hc-line);text-decoration:none;color:#111}
@@ -249,6 +249,7 @@ if(typeof MATCHUPS==="undefined"){
   .hc-shead{font:700 22px/1.2 var(--f-body);letter-spacing:-.005em}
   .hc-sdeck{font:400 14px/1.45 var(--f-body);color:var(--hc-mut);margin-top:5px}
   .hc-sh.gold{color:#111;border-bottom-color:var(--hc-gold)}
+  .hc-wall .hc-sh{color:#8A6A12;border-bottom-color:#D4A72C}
   .hc{margin-top:0}
   @media(min-width:861px){
     .hc-pg{margin:16px auto 0;min-height:0}
@@ -25030,8 +25031,8 @@ function condenseNotes(root){
 :root[data-theme="gridiron"] .hc-strip{box-shadow:0 3px 10px rgba(60,40,10,.10);position:relative;z-index:2;}
 :root[data-theme="gridiron"] .hc-gm{background:linear-gradient(#FFFFFF,#FAF7EE);box-shadow:inset 0 -3px 0 rgba(136,110,76,.20);transition:transform .15s ease,box-shadow .15s ease,background .15s ease;}
 :root[data-theme="gridiron"] .hc-gm:hover{background:#fff;box-shadow:inset 0 -3px 0 #886E4C,0 6px 14px rgba(60,40,10,.14);transform:translateY(-2px);position:relative;z-index:1;}
-:root[data-theme="gridiron"] .hc-sc{background:linear-gradient(#FDF5F3,#F8E9E6);box-shadow:0 6px 14px rgba(120,40,30,.12),0 1px 2px rgba(120,40,30,.12);transition:transform .15s ease,box-shadow .15s ease;}
-:root[data-theme="gridiron"] .hc-sc:hover{transform:translateY(-3px);box-shadow:0 12px 22px rgba(120,40,30,.18),0 2px 4px rgba(120,40,30,.14);}
+:root[data-theme="gridiron"] .hc-sc{background:linear-gradient(#FEF9E8,#F7EBC6);box-shadow:0 6px 14px rgba(150,110,20,.16),0 1px 2px rgba(150,110,20,.14);transition:transform .15s ease,box-shadow .15s ease;}
+:root[data-theme="gridiron"] .hc-sc:hover{transform:translateY(-3px);box-shadow:0 12px 22px rgba(150,110,20,.22),0 2px 4px rgba(150,110,20,.16);}
 :root[data-theme="gridiron"] .hc-it{transition:transform .15s ease;}
 :root[data-theme="gridiron"] .hc-it:hover{transform:translateX(3px);}
 :root[data-theme="gridiron"] .hc-ex{transition:transform .15s ease,background .15s ease;}
