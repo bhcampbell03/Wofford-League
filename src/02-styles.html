@@ -1006,4 +1006,7 @@
   #mChartPop{position:fixed;z-index:200;max-width:200px;padding:7px 10px;border-radius:8px;background:#222;color:#fff;font-size:.78rem;line-height:1.35;pointer-events:none;display:none}
   .hc-ask{min-height:300px}
 }
+  /* grid children may shrink below their content width; wide inner scrollers scroll instead of widening the card */
+  .grid>*{min-width:0;}
+  select{max-width:100%;}
 </style>
