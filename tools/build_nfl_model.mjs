@@ -2,6 +2,7 @@
 //   NFL_MODEL.pl[athleteId] = {t: ESPN team id, pos, u: [[week, targets, carries, fantasy points], ...]}
 //   NFL_MODEL.dp[teamId][pos] = [[week, fantasy points that defense allowed to that position], ...]
 //   NFL_MODEL.tm[teamId] = {wk, pf, yds, pa, ya}   points and yards scored and allowed, by week
+//   NFL_MODEL.sched = {weeks:{w:{teamId:{o,h,sp,ou,d}}}, abbr:{teamId:'KC'}, bye:{teamId:week}}   the rest of the regular season
 //   NFL_MODEL.next = {week, g: {teamId: {opp, home, sp, ou, wx}}}   next week's slate with the betting line
 //   NFL_MODEL.inj[athleteId] = {s: Out | Doubtful | Questionable, t: team id}
 // Run: node tools/build_nfl_model.mjs [year]      (DATA_DIR and OUT override the paths; used by the test)
@@ -60,6 +61,8 @@ const built = buildYear(year);
 const model = { year, through: built.through, pl: built.pl, dp: built.dp, tm: built.tm, lines: built.lines };
 const nf = `${built.dir}/next.json`;
 if (existsSync(nf)) { const n = JSON.parse(readFileSync(nf, 'utf8')).data; model.next = { week: n.week, g: n.g }; model.inj = n.inj; }
+const sf = `${built.dir}/sched.json`;
+if (existsSync(sf)) model.sched = JSON.parse(readFileSync(sf, 'utf8')).data;
 // earlier seasons, slimmed to what the projections use (usage rows and each week's betting line), for fitting and testing on more than one year
 const hist = {};
 for (const y of years.filter(y => y !== year)) { const h = buildYear(y); hist[y] = { year: y, through: h.through, pl: h.pl, lines: h.lines }; }

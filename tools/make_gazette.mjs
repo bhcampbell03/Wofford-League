@@ -12,7 +12,7 @@ import { resolve } from 'node:path';
 import { chromium } from 'playwright';
 
 const MODE = process.env.MODE === 'recap' ? 'recap' : 'preview';
-const browser = await chromium.launch();
+const browser = await chromium.launch(process.env.CHROME_PATH ? { executablePath: process.env.CHROME_PATH } : {});
 const page = await browser.newPage();
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
@@ -53,6 +53,24 @@ const g = await page.evaluate(() => {
         const p = Phi((mA - mB) / sd); return { a: nm(a), b: nm(b), aWinPct: Math.round(p * 1000) / 10, aProj: f1(mA), bProj: f1(mB) }; }).filter(Boolean) };
     }
   }
+  // Model recap: how the site's own pregame projections did on the week just finished
+  try {
+    const wk = out.lastWeek && out.lastWeek.week;
+    if (wk && typeof projWeek === 'function') {
+      const gs = (projWeek(year, wk) || []).filter(g => g.actualA != null && g.actualB != null);
+      const rows = [];
+      gs.forEach(g => [['rowsA', g.a], ['rowsB', g.b]].forEach(([k, o]) => (g[k] || []).forEach(r => { if (r.actual != null && r.proj != null && r.pos !== 'D/ST') rows.push({ name: r.name, pos: r.pos, team: nm(o), proj: f1(r.proj), actual: f1(r.actual), diff: r.actual - r.proj }); })));
+      const bust = rows.slice().sort((a, b) => a.diff - b.diff)[0], boom = rows.slice().sort((a, b) => b.diff - a.diff)[0];
+      const calls = gs.map(g => { const pick = g.pa >= 0.5 ? g.a : g.b, conf = Math.max(g.pa, 1 - g.pa), won = (g.actualA > g.actualB) === (g.pa >= 0.5);
+        return { a: nm(g.a), b: nm(g.b), pick: nm(pick), conf: Math.round(conf * 1000) / 10, hit: won, scoreA: f1(g.actualA), scoreB: f1(g.actualB) }; });
+      const toss = calls.slice().sort((a, b) => a.conf - b.conf)[0];
+      const upset = calls.filter(c => !c.hit).sort((a, b) => b.conf - a.conf)[0] || null;
+      out.modelRecap = { week: wk, right: calls.filter(c => c.hit).length, games: calls.length,
+        bust: bust && { name: bust.name, pos: bust.pos, team: bust.team, proj: bust.proj, actual: bust.actual, miss: f1(-bust.diff) },
+        boom: boom && { name: boom.name, pos: boom.pos, team: boom.team, proj: boom.proj, actual: boom.actual, beat: f1(boom.diff) },
+        closestCall: toss || null, biggestUpset: upset };
+    }
+  } catch (e) { out.modelRecapError = String(e.message || e); }
   const lg = luckGamesData(); out.worstBeat = lg.worst[0] ? { team: nm(lg.worst[0].lo), score: f1(lg.worst[0].lS), year: lg.worst[0].year, week: lg.worst[0].week } : null;
   return out;
 });
@@ -83,6 +101,13 @@ g.standings.forEach(r => L.push(`${r.rank}. ${r.team} ${r.w}-${r.l} (${r.pf} PF)
 L.push('');
 if (g.storylines.length) { L.push('## Storylines'); g.storylines.forEach(s => L.push(`- ${s.tag}: ${s.text}`)); L.push(''); }
 if (g.odds) { L.push('## Playoff picture (20,000 simulated seasons)'); g.odds.forEach(o => L.push(`- ${o.team}: playoffs ${o.playoffs}%, bye ${o.bye}%, title ${o.title}%, projected wins ${o.projWins}`)); L.push(''); }
+if (g.modelRecap) { const m = g.modelRecap; L.push(`## Model recap (week ${m.week})`);
+  L.push(`- The model's pregame picks: ${m.right} of ${m.games} right.`);
+  if (m.boom) L.push(`- Biggest boom: ${m.boom.name} (${m.boom.pos}, ${m.boom.team}) scored ${m.boom.actual} against a ${m.boom.proj} projection, +${m.boom.beat}.`);
+  if (m.bust) L.push(`- Biggest bust: ${m.bust.name} (${m.bust.pos}, ${m.bust.team}) scored ${m.bust.actual} against a ${m.bust.proj} projection, -${m.bust.miss}.`);
+  if (m.closestCall) L.push(`- Closest call for the model: ${m.closestCall.a} vs ${m.closestCall.b}, leaning ${m.closestCall.pick} at ${m.closestCall.conf}%. It ${m.closestCall.hit ? 'held' : 'missed'} (${m.closestCall.scoreA}-${m.closestCall.scoreB}).`);
+  if (m.biggestUpset) L.push(`- Biggest upset: the model had ${m.biggestUpset.pick} at ${m.biggestUpset.conf}% and was wrong (${m.biggestUpset.scoreA}-${m.biggestUpset.scoreB}).`);
+  L.push(''); }
 if (g.worstBeat) { L.push('## Worst beat on record'); L.push(`- ${g.worstBeat.team} scored ${g.worstBeat.score} in ${g.worstBeat.year} week ${g.worstBeat.week} and lost.`, ''); }
 if (g.events.length) { L.push('## Coming up'); g.events.forEach(e => L.push(`- ${e.title}: ${e.when}`)); L.push(''); }
 if (wire) { L.push('## Around the wire'); L.push(wire, ''); }

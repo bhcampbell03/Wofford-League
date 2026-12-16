@@ -6185,6 +6185,8 @@ function pageAnalytics(){
 
     ${modelSectionsHtml()}
 
+    ${extrasSectionsHtml()}
+
     ${renderLeaderboardsSectionHtml()}
 
     <div id="jump-statslab" class="section-title" style="margin-top:32px;">${iconSvg('chart')}Stats Lab <span class="sub">build your own chart</span></div>
@@ -22416,6 +22418,103 @@ function mountInjOdds(body){
 }
 
 Object.assign(MODEL_MOUNTS, {'jump-reportcard':mountReportCard,'jump-projweek':mountThisWeek,'jump-projowner':mountProjOwner,'jump-projpos':mountProjPos,'jump-injodds':mountInjOdds});
+//@@ src/47-adp-and-schedule.js
+// ===================== ADP vs finish (draft value) and the rest-of-season schedule =====================
+// Both sections fill in the first time they open (MODEL_MOUNTS, see 46-model-pages.js).
+function adpSeasonPoints(y){
+  const tot = {}, wks = PLAYER_SCORES[y] || {};
+  Object.keys(wks).forEach(w=>{ const teams = wks[w]; Object.keys(teams).forEach(t=>(teams[t]||[]).forEach(r=>{
+    const k = _exNorm(r.name)+'|'+r.pos; const o = tot[k] || (tot[k] = {name:r.name, pos:r.pos, pts:0, g:0}); o.pts += r.pts||0; o.g += 1; })); });
+  return tot;
+}
+// One row per draft pick with an ADP: where the player was expected to go, where the league took him, and where he finished.
+function adpValueRows(y){
+  const d = DRAFTS[y], adp = (typeof ADP_FP!=='undefined' && ADP_FP[y]) || [];
+  if(!d || !d.picks || !adp.length) return null;
+  const pts = adpSeasonPoints(y);
+  const adpIdx = {}; adp.forEach(r=>{ adpIdx[_exNorm(r[0])+'|'+r[1]] = r; });
+  const posAdpRank = {}; const byPos = {}; adp.forEach(r=>{ (byPos[r[1]] = byPos[r[1]] || []).push(r); });
+  Object.keys(byPos).forEach(p=>byPos[p].sort((a,b)=>a[3]-b[3]).forEach((r,i)=>{ posAdpRank[_exNorm(r[0])+'|'+r[1]] = i+1; }));
+  // finish rank among every rostered player at the position, by total points
+  const finish = {}; const lists = {};
+  Object.keys(pts).forEach(k=>{ const o = pts[k]; (lists[o.pos] = lists[o.pos] || []).push(o); });
+  Object.keys(lists).forEach(p=>lists[p].sort((a,b)=>b.pts-a.pts).forEach((o,i)=>{ finish[_exNorm(o.name)+'|'+o.pos] = i+1; }));
+  const rows = [];
+  d.picks.forEach((p,i)=>{
+    if(p.position==='D/ST' || p.position==='K') return;
+    const k = _exNorm(p.player)+'|'+p.position, a = adpIdx[k]; if(!a) return;
+    const pl = pts[k], fr = finish[k]; if(!pl || !fr) return;
+    const pa = posAdpRank[k];
+    rows.push({name:p.player, pos:p.position, owner:p.teamOwner, overall:i+1, adp:a[3], reach:+(a[3]-(i+1)).toFixed(1), posAdp:pa, posFinish:fr, jump:pa-fr, pts:pl.pts, g:pl.g});
+  });
+  return rows;
+}
+function adpValueHtml(y){
+  const rows = adpValueRows(y);
+  if(!rows || !rows.length) return `<p class="note">No FantasyPros ADP is on file for ${y}.</p>`;
+  const ppg = r=>r.g ? r.pts/r.g : 0;
+  const tr = r=>`<tr><td>${r.name} <span class="note">${r.pos}</span></td><td>${currentTeamName(r.owner)}</td><td class="num-cell">${r.overall}</td><td class="num-cell">${r.adp.toFixed(1)}</td><td class="num-cell">${r.pos}${r.posAdp}</td><td class="num-cell">${r.pos}${r.posFinish}</td><td class="num-cell ${r.jump>=0?'luck-pos':'luck-neg'}">${r.jump>0?'+':''}${r.jump}</td><td class="num-cell">${r.pts.toFixed(0)}</td></tr>`;
+  const head = '<thead><tr><th>Player</th><th>Team</th><th>Pick</th><th>ADP</th><th>ADP rank</th><th>Finish</th><th>Jump</th><th>Pts</th></tr></thead>';
+  const table = list=>`<div class="table-wrap"><table class="table-compact">${head}<tbody>${list.map(tr).join('')}</tbody></table></div>`;
+  const sorted = rows.slice().sort((a,b)=>b.jump-a.jump), top = sorted.slice(0,10), bot = sorted.slice(-10).reverse();
+  const reaches = rows.slice().sort((a,b)=>a.reach-b.reach).slice(0,6);
+  // by team: average jump of picks, weighted equally
+  const by = {}; rows.forEach(r=>{ const o = by[r.owner] || (by[r.owner] = {owner:r.owner, n:0, j:0, pts:0}); o.n++; o.j += r.jump; o.pts += r.pts; });
+  const teams = Object.values(by).filter(o=>o.owner!=='rm2').sort((a,b)=>b.j/b.n-a.j/a.n);
+  const partial = (currentSeasonInProgressYear()===+y) ? '<p class="note">This season is still being played, so finish ranks are through the weeks completed.</p>' : '';
+  return `${partial}<p class="note">Jump is the player's rank among his position's ADP minus his rank among his position's finishers, so +10 means he finished ten spots better than the room expected. Finish compares total points among all rostered players at the position. Kickers and defenses are left out.</p>
+    <h3 style="margin:14px 0 6px">Biggest hits</h3>${table(top)}
+    <h3 style="margin:18px 0 6px">Biggest busts</h3>${table(bot)}
+    <h3 style="margin:18px 0 6px">Team draft report by average jump</h3>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th>Picks</th><th>Avg jump</th><th>Pts from picks</th></tr></thead><tbody>${teams.map(o=>`<tr><td>${currentTeamName(o.owner)}</td><td class="num-cell">${o.n}</td><td class="num-cell ${o.j>=0?'luck-pos':'luck-neg'}">${(o.j/o.n>0?'+':'')+(o.j/o.n).toFixed(1)}</td><td class="num-cell">${o.pts.toFixed(0)}</td></tr>`).join('')}</tbody></table></div>
+    <h3 style="margin:18px 0 6px">Biggest reaches (taken well before ADP)</h3>${table(reaches)}`;
+}
+function mountAdpValue(body){
+  const ys = Object.keys(ADP_FP||{}).filter(y=>DRAFTS[y]&&DRAFTS[y].picks&&DRAFTS[y].picks.length).map(Number).sort((a,b)=>b-a);
+  if(!ys.length){ body.innerHTML = '<p class="note">No ADP file is loaded.</p>'; return; }
+  body.innerHTML = `<div style="margin-bottom:8px"><label class="note">Draft year <select id="adpYear">${ys.map(y=>`<option value="${y}">${y}</option>`).join('')}</select></label></div><div id="adpBody"></div>`;
+  const draw = ()=>{ document.getElementById('adpBody').innerHTML = adpValueHtml(document.getElementById('adpYear').value); };
+  document.getElementById('adpYear').addEventListener('change', draw); draw();
+}
+
+// ---- Rest of season ----
+// For every player on a team's latest roster: NFL team, bye week, and each remaining week's opponent with the line.
+function rosRoster(y, owner){
+  const wks = Object.keys(PLAYER_SCORES[y]||{}).map(Number).sort((a,b)=>b-a);
+  for(const w of wks){ const t = PLAYER_SCORES[y][w]; const key = Object.keys(t).find(k=>ownerForTeam(y,k)===owner); if(key && t[key] && t[key].length) return {week:w, rows:t[key].slice()}; }
+  return null;
+}
+function rosHtml(y, owner){
+  const M = nflm(y), S = M && M.sched; if(!S) return '<p class="note">The schedule scrape has not run yet. It runs with the weekly box-score job.</p>';
+  const R = rosRoster(y, owner); if(!R) return '<p class="note">No roster on file.</p>';
+  const last = R.week, ws = Object.keys(S.weeks).map(Number).filter(w=>w>Math.max(last, M.through||0)).sort((a,b)=>a-b);
+  const order = {QB:0,RB:1,WR:2,TE:3,'D/ST':4,K:5};
+  const rows = R.rows.filter(r=>r.pos!=='D/ST' || true).sort((a,b)=>(order[a.pos]??9)-(order[b.pos]??9) || b.pts-a.pts);
+  const teamOf = r=>{ if(r.pos==='D/ST'){ return r.i!=null ? String(-r.i-16000) : null; } const rec = M.pl[r.i]; return rec ? String(rec.t) : null; };
+  const lineTxt = (g, tid)=>{ if(!g) return ''; const s = g.sp; return s==null ? '' : (s>0?'-':'+')+Math.abs(s).toFixed(1).replace(/\.0$/,''); };
+  const head = `<thead><tr><th>Player</th><th>Team</th><th>Bye</th>${ws.map(w=>`<th class="num-cell"${w>=15&&w<=17?' style="background:var(--surface-2,#eef)"':''}>Wk ${w}${w>=15&&w<=17?'*':''}</th>`).join('')}</tr></thead>`;
+  const byeCount = {};
+  const body = rows.map(r=>{
+    const tid = teamOf(r), ab = tid && S.abbr[tid], bye = tid && S.bye[tid];
+    if(bye) byeCount[bye] = (byeCount[bye]||0) + (r.bench?0:1);
+    const cells = ws.map(w=>{ const g = tid && S.weeks[w] && S.weeks[w][tid]; if(!g) return `<td class="num-cell note">${tid?'BYE':''}</td>`;
+      return `<td class="num-cell" style="white-space:nowrap">${g.h?'':'@'}${S.abbr[g.o]||'?'} <span class="note">${lineTxt(g, tid)}</span></td>`; }).join('');
+    return `<tr><td>${r.name} <span class="note">${r.pos}</span></td><td>${ab||''}</td><td class="num-cell">${bye||''}</td>${cells}</tr>`; }).join('');
+  const byes = Object.keys(byeCount).sort((a,b)=>a-b).map(w=>`Wk ${w}: ${byeCount[w]} starters out`).join(' &middot; ');
+  return `<p class="note">Roster as of week ${R.week}. Line is the betting spread for the player's team (minus means favored). Weeks marked * are the fantasy playoffs.${byes ? ' Byes among starters: '+byes+'.' : ''}</p>
+    <div class="table-wrap"><table class="table-compact">${head}<tbody>${body}</tbody></table></div>`;
+}
+function mountRos(body){
+  const y = modelYear(), owners = allOwnerIdsSorted().filter(o=>o!=='rm2');
+  body.innerHTML = `<div style="margin-bottom:8px"><label class="note">Team <select id="rosOwner">${owners.map(o=>`<option value="${o}">${currentTeamName(o)}</option>`).join('')}</select></label></div><div id="rosBody"></div>`;
+  const draw = ()=>{ document.getElementById('rosBody').innerHTML = rosHtml(y, document.getElementById('rosOwner').value); };
+  document.getElementById('rosOwner').addEventListener('change', draw); draw();
+}
+function extrasSectionsHtml(){
+  const sec = (id, title, sub) => `<div id="${id}" class="section-title" style="margin-top:28px">${title} <span class="sub">${sub}</span></div><div id="${id}-body" class="model-body"><p class="note">Loading&hellip;</p></div>`;
+  return sec('jump-adpvalue','ADP vs Finish','what each pick cost against what the player scored') + sec('jump-ros','Rest of Season','byes and opponents for every rostered player');
+}
+Object.assign(MODEL_MOUNTS, {'jump-adpvalue':mountAdpValue, 'jump-ros':mountRos});
 //@@ src/47-season-extras.js
 // ===================== Season extras: one simulator for the rooting guide, championship path, odds over the season and injury impact;
 // bracket in motion; Schedule Swing; Tough Beats; Closest Finishes =====================
@@ -24047,7 +24146,7 @@ const AH_FEATURES = [
   {key:'lab',     icon:'chart',    title:'Stats Lab',         blurb:'A chart builder. Pick teams, pick a stat, pick how it is drawn, and compare trends the other pages do not show.',                           years:true,  secs:[['jump-statslab','Stats Lab']]},
   {key:'finder',  icon:'target',   title:'Finder',            blurb:'A search tool for league history. Filter every game, streak or trade by team, year, score or margin.',                             years:false, secs:[['jump-finder','Finder']]},
   {key:'draft',   icon:'draft',    title:'Draft Value',       blurb:'How well the league drafts: pick value by slot, best and worst picks, draft skill by team, draft slot history, and a report for every team.', years:false,
-     secs:[['jump-pickvalue','Pick Value'],['jump-pickrank','Best & Worst All Time'],['jump-curve','Value Curve'],['jump-skill','Draft Skill'],['jump-slots','Draft Slots'],['jump-phase','By Phase'],['jump-position','By Position'],['jump-bestworst','Best & Worst Picks'],['jump-teamreports','Team Reports']]},
+     secs:[['jump-pickvalue','Pick Value'],['jump-pickrank','Best & Worst All Time'],['jump-curve','Value Curve'],['jump-skill','Draft Skill'],['jump-slots','Draft Slots'],['jump-phase','By Phase'],['jump-position','By Position'],['jump-adpvalue','ADP vs Finish'],['jump-bestworst','Best & Worst Picks'],['jump-teamreports','Team Reports']]},
   {key:'injury',  icon:'bench',    title:'Injury Impact',     blurb:'The points each team lost to missed games, and which teams were hurt most by injuries.',                                                 years:false, secs:[['jump-injury','Injury Impact']]},
   {key:'odds',    icon:'odds',     title:'Playoff Odds by Start', blurb:'Enter a record after any number of weeks, like 1-0 or 0-2, and see how often teams that started that way made the playoffs.',               years:false, secs:[['jump-oddscalc','Playoff Odds by Start']]},
   {key:'whatif',  icon:'trade',    title:'Schedule What-If',  blurb:'Replay a season on any other team\'s schedule and see which records came from the schedule and which from the team.', years:false, secs:[['jump-whatif','Schedule What-If']]},
@@ -24056,6 +24155,7 @@ const AH_FEATURES = [
   {key:'pfinder', icon:'target', title:'Player Finder', blurb:'Search any player and total his points over any stretch of weeks, by season, position or team.', years:false, secs:[['jump-playerfinder','Player Finder']]},
   {key:'halves',  icon:'timeline', title:'First Half vs Second Half', blurb:'Which owners surge after the midpoint and which fade, by win percentage and points per game across every season.', years:false, secs:[['jump-halves','First Half vs Second Half']]},
   {key:'war',     icon:'power',    title:'WAR',               blurb:'Wins above replacement for every starter and every roster, on a baseball-style scale, with team totals built up week by week.', years:false, secs:[['jump-war','Player WAR'],['jump-warteam','Team WAR']]},
+  {key:'ros',     icon:'timeline', title:'Rest of Season',    blurb:"Byes and opponents, with the betting line, for every player on a team's roster through week 18, with the fantasy playoff weeks marked.", years:false, secs:[['jump-ros','Rest of Season']]},
   {key:'proj',    icon:'target',   title:'Projections',       blurb:"How each lineup scored against ESPN's projection, with the biggest single-game beats and misses of the season.", years:false, secs:[['jump-cs-proj','Projection Accuracy'],['jump-cs-beaters','Projection Beaters']]}
 ];
 const AH_ABOUT = {
@@ -24073,9 +24173,11 @@ const AH_ABOUT = {
   whatif:{text:"Replays a season with a different team's schedule. Pick a season and a schedule, and every team's record is recalculated as if each had played those opponents in that order. The result shows which records came from the schedule, and which came from the team itself. It covers one season at a time, chosen on the page."},
   slotcurve:{text:"Plots every team-season by draft slot and final finish, with the average finish for each slot and the correlation between the two. Use it to see whether picking early actually leads to finishing high in this league. The season picker does not change it, because it uses every draft on file."},
   halves:{text:"Splits every finished regular season at its midpoint and compares each owner's first half to the second. A Surger gains ten points or more of win percentage after the break, a Fader loses that much. It covers every completed season, so the season picker does not change it."},
+  ros:{text:"Pick a team and see every rostered player's NFL team, bye week and each remaining opponent with the spread. Weeks 15 to 17 are marked because they are the fantasy playoffs. Needs the weekly schedule scrape; until it has run the page says so."},
   war:{text:"Wins Above Replacement for every starter and every roster. A player's WAR is how many wins his points added over a replacement-level starter at his position, shown on a baseball-style scale. Team WAR adds up its starters in actual wins. Only regular-season starts count here, and it covers every season on record, so the season picker does not apply."}
 };
 const AH_SUB_ABOUT = {
+  'jump-adpvalue':"Each pick set against FantasyPros ADP and the season that followed. Jump is the player's position rank in ADP minus his position rank in total points, so a positive number means he beat the room's expectation.",
   'jump-pickvalue':"Points produced by draft slot: what an average pick at each position in the draft has returned.",
   'jump-pickrank':"The best and worst individual picks ever made, ranked by how far a player's position rank jumped, plus points above replacement. Quarterbacks are discounted because they score more than other positions.",
   'jump-curve':"The league-wide value curve: average value by pick number, which shows how fast value falls off between early and late picks.",

@@ -36,6 +36,8 @@ jobs:
         run: |
           # year may be a list ("2022 2023 2024 2025"); past seasons are scraped whole
           if [ -z "${{ inputs.year }}" ]; then node tools/espn_boxscores.mjs "" "${{ inputs.week }}" ${{ inputs.backfill == 'true' && '--backfill' || '' }}; else for y in ${{ inputs.year }}; do node tools/espn_boxscores.mjs $y ${{ inputs.week }} ${{ inputs.backfill == 'true' && '--backfill' || '' }}; done; fi
+      - name: Scrape the rest-of-season schedule
+        run: node tools/espn_schedule.mjs || echo 'schedule scrape failed, keeping the old file'
       - name: Build the projection file
         run: node tools/build_nfl_model.mjs
       - name: Commit
