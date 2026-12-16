@@ -1,0 +1,42 @@
+name: Player birth dates
+
+# Refreshes birthdates.js from the public nflverse players table so new rookies and waiver adds get an age.
+# Wednesdays at 7am during the season and the offseason draft window (August to January), and on demand.
+# Players the public table lacks can be entered by hand in birthdates_manual.json.
+on:
+  schedule:
+    - { cron: '0 7 * 8-12,1 3', timezone: 'America/New_York' }
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  birthdates:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install a headless browser
+        run: |
+          npm i --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Build birth dates
+        run: node tools/build_birthdates.mjs
+      - name: Commit
+        run: |
+          node --check birthdates.js
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add birthdates.js
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git commit -m "Player birth dates"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push

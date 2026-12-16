@@ -1053,6 +1053,23 @@ function halvesData(){
   });
   return out;
 }
+// Season-by-season version of the same question: where a team sat after week 6 against where it ended the regular season.
+function halvesMovers(){
+  const out = [];
+  Object.keys(SEASONS).map(Number).forEach(y=>{
+    const d = computeStandingsByWeek(y), n = d.weekLabels.length; if(n<8) return;
+    const at = d.weekLabels.findIndex(w=>w>=6); if(at<0) return;
+    d.ids.forEach(id=>{ const a = d.series[id][at], b = d.series[id][n-1]; if(a!=null && b!=null) out.push({y, id, a, b, d:a-b}); });
+  });
+  return out;
+}
+function halvesMoversHtml(){
+  const m = halvesMovers(); if(!m.length) return '';
+  const up = m.slice().sort((x,y)=>y.d-x.d || x.b-y.b).slice(0,6), dn = m.slice().sort((x,y)=>x.d-y.d || y.b-x.b).slice(0,6);
+  const t = (arr,title)=>`<div><div style="font-weight:700;margin-bottom:4px">${title}</div><div class="table-wrap"><table><thead><tr><th>Season</th><th>Team</th><th class="num-cell">After wk 6</th><th class="num-cell">Final</th><th class="num-cell">Change</th></tr></thead><tbody>${arr.map(r=>`<tr><td>${r.y}</td><td>${currentTeamName(r.id)}</td><td class="num-cell">${r.a}</td><td class="num-cell">${r.b}</td><td class="num-cell"><b>${r.d>0?'+':''}${r.d}</b></td></tr>`).join('')}</tbody></table></div></div>`;
+  return `<div style="margin-top:16px"><p class="note" style="margin:0 0 8px">Single seasons: the standings spot after week 6 against the final regular-season spot, ranked by places gained or lost. Ties in the standings break by points scored.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">${t(up,'Biggest climbs')}${t(dn,'Biggest collapses')}</div></div>`;
+}
 function halvesHtml(){
   const d = halvesData(), ids = Object.keys(d); if(!ids.length) return '';
   const rows = ids.map(o=>{ const [a,b] = d[o]; const pa = a.g?a.w/(a.w+a.l||1):0, pb = b.g?b.w/(b.w+b.l||1):0, fa = a.g?a.pf/a.g:0, fb = b.g?b.pf/b.g:0;
@@ -1064,6 +1081,7 @@ function halvesHtml(){
     <div class="table-wrap"><table><thead><tr><th>Team</th><th>1st half</th><th>Win %</th><th>PPG</th><th>2nd half</th><th>Win %</th><th>PPG</th><th>Change in win %</th><th>Change in PPG</th><th>Verdict</th></tr></thead><tbody>
     ${rows.map(r=>`<tr><td>${currentTeamName(r.o)}</td><td>${r.a.w}-${r.a.l}</td><td>${pctFmt(r.pa)}</td><td>${r.fa.toFixed(1)}</td><td>${r.b.w}-${r.b.l}</td><td>${pctFmt(r.pb)}</td><td>${r.fb.toFixed(1)}</td><td>${r.dp>=0?'+':''}${(r.dp*100).toFixed(1)}</td><td>${r.df>=0?'+':''}${r.df.toFixed(1)}</td><td><b>${verdict(r)}</b></td></tr>`).join('')}
     </tbody></table></div>
+    ${halvesMoversHtml()}
   </div>`;
 }
 

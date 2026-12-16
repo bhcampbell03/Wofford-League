@@ -2221,6 +2221,15 @@ if(typeof Chart!=="undefined" && typeof ChartDataLabels!=="undefined"){
   })));
 })();
 
+// Past seasons keep no separate schedule, but every game that was played is in MATCHUPS, so a played season's
+// schedule is rebuilt from it (same shape as FULL_SCHEDULE[2026]). The current season keeps its stored schedule.
+(function schedulesFromPlayedSeasons(){
+  Object.keys(MATCHUPS).forEach(y=>{
+    if(FULL_SCHEDULE[y]) return;
+    FULL_SCHEDULE[y] = MATCHUPS[y].map(w=>{ const o = {w:w.w, g:w.g.map(g=>[g[0], g[2]])}; if(w.playoff) o.playoff = true; return o; });
+  });
+})();
+
 function ownerName(id){ return OWNERS[id] ? OWNERS[id].name : id; }
 function ownerColor(id){ return OWNERS[id] ? OWNERS[id].color : "#888"; }
 
@@ -5929,6 +5938,7 @@ function pageAnalytics(){
       {id:'jump-luck', label:'Luck'},
       {id:'jump-swing', label:'Schedule Swing'},
       {id:'jump-strength', label:'All-Time Strength'},
+      {id:'jump-milestones', label:'Milestones'},
       {id:'jump-toughbeats', label:'Tough Beats'},
       {id:'jump-closest', label:'Closest Finishes'},
       {id:'jump-reportcard', label:'Model Report Card'},
@@ -6039,6 +6049,8 @@ function pageAnalytics(){
 
     ${swingSectionHtml()}
     ${strengthSectionHtml()}
+
+    ${milestonesSectionHtml()}
 
     ${beatsSectionsHtml()}
 
@@ -9822,6 +9834,10 @@ function computeHallOfFame(from, to){
 }
 // Hall Watch: where each candidate stands against the two bars (score and starter seasons), and what his score
 // would be at the minimum number of starter seasons if he keeps adding points, WAR and years at his current rate.
+// Typical last productive age by position (a rule of thumb, not a measured cutoff): used to estimate how many
+// more starter seasons a candidate has left, so Hall Watch can say when the clock runs out before the bar is met.
+const HOF_CLIFF_AGE = {QB:38, RB:30, WR:33, TE:33, K:41};
+function hofYearsLeft(p){ return p.age!=null && HOF_CLIFF_AGE[p.pos] ? Math.max(0, HOF_CLIFF_AGE[p.pos]-p.age) : null; }
 function hofWatchRows(H){
   const cfg = HOF_CFG, w = cfg.weights, cap = x=>Math.min(1.5, Math.max(0, x));
   return H.list.filter(p=>p.active || p.eligibleYear>H.lastYear).map(p=>{
@@ -9833,7 +9849,9 @@ function hofWatchRows(H){
     else if(needYrs && pace>=cfg.minScore) status = `${needYrs} more starter season${needYrs===1?'':'s'}; pace clears ${cfg.minScore}`;
     else if(needYrs) status = `${needYrs} more starter season${needYrs===1?'':'s'}; pace ${pace.toFixed(0)}`;
     else status = `${gap.toFixed(0)} points short`;
-    return {p, pace, needYrs, gap, status, earliest: Math.max(p.eligibleYear, H.lastYear+1)};
+    const left = p.active ? hofYearsLeft(p) : null;
+    if(!p.qualifies && left!=null && needYrs>left) status += left ? `; may age out first (about ${left} year${left===1?'':'s'} left)` : '; at the typical age cutoff for his position';
+    return {p, pace, needYrs, gap, status, left, earliest: Math.max(p.eligibleYear, H.lastYear+1)};
   }).filter(r=>r.p.qualifies || (r.p.starterSeasons>=2 && r.pace>=cfg.minScore*0.6)).sort((a,b)=>b.pace-a.pace);
 }
 // Awards per player for the Hall table: counts by kind, from the same data as the player pages.
@@ -9879,7 +9897,7 @@ function pageHallOfFame(){
   const body = _hofView==="awards" ? `<div id="paWrap">${playerAwardsHtml()}</div>${(setTimeout(paAfterRender,0),'')}`
     : _hofView==="watch"
     ? `<p class="note" style="max-width:820px;margin-bottom:8px">Active players and those inside the ${cfg.waitYears}-year wait, against the two bars: a Hall score of ${cfg.minScore} and ${cfg.minSeasons} seasons as a starter. Pace is the score he would reach at ${cfg.minSeasons} starter seasons if he keeps adding points and WAR at his current rate. Titles do not project, and a player needs two starter seasons before a pace is shown.</p>
-      <div class="table-wrap"><table class="table-compact hof-table"><thead><tr><th class="num-cell">#</th><th>Player</th><th class="num-cell">Score</th><th class="num-cell">Pace</th><th class="num-cell">Yrs</th><th class="num-cell">Titles</th><th>Where he stands</th><th class="num-cell">Earliest</th></tr></thead><tbody>${hofWatchRows(H).slice(0,25).map((r,i)=>`<tr><td class="num-cell">${i+1}</td><td>${nm(r.p)}${r.p.active?' <span class="note">active</span>':''}</td><td class="num-cell">${r.p.score.toFixed(0)}</td><td class="num-cell"><b>${r.pace.toFixed(0)}</b></td><td class="num-cell">${r.p.starterSeasons}/${cfg.minSeasons}</td><td class="num-cell">${r.p.titles}</td><td>${r.status}</td><td class="num-cell">${r.earliest}</td></tr>`).join('')}</tbody></table></div>`
+      <div class="table-wrap"><table class="table-compact hof-table"><thead><tr><th class="num-cell">#</th><th>Player</th><th class="num-cell">Score</th><th class="num-cell">Pace</th><th class="num-cell">Age</th><th class="num-cell" data-tip="Years until the typical last productive age at his position (QB 38, RB 30, WR and TE 33, K 41). A rule of thumb.">Years<br>left</th><th class="num-cell">Yrs</th><th class="num-cell">Titles</th><th>Where he stands</th><th class="num-cell">Earliest</th></tr></thead><tbody>${hofWatchRows(H).slice(0,25).map((r,i)=>`<tr><td class="num-cell">${i+1}</td><td>${nm(r.p)}${r.p.active?' <span class="note">active</span>':''}</td><td class="num-cell">${r.p.score.toFixed(0)}</td><td class="num-cell"><b>${r.pace.toFixed(0)}</b></td><td class="num-cell">${r.p.age!=null?r.p.age:'&mdash;'}</td><td class="num-cell">${r.left!=null?r.left:'&mdash;'}</td><td class="num-cell">${r.p.starterSeasons}/${cfg.minSeasons}</td><td class="num-cell">${r.p.titles}</td><td>${r.status}</td><td class="num-cell">${r.earliest}</td></tr>`).join('')}</tbody></table></div>`
     : `<p class="note" style="max-width:820px;margin-bottom:8px">${H.classes.length?'':`Nobody is inducted yet. A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, then a ${cfg.waitYears}-year wait after his last season. `}Inducted players come first, then the ballot (the next class takes the top ${cfg.classSize}), then active players and those inside the wait, ranked by current score.</p>${table(hallRows,true)}`;
   const yopt = (sel)=>_hy.map(y=>`<option value="${y}"${y===sel?' selected':''}>${y}</option>`).join('');
   const rangeBar = `<div class="chart-toolbar" style="margin-bottom:12px;align-items:center;gap:8px"><span class="note" style="margin:0">Seasons</span>
@@ -11011,6 +11029,23 @@ function halvesData(){
   });
   return out;
 }
+// Season-by-season version of the same question: where a team sat after week 6 against where it ended the regular season.
+function halvesMovers(){
+  const out = [];
+  Object.keys(SEASONS).map(Number).forEach(y=>{
+    const d = computeStandingsByWeek(y), n = d.weekLabels.length; if(n<8) return;
+    const at = d.weekLabels.findIndex(w=>w>=6); if(at<0) return;
+    d.ids.forEach(id=>{ const a = d.series[id][at], b = d.series[id][n-1]; if(a!=null && b!=null) out.push({y, id, a, b, d:a-b}); });
+  });
+  return out;
+}
+function halvesMoversHtml(){
+  const m = halvesMovers(); if(!m.length) return '';
+  const up = m.slice().sort((x,y)=>y.d-x.d || x.b-y.b).slice(0,6), dn = m.slice().sort((x,y)=>x.d-y.d || y.b-x.b).slice(0,6);
+  const t = (arr,title)=>`<div><div style="font-weight:700;margin-bottom:4px">${title}</div><div class="table-wrap"><table><thead><tr><th>Season</th><th>Team</th><th class="num-cell">After wk 6</th><th class="num-cell">Final</th><th class="num-cell">Change</th></tr></thead><tbody>${arr.map(r=>`<tr><td>${r.y}</td><td>${currentTeamName(r.id)}</td><td class="num-cell">${r.a}</td><td class="num-cell">${r.b}</td><td class="num-cell"><b>${r.d>0?'+':''}${r.d}</b></td></tr>`).join('')}</tbody></table></div></div>`;
+  return `<div style="margin-top:16px"><p class="note" style="margin:0 0 8px">Single seasons: the standings spot after week 6 against the final regular-season spot, ranked by places gained or lost. Ties in the standings break by points scored.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">${t(up,'Biggest climbs')}${t(dn,'Biggest collapses')}</div></div>`;
+}
 function halvesHtml(){
   const d = halvesData(), ids = Object.keys(d); if(!ids.length) return '';
   const rows = ids.map(o=>{ const [a,b] = d[o]; const pa = a.g?a.w/(a.w+a.l||1):0, pb = b.g?b.w/(b.w+b.l||1):0, fa = a.g?a.pf/a.g:0, fb = b.g?b.pf/b.g:0;
@@ -11022,6 +11057,7 @@ function halvesHtml(){
     <div class="table-wrap"><table><thead><tr><th>Team</th><th>1st half</th><th>Win %</th><th>PPG</th><th>2nd half</th><th>Win %</th><th>PPG</th><th>Change in win %</th><th>Change in PPG</th><th>Verdict</th></tr></thead><tbody>
     ${rows.map(r=>`<tr><td>${currentTeamName(r.o)}</td><td>${r.a.w}-${r.a.l}</td><td>${pctFmt(r.pa)}</td><td>${r.fa.toFixed(1)}</td><td>${r.b.w}-${r.b.l}</td><td>${pctFmt(r.pb)}</td><td>${r.fb.toFixed(1)}</td><td>${r.dp>=0?'+':''}${(r.dp*100).toFixed(1)}</td><td>${r.df>=0?'+':''}${r.df.toFixed(1)}</td><td><b>${verdict(r)}</b></td></tr>`).join('')}
     </tbody></table></div>
+    ${halvesMoversHtml()}
   </div>`;
 }
 
@@ -18621,6 +18657,83 @@ function matchupCenterHtml(year){
     </div>`; }).join('');
   return `<div id="jump-matchups" class="section-title">${iconSvg('standings')}Matchup Center <span class="sub">${S.label}${S.kind==='playoff'?' &middot; playoffs':''}</span></div>${asOfHtml()}${cards}`;
 }
+//@@ src/46-milestones.js
+/* ============ MILESTONES AND RECORDS AT RISK ============ */
+// Round-number career marks that owners are close to, and league records the current season is chasing.
+// Career counts include regular season and playoffs; Ryan Methot is excluded like everywhere else.
+
+function milestoneOwnerStats(){
+  const st = {};
+  const g = allGames().filter(x=>typeof x.sA==='number' && x.oA && x.oB && x.oA!=='rm2' && x.oB!=='rm2')
+    .sort((a,b)=>a.year-b.year || a.week-b.week);
+  g.forEach(x=>{
+    [[x.oA,x.sA,x.sB],[x.oB,x.sB,x.sA]].forEach(([o,pf,pa])=>{
+      const s = st[o] = st[o] || {games:0, wins:0, pts:0, seq:[]};
+      s.games++; s.pts += pf; if(pf>pa) s.wins++; s.seq.push(pf>pa ? 1 : pf<pa ? -1 : 0);
+    });
+  });
+  return st;
+}
+function milestoneNextMarks(){
+  const st = milestoneOwnerStats(), rows = [];
+  const metrics = [
+    {k:'games', label:'games played', step:25, fmt:v=>v.toFixed(0), rate:s=>1},
+    {k:'wins',  label:'wins',         step:10, fmt:v=>v.toFixed(0), rate:s=>s.wins/s.games},
+    {k:'pts',   label:'career points', step:1000, fmt:v=>Math.round(v).toLocaleString('en-US'), rate:s=>s.pts/s.games}
+  ];
+  Object.keys(st).forEach(o=>{ const s = st[o]; if(s.games<10) return;
+    metrics.forEach(m=>{ const now = s[m.k], next = (Math.floor(now/m.step)+1)*m.step, togo = next-now, r = m.rate(s), gamesAway = r>0 ? togo/r : Infinity;
+      rows.push({o, m, now, next, togo, gamesAway}); });
+  });
+  return rows.filter(r=>r.gamesAway<=17).sort((a,b)=>a.gamesAway-b.gamesAway);
+}
+// Longest win streak anywhere in the record book, and each owner's current one.
+function milestoneStreaks(){
+  const st = milestoneOwnerStats(), out = {};
+  Object.keys(st).forEach(o=>{ let run = 0, best = 0; st[o].seq.forEach(v=>{ if(v===1){ run++; best = Math.max(best,run); } else run = 0; }); out[o] = {best, cur:run}; });
+  return out;
+}
+function milestoneRecords(){
+  const years = Object.keys(MATCHUPS).map(Number).sort(), cur = years[years.length-1];
+  const regTotal = ((FULL_SCHEDULE[cur]||[]).filter(w=>!w.playoff).length) || 14;
+  const out = [];
+  // season points for and wins: finished seasons set the record, the current season is measured by its pace
+  const seasonTot = y=>{ const t = {}; (MATCHUPS[y]||[]).filter(w=>!w.playoff).forEach(w=>w.g.forEach(([a,sa,b,sb])=>{
+    [[ownerForTeam(y,a),sa,sb],[ownerForTeam(y,b),sb,sa]].forEach(([o,pf,pa])=>{ if(!o||o==='rm2') return; const r = t[o] = t[o]||{pf:0,w:0,g:0}; r.pf += pf; r.g++; if(pf>pa) r.w++; }); })); return t; };
+  let bestPf = null, bestW = null;
+  years.filter(y=>y!==cur || SEASONS[y]).forEach(y=>{ const t = seasonTot(y); Object.keys(t).forEach(o=>{
+    if(!bestPf || t[o].pf>bestPf.v) bestPf = {v:t[o].pf, o, y}; if(!bestW || t[o].w>bestW.v) bestW = {v:t[o].w, o, y}; }); });
+  const ct = seasonTot(cur);
+  if(!SEASONS[cur]){
+    const pace = Object.keys(ct).map(o=>({o, pf:ct[o].pf, pace:ct[o].pf/ct[o].g*regTotal, w:ct[o].w, wpace:ct[o].w/ct[o].g*regTotal, g:ct[o].g})).filter(r=>r.g>=3);
+    if(bestPf){ const r = pace.sort((a,b)=>b.pace-a.pace)[0]; if(r && r.pace>=bestPf.v*0.95) out.push({title:'Most points in a regular season', rec:`${bestPf.v.toFixed(1)} by ${currentTeamName(bestPf.o)} (${bestPf.y})`, now:`${currentTeamName(r.o)}: ${r.pf.toFixed(1)} through ${r.g} games, on pace for ${r.pace.toFixed(0)}`, gap:r.pace-bestPf.v, unit:'pts'}); }
+    if(bestW){ const r = pace.sort((a,b)=>b.wpace-a.wpace)[0]; if(r && r.wpace>=bestW.v-1) out.push({title:'Most wins in a regular season', rec:`${bestW.v} by ${currentTeamName(bestW.o)} (${bestW.y})`, now:`${currentTeamName(r.o)}: ${r.w}-${r.g-r.w}, on pace for ${r.wpace.toFixed(1)}`, gap:r.wpace-bestW.v, unit:'wins'}); }
+  }
+  // single-game high score
+  const games = allGames().filter(g=>typeof g.sA==='number' && g.oA!=='rm2' && g.oB!=='rm2');
+  let hi = null; games.filter(g=>g.year!==cur).forEach(g=>[[g.sA,g.tA,g.year,g.week],[g.sB,g.tB,g.year,g.week]].forEach(([s,t,y,w])=>{ if(!hi||s>hi.s) hi = {s,t,y,w}; }));
+  let hiCur = null; games.filter(g=>g.year===cur).forEach(g=>[[g.sA,g.tA,g.week],[g.sB,g.tB,g.week]].forEach(([s,t,w])=>{ if(!hiCur||s>hiCur.s) hiCur = {s,t,w}; }));
+  if(hi && hiCur && hiCur.s>=hi.s-15) out.push({title:'Highest single-game score', rec:`${hi.s.toFixed(2)} by ${hi.t} (${hi.y}, week ${hi.w})`, now:`${hiCur.t}: ${hiCur.s.toFixed(2)} in week ${hiCur.w} of ${cur}`, gap:hiCur.s-hi.s, unit:'pts'});
+  // win streak
+  const sk = milestoneStreaks(), best = Math.max(...Object.values(sk).map(v=>v.best));
+  const owners = Object.keys(sk).filter(o=>sk[o].cur>=Math.max(3,best-3)).sort((a,b)=>sk[b].cur-sk[a].cur);
+  if(owners.length){ const o = owners[0]; out.push({title:'Longest win streak (counting playoffs, across seasons)', rec:`${best} games`, now:`${currentTeamName(o)}: ${sk[o].cur} in a row right now`, gap:sk[o].cur-best, unit:'games'}); }
+  return out;
+}
+function milestonesSectionHtml(){
+  const marks = milestoneNextMarks(), recs = milestoneRecords();
+  const nm = o=>currentTeamName(o);
+  const mrows = marks.slice(0,14).map(r=>{ const eta = r.m.k==='games' ? `${r.togo}` : `about ${Math.max(1,Math.round(r.gamesAway))}`;
+    return `<tr><td>${nm(r.o)}</td><td>${r.m.label}</td><td class="num-cell">${r.m.fmt(r.now)}</td><td class="num-cell"><b>${r.m.fmt(r.next)}</b></td><td class="num-cell">${r.m.fmt(r.togo)}</td><td class="num-cell">${eta}</td></tr>`; }).join('');
+  const rrows = recs.map(r=>`<tr><td><b>${r.title}</b></td><td>${r.rec}</td><td>${r.now}</td><td class="num-cell">${r.gap>=0?'Record broken by '+r.gap.toFixed(1):Math.abs(r.gap).toFixed(1)+' '+r.unit+' short'}</td></tr>`).join('');
+  return `<div id="jump-milestones" class="section-title" style="margin-top:32px;">${iconSvg('target')}Milestones &amp; Records at Risk <span class="sub">round numbers and records within reach</span></div>
+  <div class="card" style="padding:12px 16px">
+    <p class="note" style="margin:0 0 8px">Career counts include regular season and playoffs. The last column estimates how many more games it takes at that owner's career rate, and only marks within about a season show up. Ryan Methot is excluded.</p>
+    <div class="table-wrap"><table><thead><tr><th>Team</th><th>Mark</th><th class="num-cell">Now</th><th class="num-cell">Next</th><th class="num-cell">To go</th><th class="num-cell">Games away</th></tr></thead><tbody>${mrows || '<tr><td colspan="6">No owner is within a season of a round-number mark.</td></tr>'}</tbody></table></div>
+    <div style="font-weight:700;margin:16px 0 4px">Records at risk</div>
+    ${recs.length ? `<div class="table-wrap"><table><thead><tr><th>Record</th><th>Holder</th><th>Challenger</th><th class="num-cell">Gap</th></tr></thead><tbody>${rrows}</tbody></table></div>` : '<p class="note" style="margin:0">Nothing this season is close to a league record yet.</p>'}
+  </div>`;
+}
 //@@ src/46-model-pages.js
 // ===================== Model pages: report card, this week, projection vs actual, position accuracy, injury impact =====================
 // Sections sit on the Analytics page under the "Model" tile. Each one fills in the first time it is opened
@@ -21463,6 +21576,7 @@ const AH_FEATURES = [
   {key:'scoring', icon:'standings',title:'Scoring & Luck',    blurb:'Where the points came from and how much was luck: expected wins, margins, primetime games, weekly highs and lows, and points left on the bench.', years:true,  secs:[['jump-scoringluck','Scoring & Luck']]},
   {key:'luck',    icon:'target',   title:'Luck',              blurb:'Who has been robbed and who has been gifted: career totals, the best and worst single seasons, and a running total week by week. Negative means bad luck.', years:false, secs:[['jump-luck','Luck']]},
   {key:'strength', icon:'timeline', title:'All-Time Strength', blurb:'One Elo line per owner across every week of every season: who built a dynasty, who collapsed, and when the gap opened.', years:false, secs:[['jump-strength','All-Time Strength']]},
+  {key:'milestones', icon:'target', title:'Milestones & Records at Risk', blurb:'Round-number career marks owners are about to hit (wins, games, points) and the league records this season is chasing.', years:false, secs:[['jump-milestones','Milestones & Records at Risk']]},
   {key:'swing',   icon:'timeline', title:'Schedule Swing',    blurb:'Wins gained or lost to the opponents you drew, measured against the average opponent each week. Separate from luck.', years:false, secs:[['jump-swing','Schedule Swing']]},
   {key:'beats',   icon:'target',   title:'Beats & Close Calls', blurb:'Tough beats (losing as the model\'s favorite) and the closest finishes of each week, season and all time.', years:false, secs:[['jump-toughbeats','Tough Beats'],['jump-closest','Closest Finishes']]},
   {key:'model',   icon:'chart',    title:'Model',             blurb:"The site's own projections: report card, this week's players and win probability, how each team compares with its projection, accuracy by position, and what an injury would cost.", years:false, secs:MODEL_SECS},
@@ -21487,7 +21601,7 @@ const AH_FEATURES = [
 ];
 // Hub tiles are shown under these headings (lab and finder stay hidden). Order here is the display order.
 const AH_GROUPS = [
-  {name:'Scoring & Results', keys:['charts','scoring','boards','halves','injury','health']},
+  {name:'Scoring & Results', keys:['charts','scoring','boards','halves','milestones','injury','health']},
   {name:'Luck & Schedule',   keys:['luck','swing','strength','beats','luckgames','whatif','odds']},
   {name:'Players & Sources', keys:['war','pfinder','pointsfrom']},
   {name:'Draft & Waivers',   keys:['draft','slotcurve','waiver']},
@@ -21498,6 +21612,7 @@ const AH_GROUPS = [
 
 const AH_ABOUT = {
   strength:{text:"An Elo rating for every owner, updated after each regular-season game. Everyone starts at 100. A win over a strong team moves a rating more than a win over a weak one, and a blowout counts for a bit more than a one-point finish. Between seasons each rating slides a third of the way back to 100, so a hot finish carries over but does not last forever."},
+  milestones:{text:"Two lists. The first shows each owner's next round-number mark in wins (every 10), games (every 25) and career points (every 1,000), with a rough count of games away at that owner's career rate. The second shows league records the current season is close to: points or wins pace for a season, the single-game high score and the longest win streak. It reads the current standings, so it changes as each week is scored."},
   swing:{text:"Measures the opponents you drew, not your own scores. Each week your score is held against the average of the other eleven teams' scores, and Swing is your actual wins minus the wins you would have had against that average opponent. Positive means the schedule gave you wins."},
   beats:{text:"Tough Beats counts losses as the model's favorite, using the projected lineup and win probability from before each game. Closest Finishes lists the smallest margins by week, by season and all time."},
   model:{text:"The site's own projections. Each player is projected from a 60/40 mix of his last three games and his season, pulled toward his position's average, then adjusted for the opponent, usage, injuries, game script and the position's recent bias. Players add up to teams, and teams give win probability. The report card grades every week, and the other views show this week's projections, how each team compares with them, accuracy by position and what an injury would cost."},
@@ -21511,7 +21626,7 @@ const AH_ABOUT = {
   odds:{text:"Looks up how often a given start leads to a playoff spot, using every completed season in the league. Enter a record after a number of weeks, such as 1-0 or 0-2, and see the share of teams that started that way and went on to make the playoffs. It covers all seasons, so the season picker does not apply."},
   whatif:{text:"Replays a season with a different team's schedule. Pick a season and a schedule, and every team's record is recalculated as if each had played those opponents in that order. The result shows which records came from the schedule, and which came from the team itself. It covers one season at a time, chosen on the page."},
   slotcurve:{text:"Plots every team-season by draft slot and final finish, with the average finish for each slot and the correlation between the two. Use it to see whether picking early actually leads to finishing high in this league. The season picker does not change it, because it uses every draft on file."},
-  halves:{text:"Splits every finished regular season at its midpoint and compares each owner's first half to the second. A Surger gains ten points or more of win percentage after the break, a Fader loses that much. It covers every completed season, so the season picker does not change it."},
+  halves:{text:"Splits every finished regular season at its midpoint and compares each owner's first half to the second. A Surger gains ten points or more of win percentage after the break, a Fader loses that much. It covers every completed season, so the season picker does not change it. Below it, the biggest single-season climbs and collapses compare the standings spot after week 6 with the final regular-season spot."},
   pointsfrom:{text:"Splits every started point by how the owner got the player: drafted by that team that year, added off waivers or free agency, or acquired in a trade. Benched points don't count. Regular season matches PF on the All-Time Results table."},
   health:{text:"Measures the league itself rather than any team. The parity index compares the spread of win percentages with what coin-flip games would produce; the skill link shows how closely records follow points scored; carryover shows how much last year's record predicts this year's. Regular season only."},
   waiver:{text:"Every waiver and free-agent add since 2022, scored by the points the player produced in the owner's starting lineup after the claim, minus what the players cut in the same move scored in anyone's lineup over those weeks. Pick a season or all of them."},

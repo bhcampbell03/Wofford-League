@@ -22,6 +22,15 @@ if(typeof Chart!=="undefined" && typeof ChartDataLabels!=="undefined"){
   })));
 })();
 
+// Past seasons keep no separate schedule, but every game that was played is in MATCHUPS, so a played season's
+// schedule is rebuilt from it (same shape as FULL_SCHEDULE[2026]). The current season keeps its stored schedule.
+(function schedulesFromPlayedSeasons(){
+  Object.keys(MATCHUPS).forEach(y=>{
+    if(FULL_SCHEDULE[y]) return;
+    FULL_SCHEDULE[y] = MATCHUPS[y].map(w=>{ const o = {w:w.w, g:w.g.map(g=>[g[0], g[2]])}; if(w.playoff) o.playoff = true; return o; });
+  });
+})();
+
 function ownerName(id){ return OWNERS[id] ? OWNERS[id].name : id; }
 function ownerColor(id){ return OWNERS[id] ? OWNERS[id].color : "#888"; }
 

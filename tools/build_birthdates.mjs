@@ -2,7 +2,7 @@
 // Source: the public nflverse players table (github.com/nflverse/nflverse-data, players release). Matches on ESPN id first,
 // then on name and position group. Needs: npm i --no-save playwright
 //   node tools/build_birthdates.mjs
-import { writeFileSync } from 'node:fs';
+import { writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { resolve } from 'node:path';
 import { chromium } from 'playwright';
@@ -43,6 +43,8 @@ Object.keys(players).forEach(k => {
   if (!b) { const c = (byName[norm(ALIAS[name] || name)] || []).slice().sort((a, z) => z.last - a.last); const hit = c.find(x => x.pos === pos) || c[0]; b = hit && hit.b; }
   if (b) out[k] = b; else miss.push(k);
 });
+// Hand-entered dates for players the public table lacks: birthdates_manual.json, {"Name|POS":"YYYY-MM-DD"}.
+if (existsSync('birthdates_manual.json')) { const m = JSON.parse(readFileSync('birthdates_manual.json', 'utf8')); Object.keys(m).forEach(k => { if (!out[k]) { out[k] = m[k]; const i = miss.indexOf(k); if (i >= 0) miss.splice(i, 1); } }); }
 writeFileSync('birthdates.js', '// Written by tools/build_birthdates.mjs from the public nflverse players table.\nconst PLAYER_BIRTHS = ' + JSON.stringify(out) + ';\n');
 console.log(`Wrote birthdates.js: ${Object.keys(out).length} of ${Object.keys(players).length} players; ${miss.length} without a birthdate.`);
 if (miss.length) console.log('Missing sample:', miss.slice(0, 15).join(', '));

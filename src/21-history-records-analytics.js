@@ -1676,6 +1676,7 @@ function pageAnalytics(){
       {id:'jump-luck', label:'Luck'},
       {id:'jump-swing', label:'Schedule Swing'},
       {id:'jump-strength', label:'All-Time Strength'},
+      {id:'jump-milestones', label:'Milestones'},
       {id:'jump-toughbeats', label:'Tough Beats'},
       {id:'jump-closest', label:'Closest Finishes'},
       {id:'jump-reportcard', label:'Model Report Card'},
@@ -1786,6 +1787,8 @@ function pageAnalytics(){
 
     ${swingSectionHtml()}
     ${strengthSectionHtml()}
+
+    ${milestonesSectionHtml()}
 
     ${beatsSectionsHtml()}
 

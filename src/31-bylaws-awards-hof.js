@@ -178,6 +178,10 @@ function computeHallOfFame(from, to){
 }
 // Hall Watch: where each candidate stands against the two bars (score and starter seasons), and what his score
 // would be at the minimum number of starter seasons if he keeps adding points, WAR and years at his current rate.
+// Typical last productive age by position (a rule of thumb, not a measured cutoff): used to estimate how many
+// more starter seasons a candidate has left, so Hall Watch can say when the clock runs out before the bar is met.
+const HOF_CLIFF_AGE = {QB:38, RB:30, WR:33, TE:33, K:41};
+function hofYearsLeft(p){ return p.age!=null && HOF_CLIFF_AGE[p.pos] ? Math.max(0, HOF_CLIFF_AGE[p.pos]-p.age) : null; }
 function hofWatchRows(H){
   const cfg = HOF_CFG, w = cfg.weights, cap = x=>Math.min(1.5, Math.max(0, x));
   return H.list.filter(p=>p.active || p.eligibleYear>H.lastYear).map(p=>{
@@ -189,7 +193,9 @@ function hofWatchRows(H){
     else if(needYrs && pace>=cfg.minScore) status = `${needYrs} more starter season${needYrs===1?'':'s'}; pace clears ${cfg.minScore}`;
     else if(needYrs) status = `${needYrs} more starter season${needYrs===1?'':'s'}; pace ${pace.toFixed(0)}`;
     else status = `${gap.toFixed(0)} points short`;
-    return {p, pace, needYrs, gap, status, earliest: Math.max(p.eligibleYear, H.lastYear+1)};
+    const left = p.active ? hofYearsLeft(p) : null;
+    if(!p.qualifies && left!=null && needYrs>left) status += left ? `; may age out first (about ${left} year${left===1?'':'s'} left)` : '; at the typical age cutoff for his position';
+    return {p, pace, needYrs, gap, status, left, earliest: Math.max(p.eligibleYear, H.lastYear+1)};
   }).filter(r=>r.p.qualifies || (r.p.starterSeasons>=2 && r.pace>=cfg.minScore*0.6)).sort((a,b)=>b.pace-a.pace);
 }
 // Awards per player for the Hall table: counts by kind, from the same data as the player pages.
@@ -235,7 +241,7 @@ function pageHallOfFame(){
   const body = _hofView==="awards" ? `<div id="paWrap">${playerAwardsHtml()}</div>${(setTimeout(paAfterRender,0),'')}`
     : _hofView==="watch"
     ? `<p class="note" style="max-width:820px;margin-bottom:8px">Active players and those inside the ${cfg.waitYears}-year wait, against the two bars: a Hall score of ${cfg.minScore} and ${cfg.minSeasons} seasons as a starter. Pace is the score he would reach at ${cfg.minSeasons} starter seasons if he keeps adding points and WAR at his current rate. Titles do not project, and a player needs two starter seasons before a pace is shown.</p>
-      <div class="table-wrap"><table class="table-compact hof-table"><thead><tr><th class="num-cell">#</th><th>Player</th><th class="num-cell">Score</th><th class="num-cell">Pace</th><th class="num-cell">Yrs</th><th class="num-cell">Titles</th><th>Where he stands</th><th class="num-cell">Earliest</th></tr></thead><tbody>${hofWatchRows(H).slice(0,25).map((r,i)=>`<tr><td class="num-cell">${i+1}</td><td>${nm(r.p)}${r.p.active?' <span class="note">active</span>':''}</td><td class="num-cell">${r.p.score.toFixed(0)}</td><td class="num-cell"><b>${r.pace.toFixed(0)}</b></td><td class="num-cell">${r.p.starterSeasons}/${cfg.minSeasons}</td><td class="num-cell">${r.p.titles}</td><td>${r.status}</td><td class="num-cell">${r.earliest}</td></tr>`).join('')}</tbody></table></div>`
+      <div class="table-wrap"><table class="table-compact hof-table"><thead><tr><th class="num-cell">#</th><th>Player</th><th class="num-cell">Score</th><th class="num-cell">Pace</th><th class="num-cell">Age</th><th class="num-cell" data-tip="Years until the typical last productive age at his position (QB 38, RB 30, WR and TE 33, K 41). A rule of thumb.">Years<br>left</th><th class="num-cell">Yrs</th><th class="num-cell">Titles</th><th>Where he stands</th><th class="num-cell">Earliest</th></tr></thead><tbody>${hofWatchRows(H).slice(0,25).map((r,i)=>`<tr><td class="num-cell">${i+1}</td><td>${nm(r.p)}${r.p.active?' <span class="note">active</span>':''}</td><td class="num-cell">${r.p.score.toFixed(0)}</td><td class="num-cell"><b>${r.pace.toFixed(0)}</b></td><td class="num-cell">${r.p.age!=null?r.p.age:'&mdash;'}</td><td class="num-cell">${r.left!=null?r.left:'&mdash;'}</td><td class="num-cell">${r.p.starterSeasons}/${cfg.minSeasons}</td><td class="num-cell">${r.p.titles}</td><td>${r.status}</td><td class="num-cell">${r.earliest}</td></tr>`).join('')}</tbody></table></div>`
     : `<p class="note" style="max-width:820px;margin-bottom:8px">${H.classes.length?'':`Nobody is inducted yet. A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, then a ${cfg.waitYears}-year wait after his last season. `}Inducted players come first, then the ballot (the next class takes the top ${cfg.classSize}), then active players and those inside the wait, ranked by current score.</p>${table(hallRows,true)}`;
   const yopt = (sel)=>_hy.map(y=>`<option value="${y}"${y===sel?' selected':''}>${y}</option>`).join('');
   const rangeBar = `<div class="chart-toolbar" style="margin-bottom:12px;align-items:center;gap:8px"><span class="note" style="margin:0">Seasons</span>
