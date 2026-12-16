@@ -59,7 +59,7 @@ const g = await page.evaluate(() => {
     if (wk && typeof projWeek === 'function') {
       const gs = (projWeek(year, wk) || []).filter(g => g.actualA != null && g.actualB != null);
       const rows = [];
-      gs.forEach(g => [['rowsA', g.a], ['rowsB', g.b]].forEach(([k, o]) => (g[k] || []).forEach(r => { if (r.actual != null && r.proj != null && r.pos !== 'D/ST') rows.push({ name: r.name, pos: r.pos, team: nm(o), proj: f1(r.proj), actual: f1(r.actual), diff: r.actual - r.proj }); })));
+      gs.forEach(g => [['rowsA', g.a], ['rowsB', g.b]].forEach(([k, o]) => (g[k] || []).forEach(r => { const started = ((PLAYER_SCORES[year] || {})[wk] || {}); const mine = Object.keys(started).filter(t => ownerForTeam(year, t) === o).some(t => started[t].some(x => !x.bench && x.name === r.name)); if (mine && r.actual != null && r.proj != null && r.pos !== 'D/ST') rows.push({ name: r.name, pos: r.pos, team: nm(o), proj: f1(r.proj), actual: f1(r.actual), diff: r.actual - r.proj }); })));
       const bust = rows.slice().sort((a, b) => a.diff - b.diff)[0], boom = rows.slice().sort((a, b) => b.diff - a.diff)[0];
       const calls = gs.map(g => { const pick = g.pa >= 0.5 ? g.a : g.b, conf = Math.max(g.pa, 1 - g.pa), won = (g.actualA > g.actualB) === (g.pa >= 0.5);
         return { a: nm(g.a), b: nm(g.b), pick: nm(pick), conf: Math.round(conf * 1000) / 10, hit: won, scoreA: f1(g.actualA), scoreB: f1(g.actualB) }; });
@@ -71,6 +71,32 @@ const g = await page.evaluate(() => {
         closestCall: toss || null, biggestUpset: upset };
     }
   } catch (e) { out.modelRecapError = String(e.message || e); }
+  // Matchup Center: the games on deck with head to head, stakes and players to watch
+  try {
+    const S = matchupSlate(year);
+    if (S) out.matchups = { kind: S.kind, label: S.label, games: S.games.map(x => { const H = mcHistory(x.a, x.b);
+      const top = rows => (rows || []).slice().sort((p, q) => q.proj - p.proj).slice(0, 3).map(r => `${r.name} (${r.pos}, ${f1(r.proj)})`);
+      return { a: nm(x.a), b: nm(x.b), aSeed: x.seedA || null, bSeed: x.seedB || null, aWinPct: Math.round(x.pa * 1000) / 10, aProj: f1(x.projA), bProj: f1(x.projB), stake: x.stake,
+        series: H.n ? `${H.h.aWins >= H.h.bWins ? nm(x.a) : nm(x.b)} lead ${Math.max(H.h.aWins, H.h.bWins)}-${Math.min(H.h.aWins, H.h.bWins)} over ${H.n} games` : 'first meeting',
+        last: H.lastTxt.replace(/&ndash;/g, '-'), watchA: top(x.rowsA), watchB: top(x.rowsB) }; }) };
+  } catch (e) { out.matchupsError = String(e.message || e); }
+  // Strength: Elo now, and the biggest movers over the last three weeks
+  try {
+    const wk = (MATCHUPS[year] || []).filter(w => !w.playoff && w.g.some(g => g[1] > 0 || g[3] > 0)).map(w => w.w).sort((a, b) => a - b);
+    if (wk.length > 3) { const now = computeEloRatingsThrough(year, wk[wk.length - 1]), then = computeEloRatingsThrough(year, wk[wk.length - 4]);
+      const rows = Object.keys(now).filter(o => o !== 'rm2').map(o => ({ team: nm(o), elo: f1(now[o]), change: f1(now[o] - then[o]) })).sort((a, b) => b.elo - a.elo);
+      out.strength = { top: rows.slice(0, 3), bottom: rows.slice(-2), risers: rows.slice().sort((a, b) => b.change - a.change).slice(0, 2), fallers: rows.slice().sort((a, b) => a.change - b.change).slice(0, 2) }; }
+  } catch (e) { out.strengthError = String(e.message || e); }
+  // Player awards race: scoring leaders by position and the All-League pace
+  try {
+    const P = paPlayers(year), lead = pos => (P.pos[pos] || []).slice(0, 3).map(p => `${p.name} (${f1(p.pts)})`);
+    out.awardsRace = { QB: lead('QB'), RB: lead('RB'), WR: lead('WR'), TE: lead('TE') };
+    const T = paAllLeague(year)[0]; out.allLeagueFirst = ['QB', 'RB', 'WR', 'TE', 'FLEX', 'K', 'D/ST'].map(k => (T[k] || []).filter(Boolean).map(p => `${p.name} (${k === 'FLEX' ? 'FLEX' : p.pos})`)).flat();
+  } catch (e) { out.awardsError = String(e.message || e); }
+  // Hall Watch: the closest players to induction
+  try { const H = computeHallOfFame(); const w = hofWatchRows(H).slice(0, 3); out.hallWatch = w.map(r => `${r.p.name}`).filter(Boolean); } catch (e) { out.hallError = String(e.message || e); }
+  // Season recap: once a champion is crowned
+  try { const A = computeSeasonAwards(year); if (A && A.champ) out.recap = { champion: nm(A.champ), runnerUp: A.runnerUp ? nm(A.runnerUp) : null, path: recapTitlePath(year, A.champ).map(s => s.replace(/&ndash;/g, '-')), mvp: A.mvp ? `${A.mvp.name} (${A.mvp.pos})` : null }; } catch (e) { out.recapError = String(e.message || e); }
   const lg = luckGamesData(); out.worstBeat = lg.worst[0] ? { team: nm(lg.worst[0].lo), score: f1(lg.worst[0].lS), year: lg.worst[0].year, week: lg.worst[0].week } : null;
   return out;
 });
@@ -96,6 +122,16 @@ const nextBlock = () => {
   L.push('');
 };
 if (MODE === 'recap') { lastBlock(); nextBlock(); } else { nextBlock(); lastBlock(); }
+if (g.matchups) { L.push(`## Matchup Center (${g.matchups.label})`);
+  g.matchups.games.forEach(x => { L.push(`- ${x.aSeed ? '#' + x.aSeed + ' ' : ''}${x.a} vs ${x.bSeed ? '#' + x.bSeed + ' ' : ''}${x.b}: ${x.a} ${x.aWinPct}% (proj ${x.aProj}-${x.bProj}). ${x.stake} Series: ${x.series}. Last: ${x.last}`);
+    L.push(`  - To watch: ${x.watchA.join(', ')} | ${x.watchB.join(', ')}`); });
+  L.push(''); }
+if (g.strength) { L.push('## Strength (Elo)'); L.push(`- Top: ${g.strength.top.map(r => `${r.team} ${r.elo}`).join(', ')}. Bottom: ${g.strength.bottom.map(r => `${r.team} ${r.elo}`).join(', ')}.`);
+  L.push(`- Last three weeks: rising ${g.strength.risers.map(r => `${r.team} +${r.change}`).join(', ')}; falling ${g.strength.fallers.map(r => `${r.team} ${r.change}`).join(', ')}.`, ''); }
+if (g.awardsRace) { L.push('## Player awards race'); Object.keys(g.awardsRace).forEach(k => g.awardsRace[k].length && L.push(`- ${k}: ${g.awardsRace[k].join(', ')}`));
+  if (g.allLeagueFirst && g.allLeagueFirst.length) L.push(`- All-League first team right now: ${g.allLeagueFirst.join(', ')}`);
+  if (g.hallWatch && g.hallWatch.length) L.push(`- Hall Watch: ${g.hallWatch.join(', ')}`); L.push(''); }
+if (g.recap) { L.push(`## Season recap`); L.push(`- Champion: ${g.recap.champion}${g.recap.runnerUp ? ' over ' + g.recap.runnerUp : ''}. Path: ${g.recap.path.join('; ')}.${g.recap.mvp ? ' MVP: ' + g.recap.mvp + '.' : ''}`, ''); }
 L.push('## Standings');
 g.standings.forEach(r => L.push(`${r.rank}. ${r.team} ${r.w}-${r.l} (${r.pf} PF)`));
 L.push('');

@@ -1,6 +1,6 @@
 {
  "mode": "preview",
- "at": "2026-12-16T05:00:08.649Z",
+ "at": "2026-12-16T14:44:10.632Z",
  "phase": {
   "key": "playoffs",
   "label": "Playoffs",
@@ -126,6 +126,10 @@
    "text": "OJ Simpson Fanclub has 6 wins and scoring worth about 9.5. Luck has not helped."
   },
   {
+   "tag": "Tough beat",
+   "text": "Two-Phone Baby Him had the No. 3 score of week 14, 125.8, and still lost to a 160.4."
+  },
+  {
    "tag": "Skid",
    "text": "Azz n TDs has lost 3 in a row."
   },
@@ -134,16 +138,20 @@
    "text": "#TeamBen has won 3 straight."
   },
   {
+   "tag": "Steal",
+   "text": "Team Keim won week 14 with 93.2, the No. 3 lowest score of the week."
+  },
+  {
    "tag": "Mover",
    "text": "OJ Simpson Fanclub climbed 3 spots to 8th after week 14."
   },
   {
-   "tag": "Unlucky",
-   "text": "Team Campbell has 4 wins and scoring worth about 6.1. Luck has not helped."
+   "tag": "Carried",
+   "text": "Jaxon Smith-Njigba produced 32% of #TeamBen's week 14 score, 42.1 of 132.2."
   },
   {
-   "tag": "Lucky",
-   "text": "Wide Receiver U has 8 wins, but its scoring says about 6.0. Luck has been kind."
+   "tag": "Carried",
+   "text": "Chuba Hubbard produced 34% of Bottom Dwellers' week 14 score, 39.5 of 117.1."
   }
  ],
  "lastWeek": {
@@ -211,49 +219,49 @@
    "team": "Team Keim",
    "playoffs": 100,
    "bye": 100,
-   "title": 40,
+   "title": 40.4,
    "projWins": 9
   },
   {
    "team": "#TeamBen",
    "playoffs": 100,
    "bye": 0,
-   "title": 18.8,
+   "title": 18.1,
    "projWins": 9
   },
   {
    "team": "Team Tully",
    "playoffs": 100,
    "bye": 0,
-   "title": 11.4,
+   "title": 12,
    "projWins": 8
   },
   {
    "team": "Wide Receiver U",
    "playoffs": 100,
    "bye": 0,
-   "title": 9.1,
-   "projWins": 8
-  },
-  {
-   "team": "Bed Bath and Bijan",
-   "playoffs": 100,
-   "bye": 0,
-   "title": 7.6,
+   "title": 9.4,
    "projWins": 8
   },
   {
    "team": "Two-Phone Baby Him",
    "playoffs": 100,
    "bye": 0,
-   "title": 7.2,
+   "title": 7.4,
    "projWins": 7
+  },
+  {
+   "team": "Bed Bath and Bijan",
+   "playoffs": 100,
+   "bye": 0,
+   "title": 7.1,
+   "projWins": 8
   },
   {
    "team": "Bottom Dwellers",
    "playoffs": 100,
    "bye": 0,
-   "title": 5.9,
+   "title": 5.6,
    "projWins": 7
   },
   {
@@ -305,12 +313,12 @@
    "miss": 17
   },
   "boom": {
-   "name": "Jaxon Smith-Njigba",
-   "pos": "WR",
-   "team": "Azz n TDs",
-   "proj": 18.6,
-   "actual": 42.1,
-   "beat": 23.5
+   "name": "Chuba Hubbard",
+   "pos": "RB",
+   "team": "Bottom Dwellers",
+   "proj": 21.7,
+   "actual": 39.5,
+   "beat": 17.8
   },
   "closestCall": {
    "a": "Team Keim",
@@ -331,11 +339,176 @@
    "scoreB": 122
   }
  },
+ "matchups": {
+  "kind": "playoff",
+  "label": "Wild Card",
+  "games": [
+   {
+    "a": "Wide Receiver U",
+    "b": "Bed Bath and Bijan",
+    "aSeed": 4,
+    "bSeed": 5,
+    "aWinPct": 51.9,
+    "aProj": 117.8,
+    "bProj": 116.1,
+    "stake": "Winner advances to the semifinal; the loser's season ends.",
+    "series": "Bed Bath and Bijan lead 7-3 over 10 games",
+    "last": "2026 week 8: Wide Receiver U won 148.3-128.9",
+    "watchA": [
+     "Ja'Marr Chase (WR, 21.6)",
+     "Jordan Love (QB, 21)",
+     "Bucky Irving (RB, 20.3)"
+    ],
+    "watchB": [
+     "Patrick Mahomes (QB, 16.4)",
+     "D'Andre Swift (RB, 14.7)",
+     "Drake London (WR, 14.2)"
+    ]
+   },
+   {
+    "a": "#TeamBen",
+    "b": "Bottom Dwellers",
+    "aSeed": 2,
+    "bSeed": 7,
+    "aWinPct": 69,
+    "aProj": 133,
+    "bProj": 115.4,
+    "stake": "Winner advances to the semifinal; the loser's season ends.",
+    "series": "#TeamBen lead 9-1 over 10 games",
+    "last": "2026 week 13: #TeamBen won 148.5-78.8",
+    "watchA": [
+     "Kenneth Walker III (RB, 22.1)",
+     "Jaxon Smith-Njigba (WR, 19.5)",
+     "Caleb Williams (QB, 18.9)"
+    ],
+    "watchB": [
+     "Chuba Hubbard (RB, 22)",
+     "Bo Nix (QB, 19.1)",
+     "Amon-Ra St. Brown (WR, 16.4)"
+    ]
+   },
+   {
+    "a": "Team Tully",
+    "b": "Two-Phone Baby Him",
+    "aSeed": 3,
+    "bSeed": 6,
+    "aWinPct": 52.9,
+    "aProj": 122.2,
+    "bProj": 120,
+    "stake": "Winner advances to the semifinal; the loser's season ends.",
+    "series": "Team Tully lead 7-4 over 11 games",
+    "last": "2026 week 7: Two-Phone Baby Him won 141.0-79.1",
+    "watchA": [
+     "Brock Purdy (QB, 23.2)",
+     "Tony Pollard (RB, 19.5)",
+     "CeeDee Lamb (WR, 18)"
+    ],
+    "watchB": [
+     "Josh Jacobs (RB, 17.9)",
+     "C.J. Stroud (QB, 16)",
+     "George Pickens (WR, 14.1)"
+    ]
+   }
+  ]
+ },
+ "strength": {
+  "top": [
+   {
+    "team": "#TeamBen",
+    "elo": 109.3,
+    "change": 9.7
+   },
+   {
+    "team": "Wide Receiver U",
+    "elo": 107.1,
+    "change": 2.5
+   },
+   {
+    "team": "Bed Bath and Bijan",
+    "elo": 105.9,
+    "change": 5.7
+   }
+  ],
+  "bottom": [
+   {
+    "team": "Azz n TDs",
+    "elo": 92,
+    "change": -11.4
+   },
+   {
+    "team": "Team Campbell",
+    "elo": 90.9,
+    "change": -0.1
+   }
+  ],
+  "risers": [
+   {
+    "team": "#TeamBen",
+    "elo": 109.3,
+    "change": 9.7
+   },
+   {
+    "team": "Drunk Sentinel",
+    "elo": 100.9,
+    "change": 7.9
+   }
+  ],
+  "fallers": [
+   {
+    "team": "Azz n TDs",
+    "elo": 92,
+    "change": -11.4
+   },
+   {
+    "team": "Two-Phone Baby Him",
+    "elo": 92.8,
+    "change": -6.6
+   }
+  ]
+ },
+ "awardsRace": {
+  "QB": [
+   "Joe Burrow (296.3)",
+   "Josh Allen (295.5)",
+   "Brock Purdy (274)"
+  ],
+  "RB": [
+   "Jahmyr Gibbs (352.9)",
+   "Chuba Hubbard (303.5)",
+   "Christian McCaffrey (284.7)"
+  ],
+  "WR": [
+   "Jaxon Smith-Njigba (337.3)",
+   "CeeDee Lamb (293.5)",
+   "Amon-Ra St. Brown (257)"
+  ],
+  "TE": [
+   "Trey McBride (218.4)",
+   "Isaiah Likely (203.3)",
+   "George Kittle (185.4)"
+  ]
+ },
+ "allLeagueFirst": [
+  "Joe Burrow (QB)",
+  "Jahmyr Gibbs (RB)",
+  "Chuba Hubbard (RB)",
+  "Jaxon Smith-Njigba (WR)",
+  "CeeDee Lamb (WR)",
+  "Trey McBride (TE)",
+  "Kenneth Walker III (FLEX)",
+  "Ka'imi Fairbairn (K)",
+  "Seahawks D/ST (D/ST)"
+ ],
+ "hallWatch": [
+  "Josh Allen",
+  "Ka'imi Fairbairn",
+  "Brandon Aubrey"
+ ],
  "worstBeat": {
   "team": "OJ Simpson Fanclub",
   "score": 148.4,
   "year": 2026,
   "week": 4
  },
- "wire": "- 32 waiver and free-agent moves; busiest was Drunk Sentinel with 10."
+ "wire": "- 36 waiver and free-agent moves; busiest was Drunk Sentinel with 13."
 }

@@ -196,13 +196,13 @@ function seedHistoryHtml(){
   });
   if(!used.length) return '';
   const rows = Object.keys(S).filter(k=>S[k].seasons>0).map(k=>{ const s = S[k], g = s.gw+s.gl;
-    return `<tr><td><b>#${k}</b></td><td class="num-cell">${s.seasons}</td><td class="num-cell">${s.byes||'&mdash;'}</td><td class="num-cell">${s.gw}-${s.gl}</td><td class="num-cell">${g?Math.round(s.gw/g*100)+'%':'&mdash;'}</td><td class="num-cell">${s.finals}</td><td class="num-cell">${s.titles}</td></tr>`; }).join('');
+    return `<tr><td><b>#${k}</b></td><td class="num-cell">${s.seasons}</td><td class="num-cell">${s.gw}-${s.gl}</td><td class="num-cell">${g?Math.round(s.gw/g*100)+'%':'&mdash;'}</td><td class="num-cell">${s.finals}</td><td class="num-cell">${s.titles}</td></tr>`; }).join('');
   const fmt = h=> h.n ? `${h.hi} of ${h.n} (${Math.round(h.hi/h.n*100)}%)` : 'no games yet';
   return `<div id="jump-seedhistory" class="section-title" style="margin-top:32px">Seed-by-Seed History <span class="sub">${used[0]}&ndash;${used[used.length-1]}, bracket games only</span></div>
   <div class="card" style="padding:12px 16px">
-    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Seed</th><th class="num-cell">Seasons</th><th class="num-cell">Byes</th><th class="num-cell">Game record</th><th class="num-cell">Win%</th><th class="num-cell">Finals</th><th class="num-cell">Titles</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Seed</th><th class="num-cell">Seasons</th><th class="num-cell">Game record</th><th class="num-cell">Win%</th><th class="num-cell">Finals</th><th class="num-cell">Titles</th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="ask-lead" style="margin-top:10px">Before the +5 home-field bonus (${Math.min(...used)}&ndash;${HOME_FIELD_START-1}) the higher seed won <b>${fmt(hf.pre)}</b>. With it (${HOME_FIELD_START} on) the higher seed has won <b>${fmt(hf.post)}</b>.</p>
-    <p class="note" style="margin:4px 0 0">Seeds come from regular-season wins, then points for, among each year's qualifiers (division placement is not in the data). Byes count seasons a seed skipped the opening round. A seed only exists in years with enough qualifiers, so lower seeds have fewer seasons, and every cell here rests on a small sample.</p>
+    <p class="note" style="margin:4px 0 0">Seeds come from regular-season wins, then points for, among each year's qualifiers (division placement is not in the data). A seed only exists in years with enough qualifiers, so lower seeds have fewer seasons, and every cell here rests on a small sample.</p>
   </div>`;
 }
 

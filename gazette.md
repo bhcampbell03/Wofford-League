@@ -1,6 +1,6 @@
 # Gazette package (preview)
 
-Generated 2026-12-16T05:00Z. Playoffs: The 2026 playoffs are under way.
+Generated 2026-12-16T14:44Z. Playoffs: The 2026 playoffs are under way.
 
 ## Last week (week 14)
 - #TeamBen 132.2, Team Moore 114.3
@@ -12,6 +12,26 @@ Generated 2026-12-16T05:00Z. Playoffs: The 2026 playoffs are under way.
 - High score: OJ Simpson Fanclub (160.4). Low score: Drunk Sentinel (89.2).
 - Closest: Wide Receiver U over Team Campbell by 3.7.
 - Biggest margin: OJ Simpson Fanclub over Two-Phone Baby Him by 34.7.
+
+## Matchup Center (Wild Card)
+- #4 Wide Receiver U vs #5 Bed Bath and Bijan: Wide Receiver U 51.9% (proj 117.8-116.1). Winner advances to the semifinal; the loser's season ends. Series: Bed Bath and Bijan lead 7-3 over 10 games. Last: 2026 week 8: Wide Receiver U won 148.3-128.9
+  - To watch: Ja'Marr Chase (WR, 21.6), Jordan Love (QB, 21), Bucky Irving (RB, 20.3) | Patrick Mahomes (QB, 16.4), D'Andre Swift (RB, 14.7), Drake London (WR, 14.2)
+- #2 #TeamBen vs #7 Bottom Dwellers: #TeamBen 69% (proj 133-115.4). Winner advances to the semifinal; the loser's season ends. Series: #TeamBen lead 9-1 over 10 games. Last: 2026 week 13: #TeamBen won 148.5-78.8
+  - To watch: Kenneth Walker III (RB, 22.1), Jaxon Smith-Njigba (WR, 19.5), Caleb Williams (QB, 18.9) | Chuba Hubbard (RB, 22), Bo Nix (QB, 19.1), Amon-Ra St. Brown (WR, 16.4)
+- #3 Team Tully vs #6 Two-Phone Baby Him: Team Tully 52.9% (proj 122.2-120). Winner advances to the semifinal; the loser's season ends. Series: Team Tully lead 7-4 over 11 games. Last: 2026 week 7: Two-Phone Baby Him won 141.0-79.1
+  - To watch: Brock Purdy (QB, 23.2), Tony Pollard (RB, 19.5), CeeDee Lamb (WR, 18) | Josh Jacobs (RB, 17.9), C.J. Stroud (QB, 16), George Pickens (WR, 14.1)
+
+## Strength (Elo)
+- Top: #TeamBen 109.3, Wide Receiver U 107.1, Bed Bath and Bijan 105.9. Bottom: Azz n TDs 92, Team Campbell 90.9.
+- Last three weeks: rising #TeamBen +9.7, Drunk Sentinel +7.9; falling Azz n TDs -11.4, Two-Phone Baby Him -6.6.
+
+## Player awards race
+- QB: Joe Burrow (296.3), Josh Allen (295.5), Brock Purdy (274)
+- RB: Jahmyr Gibbs (352.9), Chuba Hubbard (303.5), Christian McCaffrey (284.7)
+- WR: Jaxon Smith-Njigba (337.3), CeeDee Lamb (293.5), Amon-Ra St. Brown (257)
+- TE: Trey McBride (218.4), Isaiah Likely (203.3), George Kittle (185.4)
+- All-League first team right now: Joe Burrow (QB), Jahmyr Gibbs (RB), Chuba Hubbard (RB), Jaxon Smith-Njigba (WR), CeeDee Lamb (WR), Trey McBride (TE), Kenneth Walker III (FLEX), Ka'imi Fairbairn (K), Seahawks D/ST (D/ST)
+- Hall Watch: Josh Allen, Ka'imi Fairbairn, Brandon Aubrey
 
 ## Standings
 1. Team Keim 9-5 (1711 PF)
@@ -29,20 +49,22 @@ Generated 2026-12-16T05:00Z. Playoffs: The 2026 playoffs are under way.
 
 ## Storylines
 - Unlucky: OJ Simpson Fanclub has 6 wins and scoring worth about 9.5. Luck has not helped.
+- Tough beat: Two-Phone Baby Him had the No. 3 score of week 14, 125.8, and still lost to a 160.4.
 - Skid: Azz n TDs has lost 3 in a row.
 - Streak: #TeamBen has won 3 straight.
+- Steal: Team Keim won week 14 with 93.2, the No. 3 lowest score of the week.
 - Mover: OJ Simpson Fanclub climbed 3 spots to 8th after week 14.
-- Unlucky: Team Campbell has 4 wins and scoring worth about 6.1. Luck has not helped.
-- Lucky: Wide Receiver U has 8 wins, but its scoring says about 6.0. Luck has been kind.
+- Carried: Jaxon Smith-Njigba produced 32% of #TeamBen's week 14 score, 42.1 of 132.2.
+- Carried: Chuba Hubbard produced 34% of Bottom Dwellers' week 14 score, 39.5 of 117.1.
 
 ## Playoff picture (20,000 simulated seasons)
-- Team Keim: playoffs 100%, bye 100%, title 40%, projected wins 9
-- #TeamBen: playoffs 100%, bye 0%, title 18.8%, projected wins 9
-- Team Tully: playoffs 100%, bye 0%, title 11.4%, projected wins 8
-- Wide Receiver U: playoffs 100%, bye 0%, title 9.1%, projected wins 8
-- Bed Bath and Bijan: playoffs 100%, bye 0%, title 7.6%, projected wins 8
-- Two-Phone Baby Him: playoffs 100%, bye 0%, title 7.2%, projected wins 7
-- Bottom Dwellers: playoffs 100%, bye 0%, title 5.9%, projected wins 7
+- Team Keim: playoffs 100%, bye 100%, title 40.4%, projected wins 9
+- #TeamBen: playoffs 100%, bye 0%, title 18.1%, projected wins 9
+- Team Tully: playoffs 100%, bye 0%, title 12%, projected wins 8
+- Wide Receiver U: playoffs 100%, bye 0%, title 9.4%, projected wins 8
+- Two-Phone Baby Him: playoffs 100%, bye 0%, title 7.4%, projected wins 7
+- Bed Bath and Bijan: playoffs 100%, bye 0%, title 7.1%, projected wins 8
+- Bottom Dwellers: playoffs 100%, bye 0%, title 5.6%, projected wins 7
 - Azz n TDs: playoffs 0%, bye 0%, title 0%, projected wins 6
 - Drunk Sentinel: playoffs 0%, bye 0%, title 0%, projected wins 6
 - OJ Simpson Fanclub: playoffs 0%, bye 0%, title 0%, projected wins 6
@@ -51,7 +73,7 @@ Generated 2026-12-16T05:00Z. Playoffs: The 2026 playoffs are under way.
 
 ## Model recap (week 14)
 - The model's pregame picks: 4 of 6 right.
-- Biggest boom: Jaxon Smith-Njigba (WR, Azz n TDs) scored 42.1 against a 18.6 projection, +23.5.
+- Biggest boom: Chuba Hubbard (RB, Bottom Dwellers) scored 39.5 against a 21.7 projection, +17.8.
 - Biggest bust: DeVonta Smith (WR, Bed Bath and Bijan) scored 0 against a 17 projection, -17.
 - Closest call for the model: Team Keim vs Drunk Sentinel, leaning Drunk Sentinel at 50.1%. It missed (93.2-89.2).
 - Biggest upset: the model had Team Tully at 52.9% and was wrong (104.1-122).
@@ -68,4 +90,4 @@ Generated 2026-12-16T05:00Z. Playoffs: The 2026 playoffs are under way.
 - Playoff round 3: scores final: Tue, Jan 5, 9:00 AM ET
 
 ## Around the wire
-- 32 waiver and free-agent moves; busiest was Drunk Sentinel with 10.
+- 36 waiver and free-agent moves; busiest was Drunk Sentinel with 13.
