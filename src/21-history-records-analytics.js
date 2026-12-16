@@ -1825,6 +1825,8 @@ function pageAnalytics(){
 
     ${extrasSectionsHtml()}
 
+    ${extrasSectionsHtml2()}
+
     ${renderLeaderboardsSectionHtml()}
 
     <div id="jump-statslab" class="section-title" style="margin-top:32px;">${iconSvg('chart')}Stats Lab <span class="sub">build your own chart</span></div>
