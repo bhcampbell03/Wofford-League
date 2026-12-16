@@ -553,4 +553,29 @@
   :root[data-theme="gridiron"] .note,:root .note{font-size:var(--t-small);line-height:1.45}
   :root[data-theme="gridiron"] .table-wrap,:root .table-wrap{margin-bottom:6px}
 }
+
+/* ---- tighter whitespace pass (all widths): smaller gaps between sections, titles, cards and table rows ---- */
+:root:root main{padding-top:14px;padding-bottom:56px}
+:root:root .section-title{margin-bottom:9px;padding-bottom:5px}
+:root:root .section-title.minor{margin-bottom:7px}
+:root:root .section-title{line-height:1.15;padding-top:0}
+:root:root .section-title svg{margin-bottom:-2px}
+:root:root .section-title[style*="margin-top:24px"],:root:root .section-title[style*="margin-top:28px"],:root:root .section-title[style*="margin-top:32px"],:root:root .section-title[style*="margin-top:36px"]{margin-top:14px!important}
+:root:root .section-title.minor[style*="margin-top:22px"],:root:root .section-title.minor[style*="margin-top:20px"]{margin-top:12px!important}
+:root:root [style*="margin-bottom:24px"],:root:root [style*="margin:0 0 24px"]{margin-bottom:12px!important}
+:root:root [style*="margin-bottom:20px"],:root:root [style*="margin:0 0 20px"]{margin-bottom:10px!important}
+:root:root [style*="margin-bottom:16px"],:root:root [style*="margin:0 0 16px"]{margin-bottom:10px!important}
+:root:root [style*="margin-top:24px"]:not(.section-title),:root:root [style*="margin-top:28px"]:not(.section-title){margin-top:12px!important}
+:root:root .jump-nav{margin-bottom:10px;padding-bottom:6px;gap:16px}
+:root:root .jump-nav a{padding-bottom:6px}
+:root:root .ticker-wrap{margin:6px 0;padding:5px 0}
+:root:root .grid{gap:12px}
+:root:root .card{padding:10px 14px}
+:root:root .note{margin-top:6px}
+:root:root .live-asof{margin-bottom:4px}
+:root:root .view-toggle{margin-bottom:8px}
+:root:root table th{padding-top:5px;padding-bottom:5px}
+:root:root table td{padding-top:4px;padding-bottom:4px}
+:root:root .table-wrap{margin-bottom:2px}
+:root:root .pair-row{gap:0 20px}
 </style>
