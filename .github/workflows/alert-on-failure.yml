@@ -15,6 +15,7 @@ on:
       - Close out season
       - New season setup
       - Site checks
+      - Pro Football Reference season stats
     types: [completed]
 
 permissions:

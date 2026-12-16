@@ -433,7 +433,33 @@ function teamGrade(id){ try{ const g = franchiseGradesV2().byId[id]; if(g) retur
 
 // Single-season Team Grade: the same eight categories and weights as the career grade (see fgGrades in 24-grades-sources.js),
 // scored against the other teams in that one season. One entry per team-SEASON; the season in progress has no entry until it ends.
+// The season in progress, once its regular season is over: a provisional SEASONS-style entry built from the final standings, so it can sit in
+// the all-time team tables before the playoffs finish. Titles and playoff results do not exist yet, so those categories are equal for every team.
+// Returns null while the regular season is still running or once SEASONS has the year.
+function provisionalSeason(){
+  const y = currentSeasonInProgressYear(); if(!y || SEASONS[y] || (()=>{ const tot = (FULL_SCHEDULE[y]||[]).filter(w=>!w.playoff).length, pl = (MATCHUPS[y]||[]).filter(w=>!w.playoff && w.g.some(g=>g[1]>0||g[3]>0)).length; return !tot || pl<tot; })()) return null;
+  const ids = allOwnerIdsSorted().filter(id=>id!=='rm2' && (MATCHUPS[y]||[]).some(w=>w.g.some(([a,,b])=>ownerForTeam(y,a)===id||ownerForTeam(y,b)===id))); if(!ids.length) return null;
+  const pf = {}, pa = {}; (MATCHUPS[y]||[]).filter(w=>!w.playoff).forEach(w=>w.g.forEach(([a,sa,b,sb])=>{ const oa = ownerForTeam(y,a), ob = ownerForTeam(y,b);
+    if(oa){ pf[oa]=(pf[oa]||0)+sa; pa[oa]=(pa[oa]||0)+sb; } if(ob){ pf[ob]=(pf[ob]||0)+sb; pa[ob]=(pa[ob]||0)+sa; } }));
+  const rec = {}; (MATCHUPS[y]||[]).filter(w=>!w.playoff).forEach(w=>w.g.forEach(([a,sa,b,sb])=>{ const oa = ownerForTeam(y,a), ob = ownerForTeam(y,b);
+    [[oa,sa>sb],[ob,sb>sa]].forEach(([o,win])=>{ if(!o) return; const r = rec[o]=rec[o]||{w:0,l:0}; if(win) r.w++; else r.l++; }); }));
+  const order = ids.filter(id=>id!=='rm2').sort((a,b)=>{ const pa_ = rec[a].w/((rec[a].w+rec[a].l)||1), pb_ = rec[b].w/((rec[b].w+rec[b].l)||1); return pb_!==pa_ ? pb_-pa_ : pf[b]-pf[a]; });
+  return {year:y, rows: order.map((o,i)=>({owner:o, team:currentTeamName(o), w:rec[o].w, l:rec[o].l, pct:rec[o].w/((rec[o].w+rec[o].l)||1), titles:0, rank:i+1, pf:pf[o], pa:pa[o], seed:i+1}))};
+}
+function withProvisionalSeason(fn){
+  const pv = provisionalSeason(); if(!pv) return fn(null);
+  SEASONS[pv.year] = pv.rows; delete _fgCache[String(pv.year)]; delete _fgCache.career;
+  try{ return fn(pv); } finally { delete SEASONS[pv.year]; delete _fgCache[String(pv.year)]; delete _fgCache.career; }
+}
 function computeSeasonGrades(){
+  const out = computeSeasonGradesCore(null);
+  const pv = provisionalSeason();
+  if(!pv) return out;
+  const extra = withProvisionalSeason(()=>computeSeasonGradesCore(pv.year).filter(r=>r.year===pv.year));
+  extra.forEach(r=>{ r.prov = true; });
+  return out.concat(extra);
+}
+function computeSeasonGradesCore(onlyYear){
   const years = Object.keys(SEASONS).map(Number).sort((a,b)=>a-b);
   const rows = [];
   years.forEach(year=>{
@@ -441,7 +467,7 @@ function computeSeasonGrades(){
     SEASONS[year].forEach(t=>{
       const games = t.w+t.l;
       const gr = g.byId[t.owner];
-      const madePlayoffs = PLAYOFF_QUALIFIERS[year] ? PLAYOFF_QUALIFIERS[year].includes(t.owner) : (t.titles>0);
+      const madePlayoffs = PLAYOFF_QUALIFIERS[year] ? PLAYOFF_QUALIFIERS[year].includes(t.owner) : (t.seed ? t.seed<=CURRENT_SEASON_PLAYOFF_SPOTS : t.titles>0);
       rows.push({owner:t.owner, team:t.team, year, w:t.w, l:t.l, pct:games ? t.w/games : 0, rank:t.rank, pf:t.pf, pa:t.pa, titles:t.titles, madePlayoffs, grade: gr ? gr.score : 0});
     });
   });
@@ -452,7 +478,7 @@ function computeSeasonGrades(){
 // by the Heat Map toggle; "invert" means lower is better (Final Standing) so
 // the gradient still reads green-at-good, red-at-bad.
 const SEASON_GRADE_COLUMNS = [
-  {key:'year',  label:'Year',  get:r=>r.year},
+  {key:'year',  label:'Year',  get:r=>r.year, format:r=>r.prov?r.year+'*':String(r.year)},
   {key:'team',  label:'Team',  get:r=>currentTeamName(r.owner), str:true},
   {key:'w',     label:'W',     get:r=>r.w, num:true},
   {key:'l',     label:'L',     get:r=>r.l, num:true},
@@ -568,6 +594,7 @@ function renderSeasonGradesSection(prefix){
       ${card('', "Worst Team-Season Ever", worst)}
     </div>
     <div class="fg-season-grade-wrap" id="${prefix}SeasonGradeWrap" data-prefix="${prefix}">${renderSeasonGradeTableHtml(prefix)}</div>
+    ${rows.some(r=>r.prov)?`<p class="note" style="margin-top:8px">* ${rows.find(r=>r.prov).year} is provisional: the regular season is final and the playoffs are still to play, so titles and playoff results count the same for every team until they finish.</p>`:''}
     <p class="note" style="margin-top:8px">One row per team, per season &mdash; the exact same formula as career Team Grade (Franchise page), just run on one season's inputs instead of a career's: win%, final standing, a top-3/bottom-3 finish, a title, making the playoffs, making the semifinal round, and points scored, weighted the same way. Click a column header to sort by it. A franchise's best and worst years can each show up here on their own, instead of blending into one career number.</p>
   `;
 }

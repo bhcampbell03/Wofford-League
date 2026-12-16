@@ -1677,6 +1677,9 @@ function pageAnalytics(){
       {id:'jump-swing', label:'Schedule Swing'},
       {id:'jump-strength', label:'All-Time Strength'},
       {id:'jump-milestones', label:'Milestones'},
+      {id:'jump-agecurve', label:'Age Curves'},
+      {id:'jump-stacks', label:'Team Stacks'},
+      {id:'jump-missed', label:'Games Missed'},
       {id:'jump-toughbeats', label:'Tough Beats'},
       {id:'jump-closest', label:'Closest Finishes'},
       {id:'jump-reportcard', label:'Model Report Card'},
@@ -1789,6 +1792,9 @@ function pageAnalytics(){
     ${strengthSectionHtml()}
 
     ${milestonesSectionHtml()}
+    ${ageCurveSectionHtml()}
+    ${stacksSectionHtml()}
+    ${missedSectionHtml()}
 
     ${beatsSectionsHtml()}
 

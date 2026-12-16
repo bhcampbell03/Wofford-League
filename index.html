@@ -2633,7 +2633,33 @@ function teamGrade(id){ try{ const g = franchiseGradesV2().byId[id]; if(g) retur
 
 // Single-season Team Grade: the same eight categories and weights as the career grade (see fgGrades in 24-grades-sources.js),
 // scored against the other teams in that one season. One entry per team-SEASON; the season in progress has no entry until it ends.
+// The season in progress, once its regular season is over: a provisional SEASONS-style entry built from the final standings, so it can sit in
+// the all-time team tables before the playoffs finish. Titles and playoff results do not exist yet, so those categories are equal for every team.
+// Returns null while the regular season is still running or once SEASONS has the year.
+function provisionalSeason(){
+  const y = currentSeasonInProgressYear(); if(!y || SEASONS[y] || (()=>{ const tot = (FULL_SCHEDULE[y]||[]).filter(w=>!w.playoff).length, pl = (MATCHUPS[y]||[]).filter(w=>!w.playoff && w.g.some(g=>g[1]>0||g[3]>0)).length; return !tot || pl<tot; })()) return null;
+  const ids = allOwnerIdsSorted().filter(id=>id!=='rm2' && (MATCHUPS[y]||[]).some(w=>w.g.some(([a,,b])=>ownerForTeam(y,a)===id||ownerForTeam(y,b)===id))); if(!ids.length) return null;
+  const pf = {}, pa = {}; (MATCHUPS[y]||[]).filter(w=>!w.playoff).forEach(w=>w.g.forEach(([a,sa,b,sb])=>{ const oa = ownerForTeam(y,a), ob = ownerForTeam(y,b);
+    if(oa){ pf[oa]=(pf[oa]||0)+sa; pa[oa]=(pa[oa]||0)+sb; } if(ob){ pf[ob]=(pf[ob]||0)+sb; pa[ob]=(pa[ob]||0)+sa; } }));
+  const rec = {}; (MATCHUPS[y]||[]).filter(w=>!w.playoff).forEach(w=>w.g.forEach(([a,sa,b,sb])=>{ const oa = ownerForTeam(y,a), ob = ownerForTeam(y,b);
+    [[oa,sa>sb],[ob,sb>sa]].forEach(([o,win])=>{ if(!o) return; const r = rec[o]=rec[o]||{w:0,l:0}; if(win) r.w++; else r.l++; }); }));
+  const order = ids.filter(id=>id!=='rm2').sort((a,b)=>{ const pa_ = rec[a].w/((rec[a].w+rec[a].l)||1), pb_ = rec[b].w/((rec[b].w+rec[b].l)||1); return pb_!==pa_ ? pb_-pa_ : pf[b]-pf[a]; });
+  return {year:y, rows: order.map((o,i)=>({owner:o, team:currentTeamName(o), w:rec[o].w, l:rec[o].l, pct:rec[o].w/((rec[o].w+rec[o].l)||1), titles:0, rank:i+1, pf:pf[o], pa:pa[o], seed:i+1}))};
+}
+function withProvisionalSeason(fn){
+  const pv = provisionalSeason(); if(!pv) return fn(null);
+  SEASONS[pv.year] = pv.rows; delete _fgCache[String(pv.year)]; delete _fgCache.career;
+  try{ return fn(pv); } finally { delete SEASONS[pv.year]; delete _fgCache[String(pv.year)]; delete _fgCache.career; }
+}
 function computeSeasonGrades(){
+  const out = computeSeasonGradesCore(null);
+  const pv = provisionalSeason();
+  if(!pv) return out;
+  const extra = withProvisionalSeason(()=>computeSeasonGradesCore(pv.year).filter(r=>r.year===pv.year));
+  extra.forEach(r=>{ r.prov = true; });
+  return out.concat(extra);
+}
+function computeSeasonGradesCore(onlyYear){
   const years = Object.keys(SEASONS).map(Number).sort((a,b)=>a-b);
   const rows = [];
   years.forEach(year=>{
@@ -2641,7 +2667,7 @@ function computeSeasonGrades(){
     SEASONS[year].forEach(t=>{
       const games = t.w+t.l;
       const gr = g.byId[t.owner];
-      const madePlayoffs = PLAYOFF_QUALIFIERS[year] ? PLAYOFF_QUALIFIERS[year].includes(t.owner) : (t.titles>0);
+      const madePlayoffs = PLAYOFF_QUALIFIERS[year] ? PLAYOFF_QUALIFIERS[year].includes(t.owner) : (t.seed ? t.seed<=CURRENT_SEASON_PLAYOFF_SPOTS : t.titles>0);
       rows.push({owner:t.owner, team:t.team, year, w:t.w, l:t.l, pct:games ? t.w/games : 0, rank:t.rank, pf:t.pf, pa:t.pa, titles:t.titles, madePlayoffs, grade: gr ? gr.score : 0});
     });
   });
@@ -2652,7 +2678,7 @@ function computeSeasonGrades(){
 // by the Heat Map toggle; "invert" means lower is better (Final Standing) so
 // the gradient still reads green-at-good, red-at-bad.
 const SEASON_GRADE_COLUMNS = [
-  {key:'year',  label:'Year',  get:r=>r.year},
+  {key:'year',  label:'Year',  get:r=>r.year, format:r=>r.prov?r.year+'*':String(r.year)},
   {key:'team',  label:'Team',  get:r=>currentTeamName(r.owner), str:true},
   {key:'w',     label:'W',     get:r=>r.w, num:true},
   {key:'l',     label:'L',     get:r=>r.l, num:true},
@@ -2768,6 +2794,7 @@ function renderSeasonGradesSection(prefix){
       ${card('', "Worst Team-Season Ever", worst)}
     </div>
     <div class="fg-season-grade-wrap" id="${prefix}SeasonGradeWrap" data-prefix="${prefix}">${renderSeasonGradeTableHtml(prefix)}</div>
+    ${rows.some(r=>r.prov)?`<p class="note" style="margin-top:8px">* ${rows.find(r=>r.prov).year} is provisional: the regular season is final and the playoffs are still to play, so titles and playoff results count the same for every team until they finish.</p>`:''}
     <p class="note" style="margin-top:8px">One row per team, per season &mdash; the exact same formula as career Team Grade (Franchise page), just run on one season's inputs instead of a career's: win%, final standing, a top-3/bottom-3 finish, a title, making the playoffs, making the semifinal round, and points scored, weighted the same way. Click a column header to sort by it. A franchise's best and worst years can each show up here on their own, instead of blending into one career number.</p>
   `;
 }
@@ -5940,6 +5967,9 @@ function pageAnalytics(){
       {id:'jump-swing', label:'Schedule Swing'},
       {id:'jump-strength', label:'All-Time Strength'},
       {id:'jump-milestones', label:'Milestones'},
+      {id:'jump-agecurve', label:'Age Curves'},
+      {id:'jump-stacks', label:'Team Stacks'},
+      {id:'jump-missed', label:'Games Missed'},
       {id:'jump-toughbeats', label:'Tough Beats'},
       {id:'jump-closest', label:'Closest Finishes'},
       {id:'jump-reportcard', label:'Model Report Card'},
@@ -6052,6 +6082,9 @@ function pageAnalytics(){
     ${strengthSectionHtml()}
 
     ${milestonesSectionHtml()}
+    ${ageCurveSectionHtml()}
+    ${stacksSectionHtml()}
+    ${missedSectionHtml()}
 
     ${beatsSectionsHtml()}
 
@@ -19083,6 +19116,132 @@ function previewPowerHtml(){
       <p style="margin:10px 0 0"><b>${P.next} draft order.</b> ${order ? order.map((o,i)=>`${i+1}. ${currentTeamName(o)}`).join(' &middot; ') : 'Not set yet. The March Madness pool winner picks a slot first (Article VII), and the order posts here once every team has chosen.'}</p>
     </div>`;
 }
+//@@ src/46-pfr-features.js
+/* ============ AGE CURVES, TEAM STACKS, GAMES MISSED COST ============ */
+// Age curves come from the Pro Football Reference season tables (pfr_stats.js, full NFL seasons). Team stacks use each player's NFL team from the
+// same tables. Games missed uses the box-score usage rows (NFL_MODEL for the current season, NFL_HIST for earlier ones).
+// Ryan Methot (rm2) is excluded like everywhere else. Seasons whose lineups are not trusted are already absent from PLAYER_SCORES.
+
+const PFR_POS = ['QB','RB','WR','TE'];
+const AC_COLORS = {QB:'#B5483A', RB:'#2E7D32', WR:'#1F5C99', TE:'#8A6D1F'};
+// Fantasy-relevant means a position finish a 12-team league would start: QB 24, RB 36, WR 48, TE 18.
+const AC_RELEVANT = {QB:24, RB:36, WR:48, TE:18};
+
+function ageCurveData(){
+  if(typeof PFR_STATS==='undefined') return null;
+  const by = {}; PFR_POS.forEach(p=>{ by[p] = {}; });
+  Object.keys(PFR_STATS).forEach(k=>{ const pos = k.split('|')[1]; if(!by[pos]) return;
+    Object.keys(PFR_STATS[k]).forEach(y=>{ const a = PFR_STATS[k][y], r = {}; PFR_COLS.forEach((c,i)=>{ r[c] = a[i]; });
+      if(r.g<8 || !r.age || !r.posrank || r.posrank>AC_RELEVANT[pos]) return;
+      const b = by[pos][r.age] = by[pos][r.age] || {n:0, s:0, top:0}; b.n++; b.s += r.ppr/r.g; if(r.posrank<=Math.ceil(AC_RELEVANT[pos]/3)) b.top++; }); });
+  const out = {};
+  PFR_POS.forEach(pos=>{ out[pos] = Object.keys(by[pos]).map(Number).sort((a,b)=>a-b).map(age=>({age, n:by[pos][age].n, ppg:by[pos][age].s/by[pos][age].n, top:by[pos][age].top})); });
+  return out;
+}
+function ageCurveSectionHtml(){
+  const d = ageCurveData(); if(!d) return '';
+  const ages = [...new Set(PFR_POS.flatMap(p=>d[p].filter(r=>r.n>=4).map(r=>r.age)))].sort((a,b)=>a-b);
+  const lo = ages[0], hi = ages[ages.length-1];
+  const all = PFR_POS.flatMap(p=>d[p].filter(r=>r.n>=4).map(r=>r.ppg)), yMax = Math.ceil(Math.max(...all)/2)*2, yMin = Math.floor(Math.min(...all)/2)*2;
+  const W = 640, H = 300, L = 40, R = 14, T = 12, B = 34, x = a=>L+(a-lo)/(hi-lo||1)*(W-L-R), y = v=>T+(1-(v-yMin)/(yMax-yMin||1))*(H-T-B);
+  let svg = `<svg viewBox="0 0 ${W} ${H}" width="${W}" style="max-width:100%;height:auto">`;
+  for(let v=yMin; v<=yMax; v+=2) svg += `<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="#E4DEC9"/><text x="${L-6}" y="${y(v)+3}" text-anchor="end" font-size="10" fill="#6B6B6B">${v}</text>`;
+  ages.forEach(a=>{ if((a-lo)%2===0) svg += `<text x="${x(a)}" y="${H-16}" text-anchor="middle" font-size="10" fill="#6B6B6B">${a}</text>`; });
+  svg += `<text x="${(L+W-R)/2}" y="${H-3}" text-anchor="middle" font-size="10" fill="#6B6B6B">Age in the season</text>`;
+  PFR_POS.forEach(pos=>{ const pts = d[pos].filter(r=>r.n>=4); if(pts.length<2) return;
+    svg += `<polyline fill="none" stroke="${AC_COLORS[pos]}" stroke-width="2.2" points="${pts.map(r=>x(r.age).toFixed(1)+','+y(r.ppg).toFixed(1)).join(' ')}"/>`;
+    pts.forEach(r=>{ svg += `<circle cx="${x(r.age).toFixed(1)}" cy="${y(r.ppg).toFixed(1)}" r="3" fill="${AC_COLORS[pos]}"><title>${pos}, age ${r.age}: ${r.ppg.toFixed(1)} PPR a game (${r.n} seasons)</title></circle>`; }); });
+  svg += '</svg>';
+  const legend = PFR_POS.map(p=>`<span style="margin-right:14px"><span style="display:inline-block;width:12px;height:3px;background:${AC_COLORS[p]};vertical-align:middle;margin-right:4px"></span>${p}</span>`).join('');
+  const peak = pos=>{ const c = d[pos].filter(r=>r.n>=6).sort((a,b)=>b.ppg-a.ppg)[0]; return c; };
+  const first = (pos)=>{ const c = d[pos].filter(r=>r.n>=6); const best = Math.max(...c.map(r=>r.ppg)); const after = c.filter(r=>r.age>peak(pos).age && r.ppg<=best*0.9)[0]; return after ? after.age : null; };
+  const rows = PFR_POS.map(pos=>{ const pk = peak(pos), dn = first(pos), young = d[pos].filter(r=>r.age<=23).reduce((a,r)=>a+r.n,0), tot = d[pos].reduce((a,r)=>a+r.n,0), old = d[pos].filter(r=>r.age>=30).reduce((a,r)=>a+r.n,0);
+    return `<tr><td><b>${pos}</b></td><td class="num-cell">${pk?pk.age:'&mdash;'}</td><td class="num-cell">${pk?pk.ppg.toFixed(1):'&mdash;'}</td><td class="num-cell">${dn||'&mdash;'}</td><td class="num-cell">${tot?Math.round(young/tot*100):0}%</td><td class="num-cell">${tot?Math.round(old/tot*100):0}%</td><td class="num-cell">${tot}</td></tr>`; }).join('');
+  return `<div id="jump-agecurve" class="section-title" style="margin-top:32px;">${iconSvg('chart')}Age Curves <span class="sub">how production changes with age, by position</span></div>
+  <div class="card" style="padding:12px 16px">
+    <p class="note" style="margin:0 0 8px">PPR points per game for every fantasy-relevant NFL season from 2022 to ${Math.max(...Object.keys(MATCHUPS).map(Number))} (QB1&ndash;24, RB1&ndash;36, WR1&ndash;48, TE1&ndash;18, at least 8 games), averaged by the player's age that season. An age needs at least 4 seasons to show. Source: Pro Football Reference, scored with the league's PPR settings.</p>
+    <div style="margin-bottom:6px">${legend}</div>${svg}
+    <div class="table-wrap" style="margin-top:10px"><table class="table-compact"><thead><tr><th>Position</th><th class="num-cell">Peak age</th><th class="num-cell">Peak PPG</th><th class="num-cell">First age 10% below peak</th><th class="num-cell">Seasons by 23 or younger</th><th class="num-cell">Seasons by 30 or older</th><th class="num-cell">Seasons counted</th></tr></thead><tbody>${rows}</tbody></table></div>
+    <p class="note" style="margin:8px 0 0">Five seasons is a small sample, and a position's best age can move a year or two with one big class. Read the shape more than the single peak.</p>
+  </div>`;
+}
+
+// ---- Team stacks: starters from the same NFL team in the same week ----
+function pfrTeamOf(name,pos,year){ if(typeof PFR_STATS==='undefined') return null; const o = PFR_STATS[name+'|'+pos]; if(!o || !o[year]) return null; const t = o[year][0]; return /^\dTM$/.test(t) ? null : t; }
+let _stackCache = null;
+function stackData(){
+  if(_stackCache) return _stackCache;
+  const owners = {}, bests = [], lg = {st:{n:0,s:0}, no:{n:0,s:0}};
+  Object.keys(PLAYER_SCORES).forEach(y=>{ const yr = +y, reg = paRegWeeks(yr);
+    Object.keys(PLAYER_SCORES[y]).forEach(w=>{ if(!reg.has(String(w))) return; Object.keys(PLAYER_SCORES[y][w]).forEach(team=>{
+      const o = ownerForTeam(yr,team); if(!o || o==='rm2') return;
+      const rows = PLAYER_SCORES[y][w][team].filter(r=>!r.bench && r.slotId!==21 && r.pts!=null && PFR_POS.includes(r.pos));
+      const grp = {}; rows.forEach(r=>{ const t = pfrTeamOf(r.name,r.pos,y); r._t = t; if(t) (grp[t] = grp[t]||[]).push(r); });
+      const rec = (owners[o] = owners[o]||{})[y] = (owners[o][y]||{weeks:0, stack:0, qb:0, big:0, pts:0, n:0}); rec.weeks++;
+      let sw = false, qbs = false, big = 0;
+      Object.keys(grp).forEach(t=>{ const g = grp[t]; big = Math.max(big, g.length);
+        if(g.length>=2){ sw = true; if(g.some(r=>r.pos==='QB') && g.some(r=>r.pos==='WR'||r.pos==='TE')) qbs = true;
+          const tot = g.reduce((a,r)=>a+r.pts,0); bests.push({o, y:yr, w:+w, t, tot, names:g.map(r=>r.name+' '+r.pts.toFixed(1)), qb:g.some(r=>r.pos==='QB')}); } });
+      if(sw) rec.stack++; if(qbs) rec.qb++; rec.big += big;
+      rows.forEach(r=>{ if(!r._t) return; const inStack = grp[r._t].length>=2; const b = inStack ? lg.st : lg.no; b.n++; b.s += r.pts; if(inStack){ rec.pts += r.pts; rec.n++; } });
+    }); }); });
+  return _stackCache = {owners, bests: bests.sort((a,b)=>b.tot-a.tot), lg};
+}
+function stacksSectionHtml(){
+  if(typeof PFR_STATS==='undefined') return '';
+  const D = stackData(), cur = Math.max(...Object.keys(PLAYER_SCORES).map(Number)), pc = (a,b)=>b?Math.round(a/b*100)+'%':'&mdash;';
+  const rows = Object.keys(D.owners).map(o=>{ const ys = D.owners[o], all = Object.values(ys).reduce((a,r)=>({weeks:a.weeks+r.weeks, stack:a.stack+r.stack, qb:a.qb+r.qb, big:a.big+r.big, pts:a.pts+r.pts, n:a.n+r.n}),{weeks:0,stack:0,qb:0,big:0,pts:0,n:0});
+    return {o, all, c:ys[cur]||null}; }).filter(r=>r.all.weeks).sort((a,b)=>b.all.stack/b.all.weeks-a.all.stack/a.all.weeks);
+  const body = rows.map(r=>`<tr><td>${currentTeamName(r.o)}</td><td class="num-cell">${pc(r.all.stack,r.all.weeks)}</td><td class="num-cell">${pc(r.all.qb,r.all.weeks)}</td><td class="num-cell">${(r.all.big/r.all.weeks).toFixed(2)}</td><td class="num-cell">${r.all.n?(r.all.pts/r.all.n).toFixed(1):'&mdash;'}</td><td class="num-cell">${r.c?pc(r.c.stack,r.c.weeks):'&mdash;'}</td><td class="num-cell">${r.c?pc(r.c.qb,r.c.weeks):'&mdash;'}</td></tr>`).join('');
+  const top = D.bests.slice(0,8).map(b=>`<tr><td>${currentTeamName(b.o)}</td><td>${b.y} wk ${b.w}</td><td>${b.t}${b.qb?' <span class="note">QB stack</span>':''}</td><td>${b.names.join(', ')}</td><td class="num-cell"><b>${b.tot.toFixed(1)}</b></td></tr>`).join('');
+  const sp = D.lg.st.n ? D.lg.st.s/D.lg.st.n : 0, np = D.lg.no.n ? D.lg.no.s/D.lg.no.n : 0;
+  return `<div id="jump-stacks" class="section-title" style="margin-top:32px;">${iconSvg('standings')}Team Stacks <span class="sub">starters from one NFL team in the same week</span></div>
+  <div class="card" style="padding:12px 16px">
+    <p class="note" style="margin:0 0 8px">A stack is two or more starting QB/RB/WR/TE from the same NFL team in a week; a QB stack is a QB with a WR or TE from his own team. Regular season only. League-wide, a stacked starter averaged <b>${sp.toFixed(1)}</b> points a week against <b>${np.toFixed(1)}</b> for a starter with no teammate in the lineup. A traded player is left out of the week-by-week count when Pro Football Reference lists him with two teams.</p>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Weeks stacked</th><th class="num-cell">QB stack weeks</th><th class="num-cell">Biggest stack, avg size</th><th class="num-cell">Pts per stacked starter</th><th class="num-cell">${cur} stacked</th><th class="num-cell">${cur} QB stack</th></tr></thead><tbody>${body}</tbody></table></div>
+    <div style="font-weight:700;margin:16px 0 4px">Biggest stack weeks</div>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th>When</th><th>NFL team</th><th>Starters</th><th class="num-cell">Points</th></tr></thead><tbody>${top}</tbody></table></div>
+  </div>`;
+}
+
+// ---- Games missed: starters who did not play ----
+// A started player-week with zero points and no box-score line is a missed game (inactive, hurt or held out). A player whose NFL team had no game that week is a bye-week start.
+// The cost is his average points in the games he did play that season, because the slot scored zero.
+let _missCache = {}, _missKey = '';
+function missedData(){
+  const key = (typeof nflKey==='function'?nflKey():'') ; if(_missKey===key && _missCache.rows) return _missCache; _missKey = key;
+  const owners = {}, players = {};
+  Object.keys(PLAYER_SCORES).forEach(y=>{ const yr = +y, m = nflm(yr); if(!m || !m.pl) return; const reg = paRegWeeks(yr), regLast = Math.max(...[...reg].map(Number));
+    const teamsByWeek = {}; Object.keys(m.pl).forEach(id=>(m.pl[id].u||[]).forEach(u=>{ (teamsByWeek[u[0]] = teamsByWeek[u[0]]||new Set()).add(String(m.pl[id].t)); }));
+    Object.keys(PLAYER_SCORES[y]).forEach(w=>{ if(!reg.has(String(w))) return; Object.keys(PLAYER_SCORES[y][w]).forEach(team=>{
+      const o = ownerForTeam(yr,team); if(!o || o==='rm2') return;
+      PLAYER_SCORES[y][w][team].forEach(r=>{ if(r.bench || r.slotId===21 || !PFR_POS.includes(r.pos) || r.i==null) return;
+        const pl = m.pl[String(r.i)]; if(!pl) return; const played = (pl.u||[]).filter(u=>u[0]<=regLast);
+        const here = played.some(u=>u[0]===+w); if(here || r.pts!==0) return; // a starter with points did play, whatever the usage rows say
+        if(played.length<3) return;
+        const bye = teamsByWeek[+w] && !teamsByWeek[+w].has(String(pl.t));
+        const ppg = played.reduce((a,u)=>a+(+u[3]||0),0)/played.length;
+        const rec = (owners[o] = owners[o]||{})[y] = (owners[o][y]||{n:0, bye:0, lost:0}); rec.n++; if(bye) rec.bye++; rec.lost += ppg;
+        const pk = r.name+'|'+r.pos+'|'+y+'|'+o, p = players[pk] = players[pk]||{name:r.name, pos:r.pos, y:yr, o, n:0, bye:0, lost:0, ppg}; p.n++; if(bye) p.bye++; p.lost += ppg; }); }); }); });
+  return _missCache = {owners, players: Object.values(players).sort((a,b)=>b.lost-a.lost), rows:true};
+}
+function missedBodyHtml(){
+  const D = missedData(), cur = Math.max(...Object.keys(PLAYER_SCORES).map(Number));
+  const rows = Object.keys(D.owners).map(o=>{ const ys = D.owners[o], all = Object.values(ys).reduce((a,r)=>({n:a.n+r.n, bye:a.bye+r.bye, lost:a.lost+r.lost}),{n:0,bye:0,lost:0}); return {o, all, c:ys[cur]||null}; }).sort((a,b)=>b.all.lost-a.all.lost);
+  const body = rows.map(r=>`<tr><td>${currentTeamName(r.o)}</td><td class="num-cell">${r.all.n}</td><td class="num-cell">${r.all.bye}</td><td class="num-cell"><b>${r.all.lost.toFixed(0)}</b></td><td class="num-cell">${r.c?r.c.n:0}</td><td class="num-cell">${r.c?r.c.lost.toFixed(0):0}</td></tr>`).join('');
+  const top = D.players.slice(0,10).map(p=>`<tr><td>${plLink(p.name,p.pos)} <span class="aw-pos">${p.pos}</span></td><td>${currentTeamName(p.o)}</td><td>${p.y}</td><td class="num-cell">${p.n}${p.bye?' <span class="note">('+p.bye+' bye)</span>':''}</td><td class="num-cell">${p.ppg.toFixed(1)}</td><td class="num-cell"><b>${p.lost.toFixed(0)}</b></td></tr>`).join('');
+  return `<div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Missed starts</th><th class="num-cell">Of them, bye weeks</th><th class="num-cell">Points lost, all years</th><th class="num-cell">${cur} missed</th><th class="num-cell">${cur} points lost</th></tr></thead><tbody>${body}</tbody></table></div>
+    <div style="font-weight:700;margin:16px 0 4px">Costliest player-seasons</div>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Player</th><th>Started by</th><th>Year</th><th class="num-cell">Missed starts</th><th class="num-cell">His PPG when he played</th><th class="num-cell">Points lost</th></tr></thead><tbody>${top}</tbody></table></div>`;
+}
+function missedSectionHtml(){
+  if(typeof NFL_HIST==='undefined' && typeof loadNflHist==='function') loadNflHist().then(()=>{ const w = document.getElementById('missedWrap'); if(w) w.innerHTML = missedBodyHtml(); });
+  return `<div id="jump-missed" class="section-title" style="margin-top:32px;">${iconSvg('target')}Games Missed Cost <span class="sub">points lost when a starter did not play</span></div>
+  <div class="card" style="padding:12px 16px">
+    <p class="note" style="margin:0 0 8px">Counts regular-season weeks a team started a QB, RB, WR or TE who never took the field (inactive, hurt or held out), including players started in their NFL team's bye week. Points lost is his average in the games he did play that year, since the slot scored zero. Needs three or more games played that season to estimate an average. Kickers and defenses are left out.</p>
+    <div id="missedWrap">${typeof NFL_HIST==='undefined' ? '<p class="note">Loading box-score history&hellip;</p>' : missedBodyHtml()}</div>
+  </div>`;
+}
 //@@ src/46-playoff-history.js
 /* ============ HISTORY > PLAYOFFS: every bracket, each owner's playoff record, seed history, home-field edge ============ */
 let _phYear = null;
@@ -19547,12 +19706,17 @@ function paRoty(y){
   const first = Math.min(...Object.keys(NFL_HIST).map(Number)); if(y<=first) return null;
   const seen = new Set(); earlier.forEach(x=>Object.keys(NFL_HIST[x].pl||{}).forEach(i=>seen.add(String(i))));
   if(y>Math.max(...Object.keys(NFL_HIST).map(Number))+1) return null;
-  const c = paPlayers(y).list.filter(p=>p.id && p.pos!=='K' && p.pos!=='D/ST' && p.g>=5 && !seen.has(p.id)).sort((a,b)=>b.pts-a.pts)[0];
-  return c ? {p:c} : null;
+  // Ranked by NFL-wide points in the league's regular-season weeks (so a rookie added off waivers in week 6 is not penalized for the weeks he sat on the
+  // wire), limited to players who appear in a league lineup or on a bench so the award has an owner and a page.
+  const yr = typeof nflm==='function' ? nflm(y) : null;
+  const regLast = Math.max(0, ...(MATCHUPS[y]||[]).filter(w=>!w.playoff).map(w=>w.w));
+  const mine = paPlayers(y).list.filter(p=>p.id && p.pos!=='K' && p.pos!=='D/ST' && p.g>=5 && !seen.has(p.id)).map(p=>{
+    const r = yr && yr.pl[p.id], nfl = r ? r.u.filter(x=>x[0]<=regLast).reduce((a,x)=>a+(+x[3]||0),0) : null; return {p, pts: nfl!=null ? nfl : p.pts}; }).sort((a,b)=>b.pts-a.pts)[0];
+  return mine ? {p:Object.assign({}, mine.p, {pts:mine.pts})} : null;
 }
 const PA_DEFS = [
   ['mvp','Fantasy MVP','The Player of the Year: regular-season WAR and points, each against the season\'s best.'],
-  ['roty','Rookie of the Year','The top scorer who had played no NFL game in an earlier season on file. 2022 has no earlier season to check, so it is blank.'],
+  ['roty','Rookie of the Year','The top scorer (all NFL points in the league\'s regular-season weeks) who had played no NFL game in an earlier season on file. 2022 has no earlier season to check, so it is blank.'],
   ['scoring','Scoring Champion','Most regular-season points of any player at any position.'],
   ['kicker','Kicker of the Year','The top-scoring kicker of the regular season.'],
   ['dst','Defense of the Year','The top-scoring team defense of the regular season.'],
@@ -19732,9 +19896,9 @@ function pfrLine(r,pos){
 function pfrSeasonsHtml(name,pos,seasons){
   const rows = pfrRows(name,pos); if(!rows.length) return '';
   const mine = {}; seasons.forEach(r=>{ mine[r.y] = r; });
-  const body = rows.slice().reverse().map(r=>{ const m = mine[r.y], share = m && r.ppr>0 ? Math.round(m.pts/r.ppr*100) : null;
-    return `<tr><td>${r.y}</td><td>${r.tm}</td><td class="num-cell">${r.age}</td><td class="num-cell">${r.g}${r.gs?' <span class="note">('+r.gs+' st)</span>':''}</td><td>${pfrLine(r,pos)}</td><td class="num-cell">${r.ppr.toFixed(1)}</td><td class="num-cell">${r.posrank?pos+r.posrank:'&mdash;'}</td><td class="num-cell">${r.ovrank||'&mdash;'}</td><td class="num-cell">${m?m.pts.toFixed(1)+' <span class="note">'+share+'%</span>':'<span class="note">never rostered</span>'}</td></tr>`; }).join('');
-  return `<div class="section-title minor" style="margin-top:22px">NFL seasons</div><p class="note" style="margin:0 0 8px">Full regular-season NFL production from Pro Football Reference, scored with the league's PPR settings. The last column is what he scored while on a Wofford roster and the share of his season that covers.</p><div class="table-wrap"><table class="table-compact"><thead><tr><th>Year</th><th>Team</th><th class="num-cell">Age</th><th class="num-cell">Games</th><th>Stat line</th><th class="num-cell">PPR pts</th><th class="num-cell">Pos rank</th><th class="num-cell">Overall</th><th class="num-cell">On rosters</th></tr></thead><tbody>${body}</tbody></table></div>`;
+  const body = rows.slice().reverse().map(r=>{ const m = mine[r.y];
+    return `<tr><td>${r.y}</td><td>${r.tm}</td><td class="num-cell">${r.age}</td><td class="num-cell">${r.g}${r.gs?' <span class="note">('+r.gs+' st)</span>':''}</td><td>${pfrLine(r,pos)}</td><td class="num-cell">${r.ppr.toFixed(1)}</td><td class="num-cell">${r.posrank?pos+r.posrank:'&mdash;'}</td><td class="num-cell">${r.ovrank||'&mdash;'}</td><td class="num-cell">${m?m.pts.toFixed(1):'<span class="note">never rostered</span>'}</td></tr>`; }).join('');
+  return `<div class="section-title minor" style="margin-top:22px">NFL seasons</div><p class="note" style="margin:0 0 8px">Full regular-season NFL production from Pro Football Reference, scored with the league's PPR settings. PFR counts the whole NFL season (through week 18); the league's regular season ends at week 14 or 15, so the last column, his points on Wofford rosters in those weeks, runs lower.</p><div class="table-wrap"><table class="table-compact"><thead><tr><th>Year</th><th>Team</th><th class="num-cell">Age</th><th class="num-cell">Games</th><th>Stat line</th><th class="num-cell">PPR pts</th><th class="num-cell">Pos rank</th><th class="num-cell">Overall</th><th class="num-cell">League reg. season</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 function playerPageHtml(pl){
   const {name,pos} = pl, seasons = plSeasons(name,pos), honors = plHonors(name,pos), live = currentSeasonInProgressYear();
@@ -21570,6 +21734,9 @@ const AH_FEATURES = [
   {key:'luck',    icon:'target',   title:'Luck',              blurb:'Who has been robbed and who has been gifted: career totals, the best and worst single seasons, and a running total week by week. Negative means bad luck.', years:false, secs:[['jump-luck','Luck']]},
   {key:'strength', icon:'timeline', title:'All-Time Strength', blurb:'One Elo line per owner across every week of every season: who built a dynasty, who collapsed, and when the gap opened.', years:false, secs:[['jump-strength','All-Time Strength']]},
   {key:'milestones', icon:'target', title:'Milestones & Records at Risk', blurb:'Round-number career marks owners are about to hit (wins, games, points) and the league records this season is chasing.', years:false, secs:[['jump-milestones','Milestones & Records at Risk']]},
+  {key:'agecurve', icon:'chart', title:'Age Curves', blurb:'PPR points per game by age for QB, RB, WR and TE: where each position peaks and when production falls off.', years:false, secs:[['jump-agecurve','Age Curves']]},
+  {key:'stacks', icon:'standings', title:'Team Stacks', blurb:'How often each team started two or more players from the same NFL team, and whether stacked starters outscored the rest.', years:false, secs:[['jump-stacks','Team Stacks']]},
+  {key:'missed', icon:'target', title:'Games Missed Cost', blurb:'Starters who never took the field and the points that cost, by team and by player.', years:false, secs:[['jump-missed','Games Missed Cost']]},
   {key:'swing',   icon:'timeline', title:'Schedule Swing',    blurb:'Wins gained or lost to the opponents you drew, measured against the average opponent each week. Separate from luck.', years:false, secs:[['jump-swing','Schedule Swing']]},
   {key:'beats',   icon:'target',   title:'Beats & Close Calls', blurb:'Tough beats (losing as the model\'s favorite) and the closest finishes of each week, season and all time.', years:false, secs:[['jump-toughbeats','Tough Beats'],['jump-closest','Closest Finishes']]},
   {key:'model',   icon:'chart',    title:'Model',             blurb:"The site's own projections: report card, this week's players and win probability, how each team compares with its projection, accuracy by position, and what an injury would cost.", years:false, secs:MODEL_SECS},
@@ -21596,7 +21763,7 @@ const AH_FEATURES = [
 const AH_GROUPS = [
   {name:'Scoring & Results', keys:['charts','scoring','boards','halves','milestones','injury','health']},
   {name:'Luck & Schedule',   keys:['luck','swing','strength','beats','luckgames','whatif','odds']},
-  {name:'Players & Sources', keys:['war','pfinder','pointsfrom']},
+  {name:'Players & Sources', keys:['war','pfinder','pointsfrom','agecurve','stacks','missed']},
   {name:'Draft & Waivers',   keys:['draft','slotcurve','waiver']},
   {name:'Projections',       keys:['model','proj','ros']}
 ];
@@ -21605,6 +21772,9 @@ const AH_GROUPS = [
 
 const AH_ABOUT = {
   strength:{text:"An Elo rating for every owner, updated after each regular-season game. Everyone starts at 100. A win over a strong team moves a rating more than a win over a weak one, and a blowout counts for a bit more than a one-point finish. Between seasons each rating slides a third of the way back to 100, so a hot finish carries over but does not last forever."},
+  agecurve:{text:"Averages PPR points per game by age for every fantasy-relevant NFL season (QB1-24, RB1-36, WR1-48, TE1-18, 8 or more games) from Pro Football Reference. The table gives each position's peak age and the first age at least 10% below it. Five seasons is a small sample."},
+  stacks:{text:"A stack is two or more starting QB/RB/WR/TE from the same NFL team in one regular-season week. A QB stack is a QB with a WR or TE from his own team. The table compares how often each team stacked and what stacked starters scored against the rest."},
+  missed:{text:"A started player-week with no box-score line is a missed game. The cost is his average points in the games he did play that year, because the slot scored zero. Bye-week starts are counted separately. Kickers and defenses are left out."},
   milestones:{text:"Two lists. The first shows each owner's next round-number mark in wins (every 10), games (every 25) and career points (every 1,000), with a rough count of games away at that owner's career rate. The second shows league records the current season is close to: points or wins pace for a season, the single-game high score and the longest win streak. It reads the current standings, so it changes as each week is scored."},
   swing:{text:"Measures the opponents you drew, not your own scores. Each week your score is held against the average of the other eleven teams' scores, and Swing is your actual wins minus the wins you would have had against that average opponent. Positive means the schedule gave you wins."},
   beats:{text:"Tough Beats counts losses as the model's favorite, using the projected lineup and win probability from before each game. Closest Finishes lists the smallest margins by week, by season and all time."},

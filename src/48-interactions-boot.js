@@ -1372,6 +1372,9 @@ const AH_FEATURES = [
   {key:'luck',    icon:'target',   title:'Luck',              blurb:'Who has been robbed and who has been gifted: career totals, the best and worst single seasons, and a running total week by week. Negative means bad luck.', years:false, secs:[['jump-luck','Luck']]},
   {key:'strength', icon:'timeline', title:'All-Time Strength', blurb:'One Elo line per owner across every week of every season: who built a dynasty, who collapsed, and when the gap opened.', years:false, secs:[['jump-strength','All-Time Strength']]},
   {key:'milestones', icon:'target', title:'Milestones & Records at Risk', blurb:'Round-number career marks owners are about to hit (wins, games, points) and the league records this season is chasing.', years:false, secs:[['jump-milestones','Milestones & Records at Risk']]},
+  {key:'agecurve', icon:'chart', title:'Age Curves', blurb:'PPR points per game by age for QB, RB, WR and TE: where each position peaks and when production falls off.', years:false, secs:[['jump-agecurve','Age Curves']]},
+  {key:'stacks', icon:'standings', title:'Team Stacks', blurb:'How often each team started two or more players from the same NFL team, and whether stacked starters outscored the rest.', years:false, secs:[['jump-stacks','Team Stacks']]},
+  {key:'missed', icon:'target', title:'Games Missed Cost', blurb:'Starters who never took the field and the points that cost, by team and by player.', years:false, secs:[['jump-missed','Games Missed Cost']]},
   {key:'swing',   icon:'timeline', title:'Schedule Swing',    blurb:'Wins gained or lost to the opponents you drew, measured against the average opponent each week. Separate from luck.', years:false, secs:[['jump-swing','Schedule Swing']]},
   {key:'beats',   icon:'target',   title:'Beats & Close Calls', blurb:'Tough beats (losing as the model\'s favorite) and the closest finishes of each week, season and all time.', years:false, secs:[['jump-toughbeats','Tough Beats'],['jump-closest','Closest Finishes']]},
   {key:'model',   icon:'chart',    title:'Model',             blurb:"The site's own projections: report card, this week's players and win probability, how each team compares with its projection, accuracy by position, and what an injury would cost.", years:false, secs:MODEL_SECS},
@@ -1398,7 +1401,7 @@ const AH_FEATURES = [
 const AH_GROUPS = [
   {name:'Scoring & Results', keys:['charts','scoring','boards','halves','milestones','injury','health']},
   {name:'Luck & Schedule',   keys:['luck','swing','strength','beats','luckgames','whatif','odds']},
-  {name:'Players & Sources', keys:['war','pfinder','pointsfrom']},
+  {name:'Players & Sources', keys:['war','pfinder','pointsfrom','agecurve','stacks','missed']},
   {name:'Draft & Waivers',   keys:['draft','slotcurve','waiver']},
   {name:'Projections',       keys:['model','proj','ros']}
 ];
@@ -1407,6 +1410,9 @@ const AH_GROUPS = [
 
 const AH_ABOUT = {
   strength:{text:"An Elo rating for every owner, updated after each regular-season game. Everyone starts at 100. A win over a strong team moves a rating more than a win over a weak one, and a blowout counts for a bit more than a one-point finish. Between seasons each rating slides a third of the way back to 100, so a hot finish carries over but does not last forever."},
+  agecurve:{text:"Averages PPR points per game by age for every fantasy-relevant NFL season (QB1-24, RB1-36, WR1-48, TE1-18, 8 or more games) from Pro Football Reference. The table gives each position's peak age and the first age at least 10% below it. Five seasons is a small sample."},
+  stacks:{text:"A stack is two or more starting QB/RB/WR/TE from the same NFL team in one regular-season week. A QB stack is a QB with a WR or TE from his own team. The table compares how often each team stacked and what stacked starters scored against the rest."},
+  missed:{text:"A started player-week with no box-score line is a missed game. The cost is his average points in the games he did play that year, because the slot scored zero. Bye-week starts are counted separately. Kickers and defenses are left out."},
   milestones:{text:"Two lists. The first shows each owner's next round-number mark in wins (every 10), games (every 25) and career points (every 1,000), with a rough count of games away at that owner's career rate. The second shows league records the current season is close to: points or wins pace for a season, the single-game high score and the longest win streak. It reads the current standings, so it changes as each week is scored."},
   swing:{text:"Measures the opponents you drew, not your own scores. Each week your score is held against the average of the other eleven teams' scores, and Swing is your actual wins minus the wins you would have had against that average opponent. Positive means the schedule gave you wins."},
   beats:{text:"Tough Beats counts losses as the model's favorite, using the projected lineup and win probability from before each game. Closest Finishes lists the smallest margins by week, by season and all time."},

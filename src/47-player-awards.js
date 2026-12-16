@@ -65,12 +65,17 @@ function paRoty(y){
   const first = Math.min(...Object.keys(NFL_HIST).map(Number)); if(y<=first) return null;
   const seen = new Set(); earlier.forEach(x=>Object.keys(NFL_HIST[x].pl||{}).forEach(i=>seen.add(String(i))));
   if(y>Math.max(...Object.keys(NFL_HIST).map(Number))+1) return null;
-  const c = paPlayers(y).list.filter(p=>p.id && p.pos!=='K' && p.pos!=='D/ST' && p.g>=5 && !seen.has(p.id)).sort((a,b)=>b.pts-a.pts)[0];
-  return c ? {p:c} : null;
+  // Ranked by NFL-wide points in the league's regular-season weeks (so a rookie added off waivers in week 6 is not penalized for the weeks he sat on the
+  // wire), limited to players who appear in a league lineup or on a bench so the award has an owner and a page.
+  const yr = typeof nflm==='function' ? nflm(y) : null;
+  const regLast = Math.max(0, ...(MATCHUPS[y]||[]).filter(w=>!w.playoff).map(w=>w.w));
+  const mine = paPlayers(y).list.filter(p=>p.id && p.pos!=='K' && p.pos!=='D/ST' && p.g>=5 && !seen.has(p.id)).map(p=>{
+    const r = yr && yr.pl[p.id], nfl = r ? r.u.filter(x=>x[0]<=regLast).reduce((a,x)=>a+(+x[3]||0),0) : null; return {p, pts: nfl!=null ? nfl : p.pts}; }).sort((a,b)=>b.pts-a.pts)[0];
+  return mine ? {p:Object.assign({}, mine.p, {pts:mine.pts})} : null;
 }
 const PA_DEFS = [
   ['mvp','Fantasy MVP','The Player of the Year: regular-season WAR and points, each against the season\'s best.'],
-  ['roty','Rookie of the Year','The top scorer who had played no NFL game in an earlier season on file. 2022 has no earlier season to check, so it is blank.'],
+  ['roty','Rookie of the Year','The top scorer (all NFL points in the league\'s regular-season weeks) who had played no NFL game in an earlier season on file. 2022 has no earlier season to check, so it is blank.'],
   ['scoring','Scoring Champion','Most regular-season points of any player at any position.'],
   ['kicker','Kicker of the Year','The top-scoring kicker of the regular season.'],
   ['dst','Defense of the Year','The top-scoring team defense of the regular season.'],
