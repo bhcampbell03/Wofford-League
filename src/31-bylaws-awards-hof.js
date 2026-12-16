@@ -122,7 +122,7 @@ function computeHallOfFame(from, to){
   const lastYear = to;
   const P = {};
   W.weekRows.forEach(r=>{
-    if(r.year<from || r.year>to) return;
+    if(r.year<from || r.year>to || r.pos==='D/ST') return;
     const k = r.name+'|'+r.pos;
     const p = P[k] = P[k] || {name:r.name, pos:r.pos, pts:0, starts:0, war:0, seasons:{}, titleYears:new Set(), bestWeek:0, owners:new Set()};
     p.pts += r.pts; p.starts++; if(r.br==='reg') p.war += r.war*WAR_SCALE; p.owners.add(r.owner);
@@ -204,7 +204,7 @@ function pageHallOfFame(){
       ${_full?'':`<button type="button" class="toggle-btn" onclick="_hofFrom=null;_hofTo=null;window._hofTouched=true;renderPage()">All seasons</button>`}</div>
     ${_full?'':`<p class="note" style="max-width:820px;margin-bottom:12px">Counting only ${H.from===H.to?H.from:H.from+'&ndash;'+H.to}. Points, WAR, titles and starts come from those seasons, and the Hall is judged as of ${H.to}.</p>`}`;
   return `<div class="section-title">${iconSvg('grade')}Player Hall of Fame <span class="sub">${H.list.length} players judged${_full?'':' &middot; '+(H.from===H.to?H.from:H.from+'&ndash;'+H.to)}</span></div>
-    <p class="note" style="max-width:820px;margin-bottom:12px">Players are judged against their own position on four things: points scored for league owners, championships won by owners who started them, their best single season (WAR), and seasons as a league starter. A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, and becomes eligible ${cfg.waitYears} seasons after his last start. Each year the top ${cfg.classSize} eligible players go in. Defenses are not scored in the box-score data, so D/ST is not on the ballot.</p>
+    <p class="note" style="max-width:820px;margin-bottom:12px">Players are judged against their own position on four things: points scored for league owners, championships won by owners who started them, their best single season (WAR), and seasons as a league starter. A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, and becomes eligible ${cfg.waitYears} seasons after his last start. Each year the top ${cfg.classSize} eligible players go in. Team defenses (D/ST) are not eligible.</p>
     ${_hofView==='awards'?'':rangeBar}
     <div class="chart-toolbar" style="margin-bottom:12px">${tabs.map(([k,l])=>`<button type="button" class="toggle-btn${_hofView===k?" active":""}" onclick="_hofView='${k}';window._hofTouched=true;renderPage()">${l}</button>`).join("")}</div>
     ${body}`;

@@ -96,7 +96,34 @@ function playerAwardsHtml(){
   return `<p class="note" style="max-width:820px;margin-bottom:10px">Individual honors for every season on file, built from the weekly lineups. Regular season only. Hover the award names for the rule. ${live?`* ${live} is still being played, so its column shows the leaders so far.`:''}</p>
     <div class="table-wrap"><table class="table-compact">${head}<tbody>${body}
     <tr><td><b>Kicker and Defense</b> <span class="aw-i">&#9432;</span></td>${years.map(y=>`<td>${pc(y)}</td>`).join('')}</tr></tbody></table></div>
+    <div id="paAll">${paAllHtml()}</div>
     ${multi.length?`<div class="section-title minor" style="margin-top:18px">Most decorated</div><div class="card" style="padding:10px 14px">${multi.map(k=>`<div style="font-size:13px"><b>${k}</b> <span class="note">${tally[k].join(', ')}</span></div>`).join('')}</div>`:''}`;
+}
+// All-League teams: three tiers of a full lineup (QB, 2 RB, 2 WR, TE, FLEX, K, D/ST) from regular-season points.
+let _paAllYear = null;
+function paAllLeague(y){
+  const P = paPlayers(y), used = new Set(), tiers = [];
+  const pick = (pos,i)=>{ const p = (P.pos[pos]||[])[i]; if(p) used.add(p.key); return p; };
+  for(let t=0;t<3;t++) tiers.push({QB:[pick('QB',t)], RB:[pick('RB',2*t),pick('RB',2*t+1)], WR:[pick('WR',2*t),pick('WR',2*t+1)], TE:[pick('TE',t)], K:[pick('K',t)], 'D/ST':[pick('D/ST',t)]});
+  const pool = P.list.filter(p=>['RB','WR','TE'].includes(p.pos) && !used.has(p.key)).sort((a,b)=>b.pts-a.pts);
+  tiers.forEach((T,t)=>{ T.FLEX = [pool[t]]; });
+  return tiers;
+}
+function paAllYears(){ return Object.keys(PLAYER_SCORES).map(Number).filter(y=>MATCHUPS[y]).sort((a,b)=>b-a); }
+function paAllSet(y){ _paAllYear = y; const el = document.getElementById('paAll'); if(el) el.innerHTML = paAllHtml(); }
+function paAllHtml(){
+  const years = paAllYears(), live = currentSeasonInProgressYear(), y = years.includes(_paAllYear) ? _paAllYear : years[0], T = paAllLeague(y);
+  const slots = [['QB','QB',1],['RB','RB',2],['WR','WR',2],['TE','TE',1],['FLEX','FLEX',1],['K','K',1],['D/ST','D/ST',1]];
+  const cell = (t,pos,n)=>(T[t][pos]||[]).filter(Boolean).map(p=>`<div style="font-size:13px"><span class="team-name">${p.name}</span> <span class="note">${p.pts.toFixed(0)}</span></div>`).join('') || '<span class="note">&mdash;</span>';
+  const rows = slots.map(([lab,pos,n])=>`<tr><td><b>${lab}</b></td>${[0,1,2].map(t=>`<td>${cell(t,pos,n)}</td>`).join('')}</tr>`).join('');
+  // selections across seasons (completed or not), counted by tier
+  const tally = {}; years.forEach(yy=>paAllLeague(yy).forEach((tm,t)=>Object.values(tm).flat().filter(Boolean).forEach(p=>{ const e = tally[p.name+'|'+p.pos] = tally[p.name+'|'+p.pos] || {name:p.name,pos:p.pos,c:[0,0,0]}; e.c[t]++; })));
+  const lead = Object.values(tally).filter(e=>e.c[0]+e.c[1]+e.c[2]>=2).sort((a,b)=>(b.c[0]*3+b.c[1]*2+b.c[2])-(a.c[0]*3+a.c[1]*2+a.c[2])).slice(0,10);
+  return `<div class="section-title minor" style="margin-top:22px">All-League Teams</div>
+    <p class="note" style="max-width:820px;margin-bottom:8px">The top of each position by regular-season points, in three tiers. Each team is a full lineup: QB, 2 RB, 2 WR, TE, FLEX, K and D/ST. The FLEX goes to the best RB, WR or TE left after the position picks.</p>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">${years.map(yy=>`<button class="toggle-btn${yy===y?' active':''}" onclick="paAllSet(${yy})">${yy}${yy===live?'*':''}</button>`).join('')}</div>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Slot</th><th>1st Team</th><th>2nd Team</th><th>3rd Team</th></tr></thead><tbody>${rows}</tbody></table></div>
+    ${lead.length?`<div class="section-title minor" style="margin-top:14px">Most All-League selections</div><div class="card" style="padding:10px 14px">${lead.map(e=>`<div style="font-size:13px"><b>${e.name}</b> <span class="aw-pos">${e.pos}</span> <span class="note">${e.c[0]} first, ${e.c[1]} second, ${e.c[2]} third</span></div>`).join('')}</div>`:''}`;
 }
 function paAfterRender(){
   if(typeof NFL_HIST!=='undefined' || typeof loadNflHist!=='function') return;
