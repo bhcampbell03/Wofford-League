@@ -48,24 +48,21 @@ function mcHistory(a, b){
 }
 function matchupCenterHtml(year){
   const S = matchupSlate(year); if(!S || !S.games.length) return '';
-  const elo = computeEloRatingsThrough(year);
-  const top = rows=>(rows||[]).slice().sort((x,y)=>y.proj-x.proj).slice(0,3).map(r=>`<li>${r.name} <span class="note" style="margin:0">${r.pos} &middot; ${fm1(r.proj)}</span></li>`).join('');
-  const cards = S.games.map(g=>{
-    const H = mcHistory(g.a,g.b), pa = g.pa, fav = pa>=0.5 ? g.a : g.b, favP = Math.max(pa,1-pa);
-    const gap = (elo[g.a]-elo[g.b]);
+  const top = rows=>(rows||[]).slice().sort((x,y)=>y.proj-x.proj).slice(0,3).map(r=>`${r.name} <span class="note" style="margin:0">${r.pos} ${fm1(r.proj)}</span>`).join(', ');
+  const rows = S.games.map(g=>{
+    const H = mcHistory(g.a,g.b), pa = g.pa;
     const seed = s=>s?`<span class="note" style="margin:0">#${s}</span> `:'';
-    const done = g.state==='final' ? `${fm1(g.sa)}&ndash;${fm1(g.sb)}` : g.state==='live' ? `live ${fm1(g.sa)}&ndash;${fm1(g.sb)}` : '';
-    return `<div class="card" style="padding:12px 16px;margin-bottom:12px">
-      <div style="display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center">
-        <div style="flex:1 1 300px;font-size:17px">${seed(g.seedA)}<b>${currentTeamName(g.a)}</b> <span style="color:var(--muted)">vs</span> ${seed(g.seedB)}<b>${currentTeamName(g.b)}</b>
-          <div style="font-size:12px;color:var(--muted)">Projected ${fm1(g.projA)}&ndash;${fm1(g.projB)}${done?' &middot; '+done:''} &middot; Elo gap ${gap>=0?'+':''}${gap.toFixed(1)} for ${currentTeamName(g.a)}</div></div>
-        <div style="flex:0 0 230px"><div style="display:flex;height:10px;background:var(--line)"><div style="width:${pa*100}%;background:var(--gold)"></div></div>
-          <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:2px"><span>${pct0(pa)}</span><span>model</span><span>${pct0(1-pa)}</span></div></div>
+    const done = g.state==='final' ? ` &middot; final ${fm1(g.sa)}&ndash;${fm1(g.sb)}` : g.state==='live' ? ` &middot; live ${fm1(g.sa)}&ndash;${fm1(g.sb)}` : '';
+    const series = H.n ? `${H.h.aWins===H.h.bWins ? `Series tied ${H.h.aWins}&ndash;${H.h.bWins}` : `${currentTeamName(H.h.aWins>H.h.bWins?g.a:g.b)} lead ${Math.max(H.h.aWins,H.h.bWins)}&ndash;${Math.min(H.h.aWins,H.h.bWins)}`}, last ${H.lastTxt}` : 'First meeting';
+    return `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+      <div style="display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center">
+        <div style="flex:1 1 280px;font-size:15px">${seed(g.seedA)}<b>${currentTeamName(g.a)}</b> <span style="color:var(--muted)">vs</span> ${seed(g.seedB)}<b>${currentTeamName(g.b)}</b><span style="font-size:12px;color:var(--muted)"> &middot; proj ${fm1(g.projA)}&ndash;${fm1(g.projB)}${done}</span></div>
+        <div style="flex:0 0 190px"><div style="display:flex;height:8px;background:var(--line)"><div style="width:${pa*100}%;background:var(--gold)"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;margin-top:1px"><span>${pct0(pa)}</span><span>${pct0(1-pa)}</span></div></div>
       </div>
-      <p style="margin:8px 0 4px"><b>At stake.</b> ${g.stake}</p>
-      <p style="margin:4px 0"><b>Head to head.</b> ${H.n ? `${H.h.aWins===H.h.bWins ? `Series tied ${H.h.aWins}&ndash;${H.h.bWins}` : `${currentTeamName(H.h.aWins>H.h.bWins?g.a:g.b)} lead ${Math.max(H.h.aWins,H.h.bWins)}&ndash;${Math.min(H.h.aWins,H.h.bWins)}`} over ${H.n} game${H.n===1?'':'s'}; average margin ${H.avg===0?'even':Math.abs(H.avg).toFixed(1)+' for '+currentTeamName(H.avg>0?g.a:g.b)}${H.playoff?`; ${H.playoff} of them in the playoffs`:''}. Last: ${H.lastTxt}.` : H.lastTxt}</p>
-      <div style="display:flex;flex-wrap:wrap;gap:4px 28px;margin-top:6px"><div style="flex:1 1 220px"><div class="note" style="margin:0 0 2px">${currentTeamName(g.a)} to watch</div><ul style="margin:0;padding-left:18px;font-size:13px">${top(g.rowsA)}</ul></div>
-        <div style="flex:1 1 220px"><div class="note" style="margin:0 0 2px">${currentTeamName(g.b)} to watch</div><ul style="margin:0;padding-left:18px;font-size:13px">${top(g.rowsB)}</ul></div></div>
+      <div style="font-size:12px;color:var(--muted);margin-top:2px">${g.stake} ${series}.</div>
+      <details style="font-size:12px;margin-top:2px"><summary style="cursor:pointer;color:var(--muted)">Players to watch</summary>
+        <div style="margin-top:3px"><b>${currentTeamName(g.a)}:</b> ${top(g.rowsA)}<br><b>${currentTeamName(g.b)}:</b> ${top(g.rowsB)}</div></details>
     </div>`; }).join('');
-  return `<div id="jump-matchups" class="section-title">${iconSvg('standings')}Matchup Center <span class="sub">${S.label}${S.kind==='playoff'?' &middot; playoffs':''}</span></div>${asOfHtml()}${cards}`;
+  return `<div id="jump-matchups" class="section-title" style="margin-top:24px;">${iconSvg('standings')}Matchup Center <span class="sub">${S.label}${S.kind==='playoff'?' &middot; playoffs':''} &middot; model win chance</span></div>${asOfHtml()}<div class="card" style="padding:4px 16px">${rows}</div>`;
 }

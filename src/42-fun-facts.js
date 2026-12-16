@@ -777,6 +777,13 @@ function computeMagicNumbers(year){
 // points tiebreak. Per team, that boils down to "wins N of the rest and is in
 // no matter what" / "N or fewer wins is out no matter what".
 const SCENARIO_WEEKS_LEFT = 4;
+// Playoff-race sections (scenarios, milestones, bracket, odds history, contender tiers) only show once few enough regular-season
+// weeks remain for games to matter, and drop away when the regular season is over.
+const PLAYOFF_STUFF_WEEKS_LEFT = 5;
+function playoffRaceLive(year){
+  const total = (FULL_SCHEDULE[year]||[]).filter(w=>!w.playoff).length, played = (MATCHUPS[year]||[]).filter(w=>!w.playoff && w.g.some(g=>g[1]>0||g[3]>0)).length, left = total-played;
+  return total>0 && left>0 && left<=PLAYOFF_STUFF_WEEKS_LEFT;
+}
 function scenarioSetup(year){
   const owners = ownersForYears([year]);
   const played = new Set((MATCHUPS[year]||[]).filter(w=>!w.playoff).map(w=>w.w));
@@ -1203,13 +1210,12 @@ function pageLiveSeason(){
       </div>
     </div>` : ''}
     ${renderJumpNav([
-      {id:'jump-matchups',label:'Matchups'},{id:'jump-cs-standings',label:'Standings'},{id:'jump-cs-scenarios',label:'Scenarios'},{id:'jump-cs-milestones',label:'Milestones'},
-      {id:'jump-cs-tiers',label:'Contender Tiers'},{id:'jump-cs-power',label:'Power Rankings'},{id:'jump-primetime',label:'Primetime'},{id:'jump-cs-positional',label:'Positional Strength'},
+      {id:'jump-cs-standings',label:'Standings'},
+      ...(playoffRaceLive(year) ? [{id:'jump-cs-scenarios',label:'Scenarios'},{id:'jump-cs-milestones',label:'Milestones'},...lgxJump(year),{id:'jump-cs-tiers',label:'Contender Tiers'}] : []),
+      {id:'jump-matchups',label:'Matchups'},{id:'jump-cs-mix',label:'Points Mix'},{id:'jump-cs-power',label:'Power Rankings'},{id:'jump-cs-positional',label:'Positional Strength'},
       {id:'jump-cup',label:"Commissioner's Cup"},{id:'jump-cs-schedule',label:'Schedule'},
-      {id:'jump-cs-bench',label:'Bench'},{id:'jump-cs-rosters',label:'Rosters'},
-      ...lgxJump(year)
+      {id:'jump-cs-bench',label:'Bench'},{id:'jump-cs-rosters',label:'Rosters'}
     ])}
-    ${matchupCenterHtml(year)}
     <div id="jump-cs-standings" class="section-title">${iconSvg('standings')}Standings <span class="sub">record, points and playoff position</span></div>
     ${asOfHtml()}
     ${(()=>{
@@ -1311,6 +1317,7 @@ function pageLiveSeason(){
       `;
     })()}
 
+    ${playoffRaceLive(year) ? `
     <div id="jump-cs-scenarios" class="section-title" style="margin-top:24px;">${iconSvg('target')}Playoff Scenarios <span class="sub">what each team needs to make the playoffs</span></div>
     ${asOfHtml()}
     <div id="scenarioWrap">${(()=>{ const w = nextUnplayedWeek(); const left = ((FULL_SCHEDULE[year]||[]).filter(x=>!x.playoff).length) - (MATCHUPS[year]||[]).filter(x=>!x.playoff).length; return left<=SCENARIO_WEEKS_LEFT && left>0 ? '<p class="note">Working out every scenario&hellip;</p>' : renderPlayoffScenariosHtml(year); })()}</div>
@@ -1319,11 +1326,12 @@ function pageLiveSeason(){
 
     ${playoffBracketHtml(year)}
     ${oddsHistoryHtml(year)}
-    ${pointsBySourceHtml(year)}
-    ${rosterConstructionHtml(year)}
-
     <div id="jump-cs-tiers" class="section-title" style="margin-top:24px;">${iconSvg('target')}Contender Tiers <span class="sub">who is in the title race, who is on the bubble, who needs help</span></div>
     <div id="contenderTiers"><p class="note">Working out the tiers&hellip;</p></div>
+
+    ` : ''}
+    ${matchupCenterHtml(year)}
+    ${pointsMixHtml(year)}
 
     <div id="jump-cs-power" class="section-title" style="margin-top:24px;">${iconSvg('power')}Power Rankings</div>
     <div class="table-wrap" style="max-width:760px">
@@ -1354,65 +1362,6 @@ function pageLiveSeason(){
     </div>
     <p class="note" style="margin-top:6px">Power Score (100 = average): 40% win% &middot; 25% last-3 average PF &middot; 20% Pythagorean win% &middot; 15% all-play win%.</p>
 
-
-    <div id="jump-primetime" class="section-title" style="margin-top:24px;">${iconSvg('spotlight')}Primetime Performance</div>
-    ${(()=>{
-      const trackedWeeks = Object.keys(PRIMETIME_SCHEDULE[year]||{}).map(Number).sort((a,b)=>a-b);
-      const hasPlayoffBracket = !!PLAYOFF_QUALIFIERS[year];
-      if(!trackedWeeks.length && !hasPlayoffBracket){
-        return `<p class="note">No primetime time-slot data tracked yet this season.</p>`;
-      }
-      const splits = computePrimetimeSplits(year);
-      const weekWord = trackedWeeks.length>1 ? 'Weeks' : 'Week';
-      const regWeekNote = trackedWeeks.length ? `in the weeks they landed Thursday, Sunday, or Monday Night, vs. every other tracked week (${weekWord.toLowerCase()} tracked so far: ${trackedWeeks.join(', ')})` : `in the regular season`;
-      const playoffNote = hasPlayoffBracket ? ` Playoff games count as primetime when they're still on the championship path (winners bracket), and non-primetime once eliminated from the title and playing for seeding only (losers bracket).` : '';
-      return `
-      
-      <div class="table-wrap">
-      <table class="sortable table-compact">
-        <thead>
-          <tr>
-            <th rowspan="2">Team</th>
-            <th class="group-head" colspan="5">Primetime</th>
-            <th class="group-head col-divider" colspan="5">Non-Primetime</th>
-            <th class="group-head col-divider" colspan="2">Difference</th>
-          </tr>
-          <tr>
-            <th class="num-cell" data-tip="Games in a tracked Thursday/Sunday/Monday Night slot, plus any playoff game still on the championship path (winners bracket).">GP</th>
-            <th class="num-cell">Record</th>
-            <th class="num-cell">W%</th>
-            <th class="num-cell">PF</th>
-            <th class="num-cell">PF Avg</th>
-            <th class="num-cell col-divider" data-tip="Every other tracked week this team wasn't in a primetime slot, plus any playoff game after elimination from the title (losers bracket).">GP</th>
-            <th class="num-cell">Record</th>
-            <th class="num-cell">W%</th>
-            <th class="num-cell">PF</th>
-            <th class="num-cell">PF Avg</th>
-            <th class="num-cell col-divider" data-tip="Primetime PF Avg minus Non-Primetime PF Avg. Positive = scores more in primetime.">PF per Game</th>
-            <th class="num-cell" data-tip="Primetime W% minus Non-Primetime W%. Positive = wins more in primetime.">W%</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${[...splits].sort((a,b)=>(b.diff??-999)-(a.diff??-999)).map(r=>`
-          <tr data-owner="${r.owner}" class="focus-row-target">
-            <td class="team-name">${currentTeamName(r.owner)}</td>
-            <td class="num-cell">${r.ptGames}</td>
-            <td class="num-cell">${r.ptGames ? `${r.ptW}-${r.ptL}` : '&mdash;'}</td>
-            <td class="num-cell">${r.ptPct!=null ? pctFmt(r.ptPct) : '&mdash;'}</td>
-            <td class="num-cell">${r.ptGames ? r.ptPf.toFixed(1) : '&mdash;'}</td>
-            <td class="num-cell">${r.ptAvg!=null ? r.ptAvg.toFixed(1) : '&mdash;'}</td>
-            <td class="num-cell col-divider">${r.regGames}</td>
-            <td class="num-cell">${r.regGames ? `${r.regW}-${r.regL}` : '&mdash;'}</td>
-            <td class="num-cell">${r.regPct!=null ? pctFmt(r.regPct) : '&mdash;'}</td>
-            <td class="num-cell">${r.regGames ? r.regPf.toFixed(1) : '&mdash;'}</td>
-            <td class="num-cell">${r.regAvg!=null ? r.regAvg.toFixed(1) : '&mdash;'}</td>
-            <td class="num-cell col-divider" style="font-weight:700;${r.diff==null?'':r.diff>=0?'color:var(--green)':'color:var(--red)'}">${r.diff!=null ? (r.diff>=0?'+':'')+r.diff.toFixed(1) : '&mdash;'}</td>
-            <td class="num-cell" style="font-weight:700;${r.diffPct==null?'':r.diffPct>=0?'color:var(--green)':'color:var(--red)'}">${r.diffPct!=null ? (r.diffPct>=0?'+':'&minus;')+pctFmt(Math.abs(r.diffPct)) : '&mdash;'}</td>
-          </tr>`).join("")}
-        </tbody>
-      </table>
-      </div>`;
-    })()}
 
     <div id="jump-cs-positional" class="section-title" style="margin-top:24px;">${iconSvg('power')}Positional Strength <span class="info-i" data-tip="Average Site Model trade value of each team&#39;s best healthy lineup at each position (QB, RB, WR, TE, FLEX). IR players are excluded.">&#9432;</span></div>
     

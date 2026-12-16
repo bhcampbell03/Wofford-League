@@ -8804,19 +8804,6 @@ function mixBarHtml(parts, total){
   return `<div class="mixbar">${parts.filter(x=>x.v>0).map(x=>{ const pc = total ? x.v/total*100 : 0; return `<span style="width:${pc}%;background:${x.c}" title="${x.k}: ${pc.toFixed(0)}%">${pc>=7?Math.round(pc)+'%':''}</span>`; }).join('')}</div>`;
 }
 function mixLegendHtml(items){ return `<div class="mixlegend">${items.map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join('')}</div>`; }
-function pointsBySourceHtml(year){
-  const d = pointsBySourceData(year); if(!d) return '';
-  const rows = Object.keys(d.owners).map(o=>{ const r=d.owners[o]; return {o,...r,tot:r.draft+r.add+r.trade+r.other}; }).filter(r=>r.tot>0).sort((x,y)=>(y.add/y.tot)-(x.add/x.tot));
-  if(rows.length<6) return '';
-  const tot = rows.reduce((a,r)=>({draft:a.draft+r.draft,add:a.add+r.add,trade:a.trade+r.trade,other:a.other+r.other,tot:a.tot+r.tot}),{draft:0,add:0,trade:0,other:0,tot:0});
-  const C = {draft:'hsl(210 55% 45%)', add:'hsl(140 50% 38%)', trade:'hsl(35 85% 50%)'}, known = tot.draft+tot.add+tot.trade || 1, pc = v=>Math.round(100*v/known);
-  return lgxSec('jump-cs-source','Points by Source',`${d.weeks} week${d.weeks===1?'':'s'} of started players`,'target') +
-    `<div class="card" style="padding:12px 16px"><p style="margin:0 0 8px;font-size:13px">League-wide, <b>${pc(tot.draft)}%</b> of started points came from the draft, <b>${pc(tot.add)}%</b> from waiver and free-agent adds, and <b>${pc(tot.trade)}%</b> from trades. Teams are ordered by how much they leaned on the wire.</p>
-    ${mixLegendHtml([['Draft',C.draft],['Waivers / FA',C.add],['Trades',C.trade]])}
-    <div class="mixrows">${rows.map(r=>{ const k = r.draft+r.add+r.trade; return `<div class="mixrow"><div class="mixname">${currentTeamName(r.o)}</div>${mixBarHtml([{k:'Draft',v:r.draft,c:C.draft},{k:'Waivers / FA',v:r.add,c:C.add},{k:'Trades',v:r.trade,c:C.trade}],k)}<div class="mixnum">${Math.round(r.tot)}</div></div>`; }).join('')}</div>
-    <p class="note" style="margin:8px 0 0">Started points, grouped by how the owner last got each player. Players with no acquisition record (${Math.round(100*tot.other/(tot.tot||1))}% of points) are left out.</p></div>`;
-}
-
 // Roster construction: where each team's starting points come from by position, against the league.
 function rosterConstructionData(year){
   const weeks = PLAYER_SCORES[year]; if(!weeks) return null;
@@ -8830,17 +8817,36 @@ function rosterConstructionData(year){
   const poss = [...posSet].sort((a,b)=>{ const x=order.indexOf(a), y=order.indexOf(b); return (x<0?99:x)-(y<0?99:y); });
   return {by,poss};
 }
-function rosterConstructionHtml(year){
-  const d = rosterConstructionData(year); if(!d) return '';
-  const owners = Object.keys(d.by).filter(o=>d.by[o].tot>0); if(owners.length<6) return '';
-  const lgTot = owners.reduce((s,o)=>s+d.by[o].tot,0);
-  const C = {QB:'hsl(210 55% 45%)', RB:'hsl(140 50% 38%)', WR:'hsl(35 85% 50%)', TE:'hsl(280 40% 52%)', K:'hsl(0 0% 62%)', 'D/ST':'hsl(10 60% 48%)', DST:'hsl(10 60% 48%)'};
-  const lg = d.poss.map(p=>[p, owners.reduce((s,o)=>s+(d.by[o].pos[p]||0),0)/lgTot]);
-  const sorted = owners.slice().sort((a,b)=>d.by[b].tot-d.by[a].tot);
-  return lgxSec('jump-cs-build','Roster Construction',`share of starting points by position, ${year}`,'target') +
-    `<div class="card" style="padding:12px 16px"><p style="margin:0 0 8px;font-size:13px">League-wide: ${lg.map(([p,v])=>`<b>${p}</b> ${Math.round(v*100)}%`).join(', ')}. Teams are ordered by total starter points.</p>
-    ${mixLegendHtml(d.poss.map(p=>[p,C[p]||'#999']))}
-    <div class="mixrows">${sorted.map(o=>`<div class="mixrow"><div class="mixname">${currentTeamName(o)}</div>${mixBarHtml(d.poss.map(p=>({k:p,v:d.by[o].pos[p]||0,c:C[p]||'#999'})), d.by[o].tot)}<div class="mixnum">${Math.round(d.by[o].tot)}</div></div>`).join('')}</div></div>`;
+// One table, two views: how each team's started points were acquired (draft, waivers, trades) or which position produced them.
+// Both views share the same rows and order (total started points), so switching only changes the bar.
+function mixView(v){ window._mixView = v;
+  document.querySelectorAll('.mix-view').forEach(el=>{ el.style.display = el.dataset.view===v ? '' : 'none'; });
+  document.querySelectorAll('#mixToggle .toggle-btn').forEach(b=>b.classList.toggle('active', b.dataset.view===v)); }
+function pointsMixHtml(year){
+  const src = pointsBySourceData(year), bd = rosterConstructionData(year); if(!src || !bd) return '';
+  const owners = Object.keys(bd.by).filter(o=>bd.by[o].tot>0).sort((a,b)=>bd.by[b].tot-bd.by[a].tot);
+  if(owners.length<6) return '';
+  const cur = window._mixView==='build' ? 'build' : 'source';
+  // source view
+  const row = o=>{ const r = src.owners[o]||{draft:0,add:0,trade:0,other:0}; return {o, ...r, tot:r.draft+r.add+r.trade+r.other}; };
+  const sr = owners.map(row);
+  const st = sr.reduce((a,r)=>({draft:a.draft+r.draft,add:a.add+r.add,trade:a.trade+r.trade,other:a.other+r.other,tot:a.tot+r.tot}),{draft:0,add:0,trade:0,other:0,tot:0});
+  const CS = {draft:'hsl(210 55% 45%)', add:'hsl(140 50% 38%)', trade:'hsl(35 85% 50%)'}, known = st.draft+st.add+st.trade || 1, pc = v=>Math.round(100*v/known);
+  const sourceView = `<p style="margin:0 0 8px;font-size:13px">League-wide, <b>${pc(st.draft)}%</b> of started points came from the draft, <b>${pc(st.add)}%</b> from waiver and free-agent adds, and <b>${pc(st.trade)}%</b> from trades. Players with no acquisition record (${Math.round(100*st.other/(st.tot||1))}% of points) are left out of the bars.</p>
+    ${mixLegendHtml([['Draft',CS.draft],['Waivers / FA',CS.add],['Trades',CS.trade]])}
+    <div class="mixrows">${sr.map(r=>{ const k = r.draft+r.add+r.trade; return `<div class="mixrow"><div class="mixname">${currentTeamName(r.o)}</div>${mixBarHtml([{k:'Draft',v:r.draft,c:CS.draft},{k:'Waivers / FA',v:r.add,c:CS.add},{k:'Trades',v:r.trade,c:CS.trade}],k)}<div class="mixnum">${Math.round(r.tot)}</div></div>`; }).join('')}</div>`;
+  // position view
+  const lgTot = owners.reduce((s2,o)=>s2+bd.by[o].tot,0);
+  const CP = {QB:'hsl(210 55% 45%)', RB:'hsl(140 50% 38%)', WR:'hsl(35 85% 50%)', TE:'hsl(280 40% 52%)', K:'hsl(0 0% 62%)', 'D/ST':'hsl(10 60% 48%)', DST:'hsl(10 60% 48%)'};
+  const lg = bd.poss.map(p=>[p, owners.reduce((s2,o)=>s2+(bd.by[o].pos[p]||0),0)/lgTot]);
+  const buildView = `<p style="margin:0 0 8px;font-size:13px">League-wide: ${lg.map(([p,v])=>`<b>${p}</b> ${Math.round(v*100)}%`).join(', ')}.</p>
+    ${mixLegendHtml(bd.poss.map(p=>[p,CP[p]||'#999']))}
+    <div class="mixrows">${owners.map(o=>`<div class="mixrow"><div class="mixname">${currentTeamName(o)}</div>${mixBarHtml(bd.poss.map(p=>({k:p,v:bd.by[o].pos[p]||0,c:CP[p]||'#999'})), bd.by[o].tot)}<div class="mixnum">${Math.round(bd.by[o].tot)}</div></div>`).join('')}</div>`;
+  return lgxSec('jump-cs-mix','Points Mix',`started points, ${src.weeks} week${src.weeks===1?'':'s'}, ordered by total`,'target') +
+    `<div class="card" style="padding:12px 16px"><div id="mixToggle" class="chart-toolbar" style="margin-bottom:8px;gap:6px"><button type="button" class="toggle-btn${cur==='source'?' active':''}" data-view="source" onclick="mixView('source')">By source</button><button type="button" class="toggle-btn${cur==='build'?' active':''}" data-view="build" onclick="mixView('build')">By position</button></div>
+    <div class="mix-view" data-view="source"${cur==='source'?'':' style="display:none"'}>${sourceView}</div>
+    <div class="mix-view" data-view="build"${cur==='build'?'':' style="display:none"'}>${buildView}</div>
+    <p class="note" style="margin:8px 0 0">Number on the right is the team's total started points. By source groups points by how the owner last got each player; by position shows which position produced them.</p></div>`;
 }
 
 
@@ -9063,7 +9069,7 @@ function oddsHistoryHtml(year){
 }
 // Jump-nav entries for the sections above that actually have data.
 function lgxJump(year){
-  return [['jump-cs-bracket','Bracket',playoffBracketHtml],['jump-cs-oddshist','Odds by Week',oddsHistoryHtml],['jump-cs-source','Points by Source',pointsBySourceHtml],['jump-cs-build','Roster Build',rosterConstructionHtml],]
+  return [['jump-cs-bracket','Bracket',playoffBracketHtml],['jump-cs-oddshist','Odds by Week',oddsHistoryHtml]]
     .filter(([id,label,fn])=>{ try{ return !!fn(year); }catch(e){ return false; } }).map(([id,label])=>({id,label}));
 }
 
@@ -15219,6 +15225,13 @@ function computeMagicNumbers(year){
 // points tiebreak. Per team, that boils down to "wins N of the rest and is in
 // no matter what" / "N or fewer wins is out no matter what".
 const SCENARIO_WEEKS_LEFT = 4;
+// Playoff-race sections (scenarios, milestones, bracket, odds history, contender tiers) only show once few enough regular-season
+// weeks remain for games to matter, and drop away when the regular season is over.
+const PLAYOFF_STUFF_WEEKS_LEFT = 5;
+function playoffRaceLive(year){
+  const total = (FULL_SCHEDULE[year]||[]).filter(w=>!w.playoff).length, played = (MATCHUPS[year]||[]).filter(w=>!w.playoff && w.g.some(g=>g[1]>0||g[3]>0)).length, left = total-played;
+  return total>0 && left>0 && left<=PLAYOFF_STUFF_WEEKS_LEFT;
+}
 function scenarioSetup(year){
   const owners = ownersForYears([year]);
   const played = new Set((MATCHUPS[year]||[]).filter(w=>!w.playoff).map(w=>w.w));
@@ -15645,13 +15658,12 @@ function pageLiveSeason(){
       </div>
     </div>` : ''}
     ${renderJumpNav([
-      {id:'jump-matchups',label:'Matchups'},{id:'jump-cs-standings',label:'Standings'},{id:'jump-cs-scenarios',label:'Scenarios'},{id:'jump-cs-milestones',label:'Milestones'},
-      {id:'jump-cs-tiers',label:'Contender Tiers'},{id:'jump-cs-power',label:'Power Rankings'},{id:'jump-primetime',label:'Primetime'},{id:'jump-cs-positional',label:'Positional Strength'},
+      {id:'jump-cs-standings',label:'Standings'},
+      ...(playoffRaceLive(year) ? [{id:'jump-cs-scenarios',label:'Scenarios'},{id:'jump-cs-milestones',label:'Milestones'},...lgxJump(year),{id:'jump-cs-tiers',label:'Contender Tiers'}] : []),
+      {id:'jump-matchups',label:'Matchups'},{id:'jump-cs-mix',label:'Points Mix'},{id:'jump-cs-power',label:'Power Rankings'},{id:'jump-cs-positional',label:'Positional Strength'},
       {id:'jump-cup',label:"Commissioner's Cup"},{id:'jump-cs-schedule',label:'Schedule'},
-      {id:'jump-cs-bench',label:'Bench'},{id:'jump-cs-rosters',label:'Rosters'},
-      ...lgxJump(year)
+      {id:'jump-cs-bench',label:'Bench'},{id:'jump-cs-rosters',label:'Rosters'}
     ])}
-    ${matchupCenterHtml(year)}
     <div id="jump-cs-standings" class="section-title">${iconSvg('standings')}Standings <span class="sub">record, points and playoff position</span></div>
     ${asOfHtml()}
     ${(()=>{
@@ -15753,6 +15765,7 @@ function pageLiveSeason(){
       `;
     })()}
 
+    ${playoffRaceLive(year) ? `
     <div id="jump-cs-scenarios" class="section-title" style="margin-top:24px;">${iconSvg('target')}Playoff Scenarios <span class="sub">what each team needs to make the playoffs</span></div>
     ${asOfHtml()}
     <div id="scenarioWrap">${(()=>{ const w = nextUnplayedWeek(); const left = ((FULL_SCHEDULE[year]||[]).filter(x=>!x.playoff).length) - (MATCHUPS[year]||[]).filter(x=>!x.playoff).length; return left<=SCENARIO_WEEKS_LEFT && left>0 ? '<p class="note">Working out every scenario&hellip;</p>' : renderPlayoffScenariosHtml(year); })()}</div>
@@ -15761,11 +15774,12 @@ function pageLiveSeason(){
 
     ${playoffBracketHtml(year)}
     ${oddsHistoryHtml(year)}
-    ${pointsBySourceHtml(year)}
-    ${rosterConstructionHtml(year)}
-
     <div id="jump-cs-tiers" class="section-title" style="margin-top:24px;">${iconSvg('target')}Contender Tiers <span class="sub">who is in the title race, who is on the bubble, who needs help</span></div>
     <div id="contenderTiers"><p class="note">Working out the tiers&hellip;</p></div>
+
+    ` : ''}
+    ${matchupCenterHtml(year)}
+    ${pointsMixHtml(year)}
 
     <div id="jump-cs-power" class="section-title" style="margin-top:24px;">${iconSvg('power')}Power Rankings</div>
     <div class="table-wrap" style="max-width:760px">
@@ -15796,65 +15810,6 @@ function pageLiveSeason(){
     </div>
     <p class="note" style="margin-top:6px">Power Score (100 = average): 40% win% &middot; 25% last-3 average PF &middot; 20% Pythagorean win% &middot; 15% all-play win%.</p>
 
-
-    <div id="jump-primetime" class="section-title" style="margin-top:24px;">${iconSvg('spotlight')}Primetime Performance</div>
-    ${(()=>{
-      const trackedWeeks = Object.keys(PRIMETIME_SCHEDULE[year]||{}).map(Number).sort((a,b)=>a-b);
-      const hasPlayoffBracket = !!PLAYOFF_QUALIFIERS[year];
-      if(!trackedWeeks.length && !hasPlayoffBracket){
-        return `<p class="note">No primetime time-slot data tracked yet this season.</p>`;
-      }
-      const splits = computePrimetimeSplits(year);
-      const weekWord = trackedWeeks.length>1 ? 'Weeks' : 'Week';
-      const regWeekNote = trackedWeeks.length ? `in the weeks they landed Thursday, Sunday, or Monday Night, vs. every other tracked week (${weekWord.toLowerCase()} tracked so far: ${trackedWeeks.join(', ')})` : `in the regular season`;
-      const playoffNote = hasPlayoffBracket ? ` Playoff games count as primetime when they're still on the championship path (winners bracket), and non-primetime once eliminated from the title and playing for seeding only (losers bracket).` : '';
-      return `
-      
-      <div class="table-wrap">
-      <table class="sortable table-compact">
-        <thead>
-          <tr>
-            <th rowspan="2">Team</th>
-            <th class="group-head" colspan="5">Primetime</th>
-            <th class="group-head col-divider" colspan="5">Non-Primetime</th>
-            <th class="group-head col-divider" colspan="2">Difference</th>
-          </tr>
-          <tr>
-            <th class="num-cell" data-tip="Games in a tracked Thursday/Sunday/Monday Night slot, plus any playoff game still on the championship path (winners bracket).">GP</th>
-            <th class="num-cell">Record</th>
-            <th class="num-cell">W%</th>
-            <th class="num-cell">PF</th>
-            <th class="num-cell">PF Avg</th>
-            <th class="num-cell col-divider" data-tip="Every other tracked week this team wasn't in a primetime slot, plus any playoff game after elimination from the title (losers bracket).">GP</th>
-            <th class="num-cell">Record</th>
-            <th class="num-cell">W%</th>
-            <th class="num-cell">PF</th>
-            <th class="num-cell">PF Avg</th>
-            <th class="num-cell col-divider" data-tip="Primetime PF Avg minus Non-Primetime PF Avg. Positive = scores more in primetime.">PF per Game</th>
-            <th class="num-cell" data-tip="Primetime W% minus Non-Primetime W%. Positive = wins more in primetime.">W%</th>
-          </tr>
-        </thead>
-        <tbody>
-          ${[...splits].sort((a,b)=>(b.diff??-999)-(a.diff??-999)).map(r=>`
-          <tr data-owner="${r.owner}" class="focus-row-target">
-            <td class="team-name">${currentTeamName(r.owner)}</td>
-            <td class="num-cell">${r.ptGames}</td>
-            <td class="num-cell">${r.ptGames ? `${r.ptW}-${r.ptL}` : '&mdash;'}</td>
-            <td class="num-cell">${r.ptPct!=null ? pctFmt(r.ptPct) : '&mdash;'}</td>
-            <td class="num-cell">${r.ptGames ? r.ptPf.toFixed(1) : '&mdash;'}</td>
-            <td class="num-cell">${r.ptAvg!=null ? r.ptAvg.toFixed(1) : '&mdash;'}</td>
-            <td class="num-cell col-divider">${r.regGames}</td>
-            <td class="num-cell">${r.regGames ? `${r.regW}-${r.regL}` : '&mdash;'}</td>
-            <td class="num-cell">${r.regPct!=null ? pctFmt(r.regPct) : '&mdash;'}</td>
-            <td class="num-cell">${r.regGames ? r.regPf.toFixed(1) : '&mdash;'}</td>
-            <td class="num-cell">${r.regAvg!=null ? r.regAvg.toFixed(1) : '&mdash;'}</td>
-            <td class="num-cell col-divider" style="font-weight:700;${r.diff==null?'':r.diff>=0?'color:var(--green)':'color:var(--red)'}">${r.diff!=null ? (r.diff>=0?'+':'')+r.diff.toFixed(1) : '&mdash;'}</td>
-            <td class="num-cell" style="font-weight:700;${r.diffPct==null?'':r.diffPct>=0?'color:var(--green)':'color:var(--red)'}">${r.diffPct!=null ? (r.diffPct>=0?'+':'&minus;')+pctFmt(Math.abs(r.diffPct)) : '&mdash;'}</td>
-          </tr>`).join("")}
-        </tbody>
-      </table>
-      </div>`;
-    })()}
 
     <div id="jump-cs-positional" class="section-title" style="margin-top:24px;">${iconSvg('power')}Positional Strength <span class="info-i" data-tip="Average Site Model trade value of each team&#39;s best healthy lineup at each position (QB, RB, WR, TE, FLEX). IR players are excluded.">&#9432;</span></div>
     
@@ -18656,26 +18611,23 @@ function mcHistory(a, b){
 }
 function matchupCenterHtml(year){
   const S = matchupSlate(year); if(!S || !S.games.length) return '';
-  const elo = computeEloRatingsThrough(year);
-  const top = rows=>(rows||[]).slice().sort((x,y)=>y.proj-x.proj).slice(0,3).map(r=>`<li>${r.name} <span class="note" style="margin:0">${r.pos} &middot; ${fm1(r.proj)}</span></li>`).join('');
-  const cards = S.games.map(g=>{
-    const H = mcHistory(g.a,g.b), pa = g.pa, fav = pa>=0.5 ? g.a : g.b, favP = Math.max(pa,1-pa);
-    const gap = (elo[g.a]-elo[g.b]);
+  const top = rows=>(rows||[]).slice().sort((x,y)=>y.proj-x.proj).slice(0,3).map(r=>`${r.name} <span class="note" style="margin:0">${r.pos} ${fm1(r.proj)}</span>`).join(', ');
+  const rows = S.games.map(g=>{
+    const H = mcHistory(g.a,g.b), pa = g.pa;
     const seed = s=>s?`<span class="note" style="margin:0">#${s}</span> `:'';
-    const done = g.state==='final' ? `${fm1(g.sa)}&ndash;${fm1(g.sb)}` : g.state==='live' ? `live ${fm1(g.sa)}&ndash;${fm1(g.sb)}` : '';
-    return `<div class="card" style="padding:12px 16px;margin-bottom:12px">
-      <div style="display:flex;flex-wrap:wrap;gap:6px 24px;align-items:center">
-        <div style="flex:1 1 300px;font-size:17px">${seed(g.seedA)}<b>${currentTeamName(g.a)}</b> <span style="color:var(--muted)">vs</span> ${seed(g.seedB)}<b>${currentTeamName(g.b)}</b>
-          <div style="font-size:12px;color:var(--muted)">Projected ${fm1(g.projA)}&ndash;${fm1(g.projB)}${done?' &middot; '+done:''} &middot; Elo gap ${gap>=0?'+':''}${gap.toFixed(1)} for ${currentTeamName(g.a)}</div></div>
-        <div style="flex:0 0 230px"><div style="display:flex;height:10px;background:var(--line)"><div style="width:${pa*100}%;background:var(--gold)"></div></div>
-          <div style="display:flex;justify-content:space-between;font-size:12px;margin-top:2px"><span>${pct0(pa)}</span><span>model</span><span>${pct0(1-pa)}</span></div></div>
+    const done = g.state==='final' ? ` &middot; final ${fm1(g.sa)}&ndash;${fm1(g.sb)}` : g.state==='live' ? ` &middot; live ${fm1(g.sa)}&ndash;${fm1(g.sb)}` : '';
+    const series = H.n ? `${H.h.aWins===H.h.bWins ? `Series tied ${H.h.aWins}&ndash;${H.h.bWins}` : `${currentTeamName(H.h.aWins>H.h.bWins?g.a:g.b)} lead ${Math.max(H.h.aWins,H.h.bWins)}&ndash;${Math.min(H.h.aWins,H.h.bWins)}`}, last ${H.lastTxt}` : 'First meeting';
+    return `<div style="padding:8px 0;border-bottom:1px solid var(--line)">
+      <div style="display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center">
+        <div style="flex:1 1 280px;font-size:15px">${seed(g.seedA)}<b>${currentTeamName(g.a)}</b> <span style="color:var(--muted)">vs</span> ${seed(g.seedB)}<b>${currentTeamName(g.b)}</b><span style="font-size:12px;color:var(--muted)"> &middot; proj ${fm1(g.projA)}&ndash;${fm1(g.projB)}${done}</span></div>
+        <div style="flex:0 0 190px"><div style="display:flex;height:8px;background:var(--line)"><div style="width:${pa*100}%;background:var(--gold)"></div></div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;margin-top:1px"><span>${pct0(pa)}</span><span>${pct0(1-pa)}</span></div></div>
       </div>
-      <p style="margin:8px 0 4px"><b>At stake.</b> ${g.stake}</p>
-      <p style="margin:4px 0"><b>Head to head.</b> ${H.n ? `${H.h.aWins===H.h.bWins ? `Series tied ${H.h.aWins}&ndash;${H.h.bWins}` : `${currentTeamName(H.h.aWins>H.h.bWins?g.a:g.b)} lead ${Math.max(H.h.aWins,H.h.bWins)}&ndash;${Math.min(H.h.aWins,H.h.bWins)}`} over ${H.n} game${H.n===1?'':'s'}; average margin ${H.avg===0?'even':Math.abs(H.avg).toFixed(1)+' for '+currentTeamName(H.avg>0?g.a:g.b)}${H.playoff?`; ${H.playoff} of them in the playoffs`:''}. Last: ${H.lastTxt}.` : H.lastTxt}</p>
-      <div style="display:flex;flex-wrap:wrap;gap:4px 28px;margin-top:6px"><div style="flex:1 1 220px"><div class="note" style="margin:0 0 2px">${currentTeamName(g.a)} to watch</div><ul style="margin:0;padding-left:18px;font-size:13px">${top(g.rowsA)}</ul></div>
-        <div style="flex:1 1 220px"><div class="note" style="margin:0 0 2px">${currentTeamName(g.b)} to watch</div><ul style="margin:0;padding-left:18px;font-size:13px">${top(g.rowsB)}</ul></div></div>
+      <div style="font-size:12px;color:var(--muted);margin-top:2px">${g.stake} ${series}.</div>
+      <details style="font-size:12px;margin-top:2px"><summary style="cursor:pointer;color:var(--muted)">Players to watch</summary>
+        <div style="margin-top:3px"><b>${currentTeamName(g.a)}:</b> ${top(g.rowsA)}<br><b>${currentTeamName(g.b)}:</b> ${top(g.rowsB)}</div></details>
     </div>`; }).join('');
-  return `<div id="jump-matchups" class="section-title">${iconSvg('standings')}Matchup Center <span class="sub">${S.label}${S.kind==='playoff'?' &middot; playoffs':''}</span></div>${asOfHtml()}${cards}`;
+  return `<div id="jump-matchups" class="section-title" style="margin-top:24px;">${iconSvg('standings')}Matchup Center <span class="sub">${S.label}${S.kind==='playoff'?' &middot; playoffs':''} &middot; model win chance</span></div>${asOfHtml()}<div class="card" style="padding:4px 16px">${rows}</div>`;
 }
 //@@ src/46-milestones.js
 /* ============ MILESTONES AND RECORDS AT RISK ============ */
