@@ -6,6 +6,7 @@
 // Only finished games are written, and a re-run refreshes the whole week, so a Wednesday run picks up
 // stat corrections. The page never loads these files; a later step builds a compact projection file from them.
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
+import vm from 'node:vm';
 
 const BASE = 'https://site.api.espn.com/apis/site/v2/sports/football/nfl';
 
@@ -123,6 +124,18 @@ async function positionMap(teamIds) {
 }
 
 
+// id -> position for every player the league has ever rostered (rosters from ESPN only cover today's players, which is not enough for past seasons)
+function fantasyPositions() {
+  const map = {};
+  try {
+    const sb = {}; vm.createContext(sb);
+    for (const f of ['data.js', 'history_lineups.js']) if (existsSync(f)) vm.runInContext(readFileSync(f, 'utf8') + '\n;', sb, { filename: f });
+    const add = ps => { for (const y of Object.values(ps || {})) for (const w of Object.values(y)) for (const t of Object.values(w)) for (const p of t) { const id = p.i ?? p.id; if (id != null && id > 0 && p.pos) map[String(id)] = p.pos; } };
+    add(vm.runInContext("typeof PLAYER_SCORES==='undefined'?{}:PLAYER_SCORES", sb)); add(vm.runInContext("typeof HISTORY_LINEUPS==='undefined'?{}:HISTORY_LINEUPS", sb));
+  } catch (e) { console.warn('fantasy positions: ' + e.message); }
+  return map;
+}
+
 // Next week's slate (opponent, spread, total, weather) and the league-wide injury report, for the projections.
 async function writeNext(year, sb) {
   let week = sb.week?.number, events = sb.events || [];
@@ -161,7 +174,8 @@ async function writeNext(year, sb) {
 }
 
 let POS_CACHE = null;
-async function scrapeWeek(year, week, sb) {
+async function scrapeWeek(year, week, sb, skipDone) {
+  if (skipDone) { const f = `data/nfl/${year}/w${String(week).padStart(2, '0')}.json`; if (existsSync(f)) { try { const o = JSON.parse(readFileSync(f, 'utf8')); if (o.final && o.final === o.games) return; } catch {} } }
   sb = sb || await getJson(`${BASE}/scoreboard?dates=${year}&seasontype=2&week=${week}`);
   const events = sb.events || [];
   const done = events.filter(e => e.status?.type?.completed || e.status?.type?.name === 'STATUS_FINAL');
@@ -177,7 +191,7 @@ async function scrapeWeek(year, week, sb) {
     if (!g.line.over_under) { const o = e.competitions?.[0]?.odds?.[0]; if (o) g.line = { provider: o.provider?.name, details: o.details, spread: o.spread, over_under: o.overUnder, favorite: null }; }
     games.push(g);
   }
-  POS_CACHE ||= await positionMap(Array.from({ length: 34 }, (_, i) => i + 1).filter(i => ![31, 32].includes(i)));
+  POS_CACHE ||= { ...(await positionMap(Array.from({ length: 34 }, (_, i) => i + 1).filter(i => ![31, 32].includes(i)))), ...fantasyPositions() };
   let filled = 0, missing = 0;
   for (const g of games) for (const tb of g.players) for (const p of tb.players) {
     if (!p.pos && POS_CACHE[p.id]) { p.pos = POS_CACHE[p.id]; filled++; }
@@ -194,6 +208,7 @@ async function scrapeWeek(year, week, sb) {
   console.log(`wrote ${file} (${games.length} games)`);
 }
 
+const now_year = () => { const d = new Date(); return d.getUTCMonth() >= 7 ? d.getUTCFullYear() : d.getUTCFullYear() - 1; };
 async function main() {
   const args = process.argv.slice(2);
   const fx = args.indexOf('--fixture');
@@ -201,6 +216,8 @@ async function main() {
   const backfill = args.includes('--backfill'), nums = args.filter(a => /^\d+$/.test(a)).map(Number);
   let year = nums[0], week = nums[1];
   let sb0 = null;
+  const curYear = now_year();
+  if (year && year < curYear) { for (let w = 1; w <= 18; w++) { try { await scrapeWeek(year, w, null, true); } catch (e) { console.warn(`${year} week ${w}: ${e.message}`); } } return; }
   if (!year || !week) {
     sb0 = await getJson(`${BASE}/scoreboard`);
     year = sb0.season?.year; week = sb0.week?.number;

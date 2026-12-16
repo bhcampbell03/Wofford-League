@@ -11,6 +11,7 @@ on:
     - { cron: '45 12 * 9-12,1 0', timezone: 'America/New_York' }
   workflow_dispatch:
     inputs:
+      seasons: { description: 'Seasons to backfill, space separated (blank = current)', required: false }
       backfill: { description: 'Pull every week already played from ESPN (true/false)', required: false, default: 'false' }
 
 permissions:
@@ -34,7 +35,9 @@ jobs:
           ESPN_LEAGUE_ID: ${{ secrets.ESPN_LEAGUE_ID }}
           ESPN_S2: ${{ secrets.ESPN_S2 }}
           ESPN_SWID: ${{ secrets.ESPN_SWID }}
-        run: BACKFILL="${{ inputs.backfill == 'true' && '1' || '' }}" node tools/espn_projections.mjs
+        run: |
+          if [ -n "${{ inputs.seasons }}" ]; then for y in ${{ inputs.seasons }}; do SEASON=$y BACKFILL=1 node tools/espn_projections.mjs || true; done
+          else BACKFILL="${{ inputs.backfill == 'true' && '1' || '' }}" node tools/espn_projections.mjs; fi
       - name: Commit
         run: |
           node --check espn_proj.js
