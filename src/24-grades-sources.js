@@ -142,7 +142,7 @@ function franchiseGradesV2(){ return fgGrades('career'); }
 let _fgView = 'career';
 function fgSetView(v){
   _fgView = v==='career' ? 'career' : +v;
-  const w = document.getElementById('fgWrap'); if(w) w.innerHTML = fgInnerHtml();
+  const w = document.getElementById('fgWrap'); if(w) w.innerHTML = withProvisionalSeason(()=>fgInnerHtml());
 }
 function fgSpark(seasons){
   if(!seasons || seasons.length<2) return '';
@@ -163,20 +163,21 @@ function fgInnerHtml(){
   }).join('');
   // compact table up front, the full cards behind an expander (its open state survives a view change)
   const was = document.getElementById('fgMore'), open = was ? was.open : false;
-  const hdr = FG_CATS.map(c=>`<th class="num-cell" title="${c.tip.replace(/"/g,'&quot;')}">${c.label.slice(0,5)}${c.label.length>5?'.':''}</th>`).join('');
+  const hdr = FG_CATS.map(c=>`<th class="num-cell" title="${c.tip.replace(/"/g,'&quot;')}">${c.label}</th>`).join('');
   const rows = g.order.map(r=>{ const by = {}; r.parts.forEach(p=>{ by[p.key] = p; });
-    return `<tr><td class="num-cell">${r.rank}</td><td>${currentTeamName(r.id)}</td><td class="num-cell"><span class="fg-badge" style="display:inline-block;width:26px;height:26px;line-height:26px;font-size:13px;background:hsl(${hue(r.score)} 55% 38%)">${r.letter}</span></td><td class="num-cell">${r.score.toFixed(1)}</td>${FG_CATS.map(c=>`<td class="num-cell">${by[c.key]?by[c.key].letter:'<span class="note">&mdash;</span>'}</td>`).join('')}</tr>`; }).join('');
+    return `<tr><td class="num-cell">${r.rank}</td><td>${currentTeamName(r.id)}</td><td class="num-cell"><span class="fg-badge sm" style="background:hsl(${hue(r.score)} 55% 38%)">${r.letter}</span></td><td class="num-cell">${r.score.toFixed(1)}</td>${FG_CATS.map(c=>`<td class="num-cell">${by[c.key]?by[c.key].letter:'<span class="note">&mdash;</span>'}</td>`).join('')}</tr>`; }).join('');
   return `<div class="table-wrap"><table class="table-compact"><thead><tr><th class="num-cell">#</th><th>Team</th><th class="num-cell">Grade</th><th class="num-cell">Score</th>${hdr}</tr></thead><tbody>${rows}</tbody></table></div>
   <details class="th-collapse" id="fgMore"${open?' open':''} style="margin-top:8px"><summary>Full breakdown by team</summary><div class="fg-grid" style="margin-top:8px">${cards}</div></details>`;
 }
-function franchiseGradesHtml(){
+function franchiseGradesHtml(){ const pvY = (provisionalSeason()||{}).year; return withProvisionalSeason(()=>franchiseGradesInner(pvY)); }
+function franchiseGradesInner(pvY){
   const years = fgYears(); if(!years.length) return '';
   const g = fgGrades('career'); if(!g.order.length) return '';
   const btn = (v,l)=>`<button type="button" class="toggle-btn${String(_fgView)===String(v)?' active':''}" onclick="fgSetView('${v}');document.querySelectorAll('#fgToggle .toggle-btn').forEach(b=>b.classList.toggle('active',b.dataset.v==='${v}'))" data-v="${v}">${l}</button>`;
   return `<div id="jump-franchisegrades" class="section-title" style="margin-top:32px">${iconSvg('standings')}Franchise Grades <span class="sub">eight categories, graded against the rest of the league</span></div>
-  <div class="view-toggle" id="fgToggle" style="margin-bottom:10px">${btn('career','Career')}${years.slice().reverse().map(y=>btn(y,y)).join('')}</div>
+  <div class="view-toggle" id="fgToggle" style="margin-bottom:10px">${btn('career','Career')}${years.slice().reverse().map(y=>btn(y,y===pvY?y+'*':y)).join('')}</div>
   <div id="fgWrap">${fgInnerHtml()}</div>
-  <p class="note" style="margin:6px 0 14px">Each category is scored against the other teams in the view (an average team lands near a C+), then weighted: Results 22, Playoffs 20, Scoring 14, Drafting 10, Lineup 10, Consistency 6, Waivers 6, Trades 6. Results blend win%, all-play win% (how often a team outscores the whole league each week) and average finish, so a lucky schedule counts for less. Scoring is measured against each season's league average. Waivers and Trades are pulled toward the league middle until a team has enough pickups or trades to judge (the number beside each is how many it is based on). A category with no data for a team is left out and the rest are re-weighted. The grade is not forced to a fixed spread: a close field gets close grades. Luck is shown, not graded. Team Methot is left out. The season in progress joins once it ends.</p>`;
+  <p class="note" style="margin:6px 0 14px">Each category is scored against the other teams in the view (an average team lands near a C+), then weighted: Results 22, Playoffs 20, Scoring 14, Drafting 10, Lineup 10, Consistency 6, Waivers 6, Trades 6. Results blend win%, all-play win% (how often a team outscores the whole league each week) and average finish, so a lucky schedule counts for less. Scoring is measured against each season's league average. Waivers and Trades are pulled toward the league middle until a team has enough pickups or trades to judge (the number beside each is how many it is based on). A category with no data for a team is left out and the rest are re-weighted. The grade is not forced to a fixed spread: a close field gets close grades. Luck is shown, not graded. Team Methot is left out. The season in progress joins once it ends.${pvY?` *${pvY} is graded on its regular season only, and the Career view includes it; the playoffs are still to come.`:''}</p>`;
 }
 
 // ---- Draft-slot value ------------------------------------------------------------------------

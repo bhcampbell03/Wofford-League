@@ -446,6 +446,10 @@ function provisionalSeason(){
   const order = ids.filter(id=>id!=='rm2').sort((a,b)=>{ const pa_ = rec[a].w/((rec[a].w+rec[a].l)||1), pb_ = rec[b].w/((rec[b].w+rec[b].l)||1); return pb_!==pa_ ? pb_-pa_ : pf[b]-pf[a]; });
   return {year:y, rows: order.map((o,i)=>({owner:o, team:currentTeamName(o), w:rec[o].w, l:rec[o].l, pct:rec[o].w/((rec[o].w+rec[o].l)||1), titles:0, rank:i+1, pf:pf[o], pa:pa[o], seed:i+1}))};
 }
+// Charts and trend tables that should show the regular season that just ended before it is closed out in SEASONS.
+function chartSeasonYears(){ const ys = Object.keys(SEASONS).map(Number), pv = provisionalSeason(); if(pv && !ys.includes(pv.year)) ys.push(pv.year); return ys.sort((a,b)=>a-b); }
+function chartSeasonRows(y){ if(SEASONS[y]) return SEASONS[y]; const pv = provisionalSeason(); return pv && pv.year===+y ? pv.rows : null; }
+function isProvisionalYear(y){ return !SEASONS[y] && chartSeasonYears().includes(+y); }
 function withProvisionalSeason(fn){
   const pv = provisionalSeason(); if(!pv) return fn(null);
   SEASONS[pv.year] = pv.rows; delete _fgCache[String(pv.year)]; delete _fgCache.career;

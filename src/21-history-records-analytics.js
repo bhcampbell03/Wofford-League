@@ -38,9 +38,9 @@ function extendedStandingsStats(id){
 // blowout-good season -- doesn't dominate the number the way it does with a
 // two-point range.
 function parityData(){
-  const years = Object.keys(SEASONS).map(Number).sort((a,b)=>a-b);
+  const years = chartSeasonYears();
   const regular = years.map(y=>{
-    const pcts = SEASONS[y].map(t=>t.pct);
+    const pcts = chartSeasonRows(y).map(t=>t.pct);
     const mean = pcts.reduce((a,b)=>a+b,0)/pcts.length;
     const variance = pcts.reduce((a,p)=>a+(p-mean)**2,0)/pcts.length;
     return Math.sqrt(variance);
@@ -54,7 +54,7 @@ function renderParityChart(){
     return new Chart(canvas, {
       type:'line',
       data:{
-        labels: years.map(String),
+        labels: years.map(y=>isProvisionalYear(y)?y+'*':String(y)),
         datasets:[
           {label:'Regular Season Win% Std. Dev.', data:regular, borderColor:'#8F6B0D', backgroundColor:'#8F6B0D', tension:0.25, pointRadius:4, borderWidth:2}
         ]
@@ -363,6 +363,7 @@ function pageHistory(){
 
     <div class="section-title" style="margin-top:32px">League Parity Over Time <span class="sub">how evenly matched the league was each year; lower means more balanced</span></div>
     <div class="chart-wrap" style="height:320px"><div class="chart-skeleton" id="skel-chartParity"></div><canvas id="chartParity"></canvas></div>
+    ${chartSeasonYears().some(isProvisionalYear)?`<p class="note" style="margin:6px 0 0">*${chartSeasonYears().filter(isProvisionalYear).join(', ')} is the regular season only; the playoffs are still to come.</p>`:''}
 
     <div class="section-title" style="margin-top:32px">Playoff Bracket Heat Map <span class="sub">how far each team advanced, by year</span></div>
     ${renderBracketHeatmapHtml()}

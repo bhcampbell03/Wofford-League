@@ -54,6 +54,7 @@ function playoffAdvancement(year, id){
 function renderBracketHeatmapHtml(){
   const ids = allOwnerIdsSorted().filter(id=>id!=="rm2");
   const years = Object.keys(PLAYOFF_QUALIFIERS).map(Number).sort((a,b)=>a-b);
+  const pv = provisionalSeason(); if(pv && !PLAYOFF_QUALIFIERS[pv.year]) years.push(pv.year);
   const style = {
     champion:  {bg:'#8F6B0D', fg:'#fff', sym:'\uD83C\uDFC6'},
     runnerup:  {bg:'#B8AFA0', fg:'#fff', sym:'\uD83E\uDD48'},
@@ -66,12 +67,13 @@ function renderBracketHeatmapHtml(){
   return `
     <div class="table-wrap">
     <table style="width:auto;max-width:420px;table-layout:fixed">
-      <thead><tr><th style="width:220px">Team</th>${years.map(y=>`<th class="num-cell" style="width:70px">${y}</th>`).join("")}</tr></thead>
+      <thead><tr><th style="width:220px">Team</th>${years.map(y=>`<th class="num-cell" style="width:70px">${pv&&y===pv.year&&!PLAYOFF_QUALIFIERS[y]?y+'*':y}</th>`).join("")}</tr></thead>
       <tbody>
         ${ids.map(id=>`<tr>
           <td class="team-name">${currentTeamName(id)}</td>
           ${years.map(y=>{
-            const r = playoffAdvancement(y,id);
+            let r = playoffAdvancement(y,id);
+            if(pv && y===pv.year && !PLAYOFF_QUALIFIERS[y]){ const row = pv.rows.find(t=>t.owner===id); r = row && row.seed<=CURRENT_SEASON_PLAYOFF_SPOTS ? {code:'qualified', label:`In the field as the #${row.seed} seed; playoffs pending`} : {code:'missed', label:'Missed Playoffs'}; }
             const s = style[r.code] || style.qualified;
             return `<td class="num-cell" style="background:${s.bg};color:${s.fg};font-weight:800;" title="${r.label}">${s.sym}</td>`;
           }).join("")}
@@ -85,6 +87,7 @@ function renderBracketHeatmapHtml(){
       <span>${style.exit1.sym} Semifinal exit</span>
       <span>${style.exit0.sym} Round 1 exit</span>
       <span>${style.missed.sym} Missed playoffs</span>
+      ${pv && !PLAYOFF_QUALIFIERS[pv.year] ? `<span>${style.qualified.sym} In the field, *${pv.year} playoffs pending</span>` : ''}
     </div>
   `;
 }

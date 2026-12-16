@@ -1043,7 +1043,7 @@ function slotCurveHtml(){
 }
 function halvesData(){
   const out = {};
-  Object.keys(SEASONS).map(Number).forEach(y=>{
+  chartSeasonYears().forEach(y=>{
     const wks = (MATCHUPS[y]||[]).filter(w=>!w.playoff).sort((a,b)=>a.w-b.w); if(wks.length<4) return;
     const cut = Math.ceil(wks.length/2);
     wks.forEach((wk,i)=>{ const half = i<cut?0:1;
@@ -1056,7 +1056,7 @@ function halvesData(){
 // Season-by-season version of the same question: where a team sat after week 6 against where it ended the regular season.
 function halvesMovers(){
   const out = [];
-  Object.keys(SEASONS).map(Number).forEach(y=>{
+  chartSeasonYears().forEach(y=>{
     const d = computeStandingsByWeek(y), n = d.weekLabels.length; if(n<8) return;
     const at = d.weekLabels.findIndex(w=>w>=6); if(at<0) return;
     d.ids.forEach(id=>{ const a = d.series[id][at], b = d.series[id][n-1]; if(a!=null && b!=null) out.push({y, id, a, b, d:a-b}); });
