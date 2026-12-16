@@ -1001,7 +1001,6 @@ function renderTrophyCaseHtml(id){
         <div class="trophy-shelf-floor"></div>
       </div>
     </div>
-    ${trophyLegendHtml(all)}
   `;
 }
 
