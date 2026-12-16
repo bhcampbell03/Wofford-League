@@ -1094,7 +1094,7 @@ if(typeof MATCHUPS==="undefined"){
     <a class="top-link" id="glossaryLink" href="#/glossary" onclick="currentPage='Glossary';renderNav();renderPage();window.scrollTo(0,0);return false;">Glossary</a>
     <a class="top-link" id="bylawsLink" href="#/bylaws" onclick="currentPage='Bylaws';renderNav();renderPage();window.scrollTo(0,0);return false;">Bylaws</a>
     <div class="search-wrap">
-      <input type="text" id="teamSearch" placeholder="Search owners, players, seasons, features..." autocomplete="off">
+      <input type="text" id="teamSearch" placeholder="Search the site" autocomplete="off">
       <div class="search-results" id="searchResults"></div>
     </div>
   </div>
@@ -5916,6 +5916,7 @@ function pageAnalytics(){
       {id:'jump-scoringluck', label:'Scoring & Luck'},
       {id:'jump-luck', label:'Luck'},
       {id:'jump-swing', label:'Schedule Swing'},
+      {id:'jump-strength', label:'All-Time Strength'},
       {id:'jump-toughbeats', label:'Tough Beats'},
       {id:'jump-closest', label:'Closest Finishes'},
       {id:'jump-reportcard', label:'Model Report Card'},
@@ -6025,6 +6026,7 @@ function pageAnalytics(){
     ${luckSectionHtml()}
 
     ${swingSectionHtml()}
+    ${strengthSectionHtml()}
 
     ${beatsSectionsHtml()}
 
@@ -19726,6 +19728,53 @@ Object.assign(MODEL_MOUNTS, {
   'jump-toughbeats': body=>{ body.innerHTML = toughBeatsHtml(); },
   'jump-closest': body=>{ body.innerHTML = closestHtml(); }
 });
+
+/* ---- All-time strength: one Elo line per owner across every regular-season week on record ---- */
+let _strHi = null;
+function strengthSeries(){
+  const ids = allOwnerIdsSorted().filter(id=>id!=="rm2");
+  const years = Object.keys(MATCHUPS).map(Number).sort((a,b)=>a-b).filter(y=>(MATCHUPS[y]||[]).some(w=>!w.playoff && w.g.some(g=>g[1]>0||g[3]>0)));
+  const pts = []; // {year, week, r:{id:rating}}
+  years.forEach(y=>{
+    const wks = MATCHUPS[y].filter(w=>!w.playoff && w.g.some(g=>g[1]>0||g[3]>0)).map(w=>w.w).sort((a,b)=>a-b);
+    wks.forEach(w=>pts.push({year:y, week:w, r:computeEloRatingsThrough(y,w)}));
+  });
+  return {ids, years, pts};
+}
+function strengthChartHtml(){
+  const S = strengthSeries(); if(S.pts.length<2) return '<p class="note">Not enough games yet.</p>';
+  const W = 1000, H = 420, L = 44, R = 150, T = 16, B = 30;
+  let lo = Infinity, hi = -Infinity;
+  S.pts.forEach(p=>S.ids.forEach(id=>{ const v = p.r[id]; if(v<lo) lo = v; if(v>hi) hi = v; }));
+  lo = Math.floor(lo/5)*5; hi = Math.ceil(hi/5)*5;
+  const X = i=>L + i*(W-L-R)/(S.pts.length-1), Y = v=>T + (hi-v)*(H-T-B)/(hi-lo);
+  const grid = []; for(let v=lo; v<=hi; v+=5) grid.push(`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===100?'#999':'#ddd'}" ${v===100?'stroke-dasharray="4 3"':''}/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="#666">${v}</text>`);
+  const marks = []; let prev = null;
+  S.pts.forEach((p,i)=>{ if(p.year!==prev){ marks.push(`<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${H-B}" stroke="#bbb" stroke-dasharray="2 3"/><text x="${X(i)+4}" y="${H-10}" font-size="12" fill="#444">${p.year}</text>`); prev = p.year; } });
+  const order = S.ids.slice().sort((a,b)=>S.pts[S.pts.length-1].r[b]-S.pts[S.pts.length-1].r[a]);
+  const lines = order.map(id=>{
+    const on = !_strHi || _strHi===id, d = S.pts.map((p,i)=>`${i?'L':'M'}${X(i).toFixed(1)} ${Y(p.r[id]).toFixed(1)}`).join('');
+    return `<path d="${d}" fill="none" stroke="${ownerColor(id)}" stroke-width="${_strHi===id?3.5:2}" opacity="${on?1:0.12}"/>`;
+  }).join('');
+  // End labels, nudged apart so neighbours stay readable.
+  let lastY = -99;
+  const labels = order.map(id=>{
+    let y = Y(S.pts[S.pts.length-1].r[id]); if(y-lastY<13) y = lastY+13; lastY = y;
+    const on = !_strHi || _strHi===id;
+    return `<text x="${W-R+6}" y="${y+4}" font-size="12" fill="${ownerColor(id)}" opacity="${on?1:0.25}" style="cursor:pointer" onclick="strengthHi('${id}')">${currentTeamName(id)}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Elo strength by owner across every season" style="max-width:${W}px;display:block">${grid.join('')}${marks.join('')}${lines}${labels}</svg>`;
+}
+function strengthHi(id){ _strHi = (_strHi===id) ? null : id; const el = document.getElementById("strengthWrap"); if(el) el.innerHTML = strengthChartHtml() + strengthChips(); }
+function strengthChips(){
+  const ids = allOwnerIdsSorted().filter(id=>id!=="rm2");
+  return `<div class="chart-toolbar" style="margin-top:8px">${ids.map(id=>`<button type="button" class="toggle-btn${_strHi===id?' active':''}" onclick="strengthHi('${id}')">${currentTeamName(id)}</button>`).join('')}</div>`;
+}
+function strengthSectionHtml(){
+  return `<div id="jump-strength" class="section-title" style="margin-top:28px">All-Time Strength <span class="sub">Elo rating after every regular-season week, all seasons</span></div>
+    <p style="margin:0 0 10px">Every owner starts at 100. Winning raises a rating, and beating a strong team raises it more; big margins count a little extra. A third of each rating is pulled back toward 100 between seasons. Click a name to follow one line.</p>
+    <div id="strengthWrap">${strengthChartHtml()}${strengthChips()}</div>`;
+}
 //@@ src/48-interactions-boot.js
 /* ============ INTERACTIONS ============ */
 
@@ -21098,6 +21147,7 @@ const AH_FEATURES = [
   {key:'charts',  icon:'chart',    title:'Charts',            blurb:'Season-long visuals: schedule luck, standings by week, power rankings, points for versus against, and a team radar. Compare teams at a glance.', years:true,  secs:[['jump-charts','Charts']]},
   {key:'scoring', icon:'standings',title:'Scoring & Luck',    blurb:'Where the points came from and how much was luck: expected wins, margins, primetime games, weekly highs and lows, and points left on the bench.', years:true,  secs:[['jump-scoringluck','Scoring & Luck']]},
   {key:'luck',    icon:'target',   title:'Luck',              blurb:'Who has been robbed and who has been gifted: career totals, the best and worst single seasons, and a running total week by week. Negative means bad luck.', years:false, secs:[['jump-luck','Luck']]},
+  {key:'strength', icon:'timeline', title:'All-Time Strength', blurb:'One Elo line per owner across every week of every season: who built a dynasty, who collapsed, and when the gap opened.', years:false, secs:[['jump-strength','All-Time Strength']]},
   {key:'swing',   icon:'timeline', title:'Schedule Swing',    blurb:'Wins gained or lost to the opponents you drew, measured against the average opponent each week. Separate from luck.', years:false, secs:[['jump-swing','Schedule Swing']]},
   {key:'beats',   icon:'target',   title:'Beats & Close Calls', blurb:'Tough beats (losing as the model\'s favorite) and the closest finishes of each week, season and all time.', years:false, secs:[['jump-toughbeats','Tough Beats'],['jump-closest','Closest Finishes']]},
   {key:'model',   icon:'chart',    title:'Model',             blurb:"The site's own projections: report card, this week's players and win probability, how each team compares with its projection, accuracy by position, and what an injury would cost.", years:false, secs:MODEL_SECS},
@@ -21123,7 +21173,7 @@ const AH_FEATURES = [
 // Hub tiles are shown under these headings (lab and finder stay hidden). Order here is the display order.
 const AH_GROUPS = [
   {name:'Scoring & Results', keys:['charts','scoring','boards','halves','injury','health']},
-  {name:'Luck & Schedule',   keys:['luck','swing','beats','luckgames','whatif','odds']},
+  {name:'Luck & Schedule',   keys:['luck','swing','strength','beats','luckgames','whatif','odds']},
   {name:'Players & Sources', keys:['war','pfinder','pointsfrom']},
   {name:'Draft & Waivers',   keys:['draft','slotcurve','waiver']},
   {name:'Projections',       keys:['model','proj','ros']}
@@ -21132,6 +21182,7 @@ const AH_GROUPS = [
   AH_FEATURES.sort((a,b)=>rank(a.key)-rank(b.key)); }
 
 const AH_ABOUT = {
+  strength:{text:"An Elo rating for every owner, updated after each regular-season game. Everyone starts at 100. A win over a strong team moves a rating more than a win over a weak one, and a blowout counts for a bit more than a one-point finish. Between seasons each rating slides a third of the way back to 100, so a hot finish carries over but does not last forever."},
   swing:{text:"Measures the opponents you drew, not your own scores. Each week your score is held against the average of the other eleven teams' scores, and Swing is your actual wins minus the wins you would have had against that average opponent. Positive means the schedule gave you wins."},
   beats:{text:"Tough Beats counts losses as the model's favorite, using the projected lineup and win probability from before each game. Closest Finishes lists the smallest margins by week, by season and all time."},
   model:{text:"The site's own projections. Each player is projected from a 60/40 mix of his last three games and his season, pulled toward his position's average, then adjusted for the opponent, usage, injuries, game script and the position's recent bias. Players add up to teams, and teams give win probability. The report card grades every week, and the other views show this week's projections, how each team compares with them, accuracy by position and what an injury would cost."},

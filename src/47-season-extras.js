@@ -268,3 +268,50 @@ Object.assign(MODEL_MOUNTS, {
   'jump-toughbeats': body=>{ body.innerHTML = toughBeatsHtml(); },
   'jump-closest': body=>{ body.innerHTML = closestHtml(); }
 });
+
+/* ---- All-time strength: one Elo line per owner across every regular-season week on record ---- */
+let _strHi = null;
+function strengthSeries(){
+  const ids = allOwnerIdsSorted().filter(id=>id!=="rm2");
+  const years = Object.keys(MATCHUPS).map(Number).sort((a,b)=>a-b).filter(y=>(MATCHUPS[y]||[]).some(w=>!w.playoff && w.g.some(g=>g[1]>0||g[3]>0)));
+  const pts = []; // {year, week, r:{id:rating}}
+  years.forEach(y=>{
+    const wks = MATCHUPS[y].filter(w=>!w.playoff && w.g.some(g=>g[1]>0||g[3]>0)).map(w=>w.w).sort((a,b)=>a-b);
+    wks.forEach(w=>pts.push({year:y, week:w, r:computeEloRatingsThrough(y,w)}));
+  });
+  return {ids, years, pts};
+}
+function strengthChartHtml(){
+  const S = strengthSeries(); if(S.pts.length<2) return '<p class="note">Not enough games yet.</p>';
+  const W = 1000, H = 420, L = 44, R = 150, T = 16, B = 30;
+  let lo = Infinity, hi = -Infinity;
+  S.pts.forEach(p=>S.ids.forEach(id=>{ const v = p.r[id]; if(v<lo) lo = v; if(v>hi) hi = v; }));
+  lo = Math.floor(lo/5)*5; hi = Math.ceil(hi/5)*5;
+  const X = i=>L + i*(W-L-R)/(S.pts.length-1), Y = v=>T + (hi-v)*(H-T-B)/(hi-lo);
+  const grid = []; for(let v=lo; v<=hi; v+=5) grid.push(`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===100?'#999':'#ddd'}" ${v===100?'stroke-dasharray="4 3"':''}/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="#666">${v}</text>`);
+  const marks = []; let prev = null;
+  S.pts.forEach((p,i)=>{ if(p.year!==prev){ marks.push(`<line x1="${X(i)}" x2="${X(i)}" y1="${T}" y2="${H-B}" stroke="#bbb" stroke-dasharray="2 3"/><text x="${X(i)+4}" y="${H-10}" font-size="12" fill="#444">${p.year}</text>`); prev = p.year; } });
+  const order = S.ids.slice().sort((a,b)=>S.pts[S.pts.length-1].r[b]-S.pts[S.pts.length-1].r[a]);
+  const lines = order.map(id=>{
+    const on = !_strHi || _strHi===id, d = S.pts.map((p,i)=>`${i?'L':'M'}${X(i).toFixed(1)} ${Y(p.r[id]).toFixed(1)}`).join('');
+    return `<path d="${d}" fill="none" stroke="${ownerColor(id)}" stroke-width="${_strHi===id?3.5:2}" opacity="${on?1:0.12}"/>`;
+  }).join('');
+  // End labels, nudged apart so neighbours stay readable.
+  let lastY = -99;
+  const labels = order.map(id=>{
+    let y = Y(S.pts[S.pts.length-1].r[id]); if(y-lastY<13) y = lastY+13; lastY = y;
+    const on = !_strHi || _strHi===id;
+    return `<text x="${W-R+6}" y="${y+4}" font-size="12" fill="${ownerColor(id)}" opacity="${on?1:0.25}" style="cursor:pointer" onclick="strengthHi('${id}')">${currentTeamName(id)}</text>`;
+  }).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Elo strength by owner across every season" style="max-width:${W}px;display:block">${grid.join('')}${marks.join('')}${lines}${labels}</svg>`;
+}
+function strengthHi(id){ _strHi = (_strHi===id) ? null : id; const el = document.getElementById("strengthWrap"); if(el) el.innerHTML = strengthChartHtml() + strengthChips(); }
+function strengthChips(){
+  const ids = allOwnerIdsSorted().filter(id=>id!=="rm2");
+  return `<div class="chart-toolbar" style="margin-top:8px">${ids.map(id=>`<button type="button" class="toggle-btn${_strHi===id?' active':''}" onclick="strengthHi('${id}')">${currentTeamName(id)}</button>`).join('')}</div>`;
+}
+function strengthSectionHtml(){
+  return `<div id="jump-strength" class="section-title" style="margin-top:28px">All-Time Strength <span class="sub">Elo rating after every regular-season week, all seasons</span></div>
+    <p style="margin:0 0 10px">Every owner starts at 100. Winning raises a rating, and beating a strong team raises it more; big margins count a little extra. A third of each rating is pulled back toward 100 between seasons. Click a name to follow one line.</p>
+    <div id="strengthWrap">${strengthChartHtml()}${strengthChips()}</div>`;
+}

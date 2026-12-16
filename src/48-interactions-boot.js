@@ -1369,6 +1369,7 @@ const AH_FEATURES = [
   {key:'charts',  icon:'chart',    title:'Charts',            blurb:'Season-long visuals: schedule luck, standings by week, power rankings, points for versus against, and a team radar. Compare teams at a glance.', years:true,  secs:[['jump-charts','Charts']]},
   {key:'scoring', icon:'standings',title:'Scoring & Luck',    blurb:'Where the points came from and how much was luck: expected wins, margins, primetime games, weekly highs and lows, and points left on the bench.', years:true,  secs:[['jump-scoringluck','Scoring & Luck']]},
   {key:'luck',    icon:'target',   title:'Luck',              blurb:'Who has been robbed and who has been gifted: career totals, the best and worst single seasons, and a running total week by week. Negative means bad luck.', years:false, secs:[['jump-luck','Luck']]},
+  {key:'strength', icon:'timeline', title:'All-Time Strength', blurb:'One Elo line per owner across every week of every season: who built a dynasty, who collapsed, and when the gap opened.', years:false, secs:[['jump-strength','All-Time Strength']]},
   {key:'swing',   icon:'timeline', title:'Schedule Swing',    blurb:'Wins gained or lost to the opponents you drew, measured against the average opponent each week. Separate from luck.', years:false, secs:[['jump-swing','Schedule Swing']]},
   {key:'beats',   icon:'target',   title:'Beats & Close Calls', blurb:'Tough beats (losing as the model\'s favorite) and the closest finishes of each week, season and all time.', years:false, secs:[['jump-toughbeats','Tough Beats'],['jump-closest','Closest Finishes']]},
   {key:'model',   icon:'chart',    title:'Model',             blurb:"The site's own projections: report card, this week's players and win probability, how each team compares with its projection, accuracy by position, and what an injury would cost.", years:false, secs:MODEL_SECS},
@@ -1394,7 +1395,7 @@ const AH_FEATURES = [
 // Hub tiles are shown under these headings (lab and finder stay hidden). Order here is the display order.
 const AH_GROUPS = [
   {name:'Scoring & Results', keys:['charts','scoring','boards','halves','injury','health']},
-  {name:'Luck & Schedule',   keys:['luck','swing','beats','luckgames','whatif','odds']},
+  {name:'Luck & Schedule',   keys:['luck','swing','strength','beats','luckgames','whatif','odds']},
   {name:'Players & Sources', keys:['war','pfinder','pointsfrom']},
   {name:'Draft & Waivers',   keys:['draft','slotcurve','waiver']},
   {name:'Projections',       keys:['model','proj','ros']}
@@ -1403,6 +1404,7 @@ const AH_GROUPS = [
   AH_FEATURES.sort((a,b)=>rank(a.key)-rank(b.key)); }
 
 const AH_ABOUT = {
+  strength:{text:"An Elo rating for every owner, updated after each regular-season game. Everyone starts at 100. A win over a strong team moves a rating more than a win over a weak one, and a blowout counts for a bit more than a one-point finish. Between seasons each rating slides a third of the way back to 100, so a hot finish carries over but does not last forever."},
   swing:{text:"Measures the opponents you drew, not your own scores. Each week your score is held against the average of the other eleven teams' scores, and Swing is your actual wins minus the wins you would have had against that average opponent. Positive means the schedule gave you wins."},
   beats:{text:"Tough Beats counts losses as the model's favorite, using the projected lineup and win probability from before each game. Closest Finishes lists the smallest margins by week, by season and all time."},
   model:{text:"The site's own projections. Each player is projected from a 60/40 mix of his last three games and his season, pulled toward his position's average, then adjusted for the opponent, usage, injuries, game script and the position's recent bias. Players add up to teams, and teams give win probability. The report card grades every week, and the other views show this week's projections, how each team compares with them, accuracy by position and what an injury would cost."},
