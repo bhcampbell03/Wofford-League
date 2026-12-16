@@ -27,7 +27,7 @@ if(typeof MATCHUPS==="undefined"){
 // They replace those seasons' box scores here, and then face the same check as everything else.
 const LINEUP_MIN_MATCH = 0.7, LINEUP_DROPPED = [], LINEUP_RESTORED = [];
 (function(){ try{ if(typeof HISTORY_LINEUPS==="undefined") return;
-  Object.keys(HISTORY_LINEUPS).forEach(y=>{ if(HISTORY_LINEUPS[y] && Object.keys(HISTORY_LINEUPS[y]).length){ PLAYER_SCORES[y] = HISTORY_LINEUPS[y]; LINEUP_RESTORED.push(+y); } });
+  Object.keys(HISTORY_LINEUPS).forEach(y=>{ if(HISTORY_LINEUPS[y] && Object.keys(HISTORY_LINEUPS[y]).length){ PLAYER_SCORES[y] = HISTORY_LINEUPS[y]; LINEUP_RESTORED.push(+y); Object.values(HISTORY_LINEUPS[y]).forEach(w=>Object.values(w).forEach(t=>t.forEach(p=>{ if(p.i==null && p.id!=null) p.i = p.id; }))); } });
 }catch(e){ console.warn("history lineups skipped", e); } })();
 (function(){ try{
   Object.keys(PLAYER_SCORES).forEach(y=>{ let ok = 0, n = 0;

@@ -146,7 +146,7 @@ const RC_CSS = `<style>
 </style>`;
 let _rcTests = null;
 function rcModelTests(year){
-  const k = (nflm()?nflm().through:0)+':'+Object.keys(MATCHUPS[year]||[]).length; if(_rcTests && _rcTests.k===k) return _rcTests.v;
+  const k = nflKey()+':'+Object.keys(MATCHUPS[year]||[]).length; if(_rcTests && _rcTests.k===k) return _rcTests.v;
   const v = projLineupSdTest(year); _rcTests = {k, v}; return v;
 }
 function rcTestsHtml(year){
@@ -164,6 +164,17 @@ function rcVerdictTail(right, n){
   const p = right/n, se = Math.sqrt(0.25/n), z = (p-0.5)/se;
   return Math.abs(z)<1.96 ? (p>0.5 ? 'That is above a coin flip, but within what luck alone would produce over this many games.' : 'That is at or below a coin flip, within what luck alone would produce over this many games.')
     : (z>0 ? 'That is better than a coin flip by more than luck would explain.' : 'That is worse than a coin flip by more than luck would explain.');
+}
+function rcAllSeasons(){
+  const cv = (typeof MODEL_PARAMS!=='undefined' && MODEL_PARAMS && MODEL_PARAMS.cv) || null; if(!cv || !cv.seasons) return '';
+  const ys = Object.keys(cv.seasons).sort(), A = cv.all, w = cv.win || {k:null,w:null}, pc = x=>Math.round(x*100)+'%';
+  const note = w.k===0 ? 'In the win model, the projected gap between two teams currently gets no weight beyond their season-average scores: over these games it added nothing the averages did not already hold.'
+    : w.k!=null ? `The win model weighs the projected gap at ${w.k.toFixed(2)} and the season-average gap at ${(w.w||0).toFixed(2)}.` : '';
+  return `<h3 class="rc-h">All seasons, tested on games the fit never saw</h3>
+    <p class="rc-sub" style="margin-bottom:6px">Each season is predicted by weights fit on the other four. ${note} Fit ${MODEL_PARAMS.fit}; the player model's held-out miss is ${cv.players.stack.toFixed(2)} per starter against ${cv.players.chain.toFixed(2)} for the hand-built version${cv.players.used?' (the fitted one is in use)':' (the hand-built one is in use)'}.</p>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Season</th><th class="num-cell">Games</th><th class="num-cell">Model picks</th><th class="num-cell">Higher season average picks</th><th class="num-cell">Team miss</th><th class="num-cell">Brier</th></tr></thead><tbody>
+    ${ys.map(y=>{ const v = cv.seasons[y]; return `<tr><td>${y}</td><td class="num-cell">${v.n}</td><td class="num-cell">${v.right} (${pc(v.right/v.n)})</td><td class="num-cell">${v.naive} (${pc(v.naive/v.n)})</td><td class="num-cell">${v.miss.toFixed(1)}</td><td class="num-cell">${v.brier.toFixed(3)}</td></tr>`; }).join('')}
+    <tr style="font-weight:700"><td>All</td><td class="num-cell">${A.n}</td><td class="num-cell">${A.right} (${pc(A.right/A.n)})</td><td class="num-cell">${A.naive} (${pc(A.naive/A.n)})</td><td class="num-cell">${A.miss.toFixed(1)}</td><td class="num-cell">${A.brier.toFixed(3)}</td></tr></tbody></table></div>`;
 }
 function rcRuler(right, n){
   const p = right/n, se = Math.sqrt(p*(1-p)/n), lo = Math.max(0.3, p-1.96*se), hi = Math.min(0.8, p+1.96*se), x = v=>((v-0.3)/0.5*100).toFixed(1)+'%';
@@ -195,6 +206,7 @@ function reportCardHtml(year, W){
       <div><b>${fm1(allMiss)}</b><span>average team-score miss, weeks 3&ndash;${W}. The floor is about ${fm1(floor)}</span></div>
       <div><b>${totBr.toFixed(3)}</b><span>Brier score. A coin flip scores 0.250; lower is better</span></div>
       <div><b>${(projAblation(year)||{full:null}).full==null?'&mdash;':projAblation(year).full.toFixed(2)}</b><span>average miss per starter, in points</span></div></div>
+    ${rcAllSeasons()}
     <h3 class="rc-h">Week ${W}, game by game</h3>
     <div>${games}</div>
     <p class="rc-key">Bar = points scored. Black tick = projected score. Graded on the best lineup available before the week, not the lineup actually started.</p>

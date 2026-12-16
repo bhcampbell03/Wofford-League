@@ -6,6 +6,7 @@
 // points; recentWeight (the 60/40 split you asked for) is never touched; grids are small, so a handful of weeks cannot swing it far.
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { loadEngine } from './engine_node.mjs';
+import { extractRows, fitStack, loso, fitWin, brier } from './fit_model.mjs';
 
 const E = loadEngine('.'), run = E.run;
 const year = Number(process.argv[2]) || run('Math.max(...Object.keys(MATCHUPS).map(Number))');
@@ -48,6 +49,40 @@ const fin = miss();
 console.log(`End: miss ${fin.miss.toFixed(4)}; flips: ${flips.join('; ') || 'none'}`);
 if (changes.length || flips.length) log.push({ d: fmtDate(today), c: [...changes, ...flips].join('; '), e: `Starter miss ${start.miss.toFixed(2)} to ${fin.miss.toFixed(2)} (${start.n} starters)` });
 const params = {}; Object.keys(GRID).forEach(k => { params[k] = get(k); });
-const out = { fit: today, through: run('nflm().through'), n: fin.n, miss: +fin.miss.toFixed(4), params, off: [...off], log: log.slice(-12) };
+
+// ---- the fitted stack: one weight per layer and position, checked by holding out a season at a time ----
+let stack = null, cv = null;
+{
+  const rows = extractRows(run), years = [...new Set(rows.map(r => r[0]))];
+  const res = loso(rows, [30, 100, 300, 1000, 3000]);
+  const best = Object.keys(res).reduce((a, k) => (res[k].stack < res[a].stack ? k : a), Object.keys(res)[0]), lam = +best, r = res[best];
+  console.log(`Stack: ${rows.length} player-weeks over ${years.length} seasons; held-out miss ${r.stack.toFixed(4)} vs hand-built chain ${r.chain.toFixed(4)} (lambda ${lam}, ${r.n} starters)`);
+  const use = years.length >= 3 && r.n >= 500 && r.stack < r.chain - 0.01;
+  console.log(use ? 'Stack beats the chain out of sample: using it.' : 'Stack does not clearly beat the chain: keeping the chain.');
+  const final = fitStack(rows, lam);
+  // same-team correlation, then honest per-season games (the stack for season Y is fit on the other seasons)
+  run(`PROJ_CFG.stack=${JSON.stringify(use ? final : null)}`); clear();
+  const rhoRes = JSON.parse(run(`JSON.stringify(Object.keys(PLAYER_SCORES).map(Number).map(y=>projSameTeamRho(y,4)))`));
+  const rn = rhoRes.reduce((a, x) => a + x.n, 0), rho = rn ? Math.max(0, Math.min(0.3, rhoRes.reduce((a, x) => a + x.rho * x.n, 0) / rn * (rn / (rn + 150)))) : 0.12;
+  console.log(`Same-team correlation ${rho.toFixed(3)} (${rn} pairs)`); run(`PROJ_CFG.rho=${rho}`);
+  const games = {};
+  for (const y of years) {
+    const st = use ? fitStack(rows.filter(x => x[0] !== y), lam) : null;
+    run(`PROJ_CFG.stack=${JSON.stringify(st)}`); clear();
+    games[y] = JSON.parse(run(`JSON.stringify(projGameFeatures(${y},4))`));
+  }
+  const all = years.flatMap(y => games[y]), seasons = {}; let R = 0, N = 0, B = 0, M = 0, NR = 0;
+  for (const y of years) {
+    const test = games[y]; if (!test.length) continue;
+    const m = fitWin(all.filter(x => x.y !== y)), b = brier(test, m), miss = test.reduce((a, x) => a + x.miss, 0) / test.length, naive = test.filter(x => (x.ppg > 0) === (x.win === 1)).length;
+    seasons[y] = { n: b.n, right: b.right, brier: +b.brier.toFixed(4), miss: +miss.toFixed(2), naive }; R += b.right; N += b.n; B += b.brier * b.n; M += miss * b.n; NR += naive;
+  }
+  const win = all.length >= 150 ? fitWin(all) : null;
+  console.log(`Held-out games: ${R}/${N} (${(100 * R / N).toFixed(1)}%), Brier ${(B / N).toFixed(4)}, naive ${NR}/${N}; win fit ${JSON.stringify(win)}`);
+  stack = use ? final : null;
+  cv = { lambda: lam, players: { stack: +r.stack.toFixed(3), chain: +r.chain.toFixed(3), n: r.n, used: use }, rho: +rho.toFixed(3), seasons, all: { n: N, right: R, brier: +(B / N).toFixed(4), miss: +(M / N).toFixed(2), naive: NR }, win };
+  run(`PROJ_CFG.stack=${JSON.stringify(stack)}; PROJ_CFG.winK=${win ? win.k : null}; PROJ_CFG.winW=${win ? win.w : 0}`);
+}
+const out = { fit: today, through: run('nflm().through'), n: fin.n, miss: +fin.miss.toFixed(4), params: { ...params, rho: run('PROJ_CFG.rho') }, off: [...off], stack, win: cv.win, cv, log: log.slice(-12) };
 writeFileSync('model_params.js', "// Written by tools/refit_model.mjs every week: the model's tuned weights and which inputs are on.\nconst MODEL_PARAMS = " + JSON.stringify(out) + ';\n');
 console.log('wrote model_params.js');
