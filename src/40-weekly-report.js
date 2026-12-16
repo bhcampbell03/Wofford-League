@@ -963,11 +963,23 @@ function trophyShapeSvg(shape, color, uid){
 // single glass shelf holding every trophy at a common baseline regardless of
 // type (three division titles is three shields, not a number next to one
 // icon). Newest first; ties broken by type so same-year trophies group.
+// One trophy per award type. An award won more than once stands as a single trophy marked "2x" with every year listed.
+const TROPHY_ORDER = ['perfect','league','title','mvp','pmvp','moty','cup','scoring','opoyQB','opoyRB','opoyWR','opoyTE','roty','all1','division','runner','all2','comeback','breakout','kicker','dst','heist','waiver','all3','besttrade','worsttrade','worst'];
+function trophyGroups(all){
+  const by = {}; all.forEach(r=>{ (by[r.type.key] = by[r.type.key] || {type:r.type, rows:[]}).rows.push(r); });
+  const rk = k=>{ const i = TROPHY_ORDER.indexOf(k); return i<0 ? 99 : i; };
+  return Object.values(by).map(g=>({...g, rows:g.rows.slice().sort((a,b)=>b.year-a.year)})).sort((a,b)=>rk(a.type.key)-rk(b.type.key) || b.rows.length-a.rows.length || b.rows[0].year-a.rows[0].year);
+}
+function trophyItemsHtml(all, uid){
+  const groups = trophyGroups(all);
+  return groups.map((g,i)=>{ const n = g.rows.length, tip = g.type.label+' · '+g.rows.map(r=>r.year+(r.detail?' ('+r.detail+')':'')).join(', ');
+    return `<div class="trophy-item" title="${tip.replace(/"/g,'&quot;')}"><div class="trophy-icon-box">${trophyShapeSvg(g.type.shape, g.type.color, uid+'-'+i)}</div>
+      <div class="trophy-plaque" style="border-top:2px solid ${g.type.color}"><div class="trophy-year" style="color:#FFF1C9">${n>1?n+'x':g.rows[0].year}</div><div class="trophy-type">${g.type.label}</div>${n>1?`<div class="trophy-years">${g.rows.map(r=>r.year).join(' &middot; ')}</div>`:''}</div></div>`; }).join('');
+}
 const TROPHY_RULES = {league:'Won the league championship game.', cup:"Won the Commissioner's Cup.", division:'Finished first in the division.', scoring:'Scored the most points in the regular season.', runner:'Lost the championship game.', worst:'Finished last in the regular season.', besttrade:'Made the best trade on record, by net PAR received.', worsttrade:'Made the worst trade on record, by net PAR given up.', perfect:'Won every game of the regular season.', moty:'Highest season grade in the league (Franchise Grades).'};
 function trophyLegendHtml(all){
   if(!all.length) return '';
-  const by = {}; all.forEach(r=>{ (by[r.type.key] = by[r.type.key] || {type:r.type, rows:[]}).rows.push(r); });
-  return `<div class="trophy-legend">${Object.values(by).map(g=>`<div class="tl-row"><span class="tl-dot" style="background:${g.type.color}"></span><div><b>${g.type.label}</b> <span class="note">${TROPHY_RULES[g.type.key]||''}</span><div class="note" style="font-size:12px">${g.rows.map(r=>`${r.year}${r.detail?' ('+r.detail+')':''}`).join(' &middot; ')}</div></div></div>`).join('')}</div>`;
+  return `<div class="trophy-legend">${trophyGroups(all).map(g=>`<div class="tl-row"><span class="tl-dot" style="background:${g.type.color}"></span><div><b>${g.type.label}</b> <span class="note">${TROPHY_RULES[g.type.key]||''}</span><div class="note" style="font-size:12px">${g.rows.map(r=>`${r.year}${r.detail?' ('+r.detail+')':''}`).join(' &middot; ')}</div></div></div>`).join('')}</div>`;
 }
 function renderTrophyCaseHtml(id){
   const all = TROPHY_TYPES.flatMap(t=>t.getAll().filter(r=>r.owner===id).map(r=>({...r, type:t})))
@@ -983,15 +995,7 @@ function renderTrophyCaseHtml(id){
           <div class="trophy-empty">Empty -- no hardware yet</div>
         ` : `
           <div class="trophy-row">
-            ${all.map((r,i)=>`
-              <div class="trophy-item" title="${r.type.label}${r.detail?' · '+r.detail:''}">
-                <div class="trophy-icon-box">${trophyShapeSvg(r.type.shape, r.type.color, id+'-'+i)}</div>
-                <div class="trophy-plaque" style="border-top:2px solid ${r.type.color}">
-                  <div class="trophy-year" style="color:#FFF1C9">${r.year}</div>
-                  <div class="trophy-type">${r.type.label}</div>
-                </div>
-              </div>
-            `).join("")}
+            ${trophyItemsHtml(all, id)}
           </div>
         `}
         <div class="trophy-shelf-floor"></div>

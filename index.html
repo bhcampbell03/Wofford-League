@@ -978,7 +978,7 @@ if(typeof MATCHUPS==="undefined"){
      a brass nameplate, a glass shelf with a diagonal sheen, and a soft
      ground shadow under each trophy so the row reads as hardware sitting
      on a shelf rather than icons in a list. */
-  .trophy-cabinet{position:relative;margin:10px auto 0;padding:28px 22px 22px;border-radius:14px;width:fit-content;min-width:min(100%,250px);max-width:min(100%,520px);box-sizing:border-box;
+  .trophy-cabinet{position:relative;margin:10px auto 0;padding:28px 22px 22px;border-radius:14px;width:fit-content;min-width:min(100%,250px);max-width:min(100%,940px);box-sizing:border-box;
     background:linear-gradient(160deg,#5A3A22,#3B2415 55%,#2A1B10);
     box-shadow:0 10px 26px rgba(0,0,0,0.35), inset 0 0 0 2px #1E130A;}
   .trophy-cabinet::before{content:"";position:absolute;inset:8px;border-radius:9px;
@@ -998,7 +998,8 @@ if(typeof MATCHUPS==="undefined"){
   .trophy-shelf-floor{position:absolute;left:10px;right:10px;bottom:10px;height:10px;border-radius:50%;
     background:radial-gradient(ellipse at center,rgba(0,0,0,0.38),rgba(0,0,0,0) 75%);pointer-events:none;}
   .trophy-row{position:relative;z-index:1;display:flex;gap:18px;flex-wrap:wrap;align-items:flex-end;justify-content:center;}
-  .trophy-item{text-align:center;width:64px;}
+  .trophy-item{text-align:center;width:78px;}
+  .trophy-item .trophy-years{font-size:9px;line-height:1.25;color:#FFF1C9;margin-top:3px;opacity:.9}
   .trophy-item .trophy-icon-box{height:58px;display:flex;align-items:flex-end;justify-content:center;filter:drop-shadow(0 3px 2px rgba(0,0,0,0.45));}
   /* The engraved plate each trophy stands on -- a small inset wood/brass tag
      fixed to the shelf surface, so the year and title read as text set into
@@ -1008,7 +1009,7 @@ if(typeof MATCHUPS==="undefined"){
     box-shadow:inset 0 1px 1px rgba(255,255,255,0.3), inset 0 -2px 3px rgba(0,0,0,0.4), 0 2px 3px rgba(0,0,0,0.3);}
   .trophy-item .trophy-year{font-family:var(--font-display);font-size:11px;font-weight:800;}
   .trophy-item .trophy-type{font-size:9px;line-height:1.2;color:#EFDFBB;margin-top:1px;}
-  .trophy-legend{max-width:520px;margin:12px auto 0;display:grid;gap:8px}.trophy-legend .tl-row{display:flex;gap:10px;align-items:flex-start;font-size:13px}.trophy-legend .tl-dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:5px}
+  .trophy-legend{max-width:min(100%,760px);margin:12px auto 0;display:grid;gap:8px}.trophy-legend .tl-row{display:flex;gap:10px;align-items:flex-start;font-size:13px}.trophy-legend .tl-dot{flex:none;width:10px;height:10px;border-radius:50%;margin-top:5px}
   /* Player awards and player pages */
   .pl-link{color:inherit;font-weight:700;cursor:pointer;border-bottom:1px dotted var(--gold-deep)}.pl-link:hover{color:var(--gold-deep)}
   .pa-top{display:flex;gap:18px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:6px}.pa-pills{display:flex;gap:6px;flex-wrap:wrap}
@@ -15002,11 +15003,23 @@ function trophyShapeSvg(shape, color, uid){
 // single glass shelf holding every trophy at a common baseline regardless of
 // type (three division titles is three shields, not a number next to one
 // icon). Newest first; ties broken by type so same-year trophies group.
+// One trophy per award type. An award won more than once stands as a single trophy marked "2x" with every year listed.
+const TROPHY_ORDER = ['perfect','league','title','mvp','pmvp','moty','cup','scoring','opoyQB','opoyRB','opoyWR','opoyTE','roty','all1','division','runner','all2','comeback','breakout','kicker','dst','heist','waiver','all3','besttrade','worsttrade','worst'];
+function trophyGroups(all){
+  const by = {}; all.forEach(r=>{ (by[r.type.key] = by[r.type.key] || {type:r.type, rows:[]}).rows.push(r); });
+  const rk = k=>{ const i = TROPHY_ORDER.indexOf(k); return i<0 ? 99 : i; };
+  return Object.values(by).map(g=>({...g, rows:g.rows.slice().sort((a,b)=>b.year-a.year)})).sort((a,b)=>rk(a.type.key)-rk(b.type.key) || b.rows.length-a.rows.length || b.rows[0].year-a.rows[0].year);
+}
+function trophyItemsHtml(all, uid){
+  const groups = trophyGroups(all);
+  return groups.map((g,i)=>{ const n = g.rows.length, tip = g.type.label+' · '+g.rows.map(r=>r.year+(r.detail?' ('+r.detail+')':'')).join(', ');
+    return `<div class="trophy-item" title="${tip.replace(/"/g,'&quot;')}"><div class="trophy-icon-box">${trophyShapeSvg(g.type.shape, g.type.color, uid+'-'+i)}</div>
+      <div class="trophy-plaque" style="border-top:2px solid ${g.type.color}"><div class="trophy-year" style="color:#FFF1C9">${n>1?n+'x':g.rows[0].year}</div><div class="trophy-type">${g.type.label}</div>${n>1?`<div class="trophy-years">${g.rows.map(r=>r.year).join(' &middot; ')}</div>`:''}</div></div>`; }).join('');
+}
 const TROPHY_RULES = {league:'Won the league championship game.', cup:"Won the Commissioner's Cup.", division:'Finished first in the division.', scoring:'Scored the most points in the regular season.', runner:'Lost the championship game.', worst:'Finished last in the regular season.', besttrade:'Made the best trade on record, by net PAR received.', worsttrade:'Made the worst trade on record, by net PAR given up.', perfect:'Won every game of the regular season.', moty:'Highest season grade in the league (Franchise Grades).'};
 function trophyLegendHtml(all){
   if(!all.length) return '';
-  const by = {}; all.forEach(r=>{ (by[r.type.key] = by[r.type.key] || {type:r.type, rows:[]}).rows.push(r); });
-  return `<div class="trophy-legend">${Object.values(by).map(g=>`<div class="tl-row"><span class="tl-dot" style="background:${g.type.color}"></span><div><b>${g.type.label}</b> <span class="note">${TROPHY_RULES[g.type.key]||''}</span><div class="note" style="font-size:12px">${g.rows.map(r=>`${r.year}${r.detail?' ('+r.detail+')':''}`).join(' &middot; ')}</div></div></div>`).join('')}</div>`;
+  return `<div class="trophy-legend">${trophyGroups(all).map(g=>`<div class="tl-row"><span class="tl-dot" style="background:${g.type.color}"></span><div><b>${g.type.label}</b> <span class="note">${TROPHY_RULES[g.type.key]||''}</span><div class="note" style="font-size:12px">${g.rows.map(r=>`${r.year}${r.detail?' ('+r.detail+')':''}`).join(' &middot; ')}</div></div></div>`).join('')}</div>`;
 }
 function renderTrophyCaseHtml(id){
   const all = TROPHY_TYPES.flatMap(t=>t.getAll().filter(r=>r.owner===id).map(r=>({...r, type:t})))
@@ -15022,15 +15035,7 @@ function renderTrophyCaseHtml(id){
           <div class="trophy-empty">Empty -- no hardware yet</div>
         ` : `
           <div class="trophy-row">
-            ${all.map((r,i)=>`
-              <div class="trophy-item" title="${r.type.label}${r.detail?' · '+r.detail:''}">
-                <div class="trophy-icon-box">${trophyShapeSvg(r.type.shape, r.type.color, id+'-'+i)}</div>
-                <div class="trophy-plaque" style="border-top:2px solid ${r.type.color}">
-                  <div class="trophy-year" style="color:#FFF1C9">${r.year}</div>
-                  <div class="trophy-type">${r.type.label}</div>
-                </div>
-              </div>
-            `).join("")}
+            ${trophyItemsHtml(all, id)}
           </div>
         `}
         <div class="trophy-shelf-floor"></div>
@@ -22890,7 +22895,7 @@ function playerPageHtml(pl){
   const stat = (v,l)=>`<div class="pl-stat"><div class="pl-v">${v}</div><div class="pl-l">${l}</div></div>`;
   const head = `<div class="card pl-head"><div><div class="pl-name">${name} <span class="aw-pos" style="font-size:13px">${pos}</span></div><div class="note">${seasons[0].y===seasons[seasons.length-1].y?seasons[0].y:seasons[0].y+'&ndash;'+seasons[seasons.length-1].y} &middot; ${[...new Set(seasons.flatMap(r=>r.owners))].map(currentTeamName).join(', ')||'never started'}</div><div class="note" style="margin-top:6px;max-width:520px">${status}</div></div>
     <div class="pl-stats">${stat(tot.pts.toFixed(0),'Points rostered')}${stat(tot.st.toFixed(0),'Started points')}${stat(tot.g,'Games')}${stat(bestG.pts.toFixed(1),'Best week')}${stat(honors.length,'Honors')}</div></div>`;
-  const cab = `<div class="section-title minor" style="margin-top:22px">Trophy Case</div>${honors.length?`<div class="trophy-cabinet"><div class="trophy-nameplate">${name} &middot; Trophy Case</div><div class="trophy-shelf"><div class="trophy-row">${honors.map((r,i)=>`<div class="trophy-item" title="${r.type.label}${r.detail?' · '+r.detail:''}"><div class="trophy-icon-box">${trophyShapeSvg(r.type.shape,r.type.color,'pl'+i)}</div><div class="trophy-plaque" style="border-top:2px solid ${r.type.color}"><div class="trophy-year" style="color:#FFF1C9">${r.year}</div><div class="trophy-type">${r.type.label}</div></div></div>`).join('')}</div><div class="trophy-shelf-floor"></div></div></div>${trophyLegendHtml(honors)}`:'<p class="note">No player awards or All-League selections yet.</p>'}`;
+  const cab = `<div class="section-title minor" style="margin-top:22px">Trophy Case</div>${honors.length?`<div class="trophy-cabinet"><div class="trophy-nameplate">${name} &middot; Trophy Case</div><div class="trophy-shelf"><div class="trophy-row">${trophyItemsHtml(honors,'pl')}</div><div class="trophy-shelf-floor"></div></div></div>${trophyLegendHtml(honors)}`:'<p class="note">No player awards or All-League selections yet.</p>'}`;
   const hist = HOF_WAR_SEASONS(hof);
   const table = `<div class="section-title minor" style="margin-top:22px">Seasons</div><div class="table-wrap"><table class="table-compact"><thead><tr><th>Year</th><th>Started for</th><th class="num-cell">Games</th><th class="num-cell">Points</th><th class="num-cell">Per game</th><th class="num-cell">${pos} rank</th><th class="num-cell">WAR</th><th class="num-cell">Best week</th></tr></thead><tbody>${seasons.slice().reverse().map(r=>`<tr><td>${r.y}${r.y===live?'*':''}</td><td>${r.owners.length?r.owners.map(o=>`${currentTeamName(o)} <span class="note">${r.teams[o].toFixed(0)}</span>`).join(', '):'<span class="note">bench only</span>'}</td><td class="num-cell">${r.g}</td><td class="num-cell">${r.pts.toFixed(1)}</td><td class="num-cell">${(r.pts/r.g).toFixed(1)}</td><td class="num-cell">${r.rank||'&mdash;'}</td><td class="num-cell">${hist[r.y]!=null?hist[r.y].toFixed(1):'&mdash;'}</td><td class="num-cell">${r.best.pts.toFixed(1)} <span class="note">wk ${r.best.w}</span></td></tr>`).join('')}</tbody></table></div>`;
   const max = Math.max(...seasons.flatMap(r=>r.weeks.map(x=>x.pts)), 1);
