@@ -35,6 +35,10 @@ function paAwardsFor(y){
       if(was && (!q || q.rank>24 || q.g<8)) back.push({p, was}); });
     back.sort((a,b)=>b.p.pts-a.p.pts); if(back[0]) add('comeback', back[0].p, `${back[0].p.pos}${back[0].p.rank} this year after ${back[0].was.pos}${back[0].was.rank} in ${back[0].was.yr} and a lost ${y-1}`);
   }
+  // offensive player of the year at each skill position
+  ['QB','RB','WR','TE'].forEach(pos=>{ const t = (P.pos[pos]||[])[0]; if(t) add('opoy'+pos, t, `${t.pts.toFixed(0)} points, ${t.ppg.toFixed(1)} a game`); });
+  // playoff MVP: the top starter on the champion's lineup across its title run
+  const pm = paPlayoffMvp(y); if(pm) out.push({key:'pmvp', p:{name:pm.name,pos:pm.pos,st:{}}, detail:`${pm.pts.toFixed(1)} points in ${pm.g} playoff game${pm.g===1?'':'s'}`, owner:pm.owner});
   // waiver find
   try{ const w = waiverValues().filter(r=>r.year===y).sort((a,b)=>b.st-a.st)[0]; if(w){ const key = Object.keys(P.by).find(k=>_paNorm(P.by[k].name,P.by[k].pos).split('|')[0]===_exNorm(w.name)); const p = key ? P.by[key] : {name:w.name,pos:'',st:{}}; out.push({key:'waiver', p, detail:`${w.st.toFixed(0)} started points after the claim in week ${w.week}`, owner:currentTeamName(w.owner)}); } }catch(e){}
   // draft heist
@@ -44,6 +48,15 @@ function paAwardsFor(y){
   // rookie of the year: no NFL game in any earlier season on file
   const roty = paRoty(y); if(roty==='wait') out.push({key:'roty', wait:true}); else if(roty) add('roty', roty.p, `${roty.p.pts.toFixed(0)} points, ${roty.p.pos}${roty.p.rank}`);
   return out;
+}
+function paPlayoffMvp(y){
+  const po = (MATCHUPS[y]||[]).filter(w=>w.playoff && !w.live); let champ = null;
+  po.forEach(w=>(w.g||[]).forEach(g=>{ if(g[4]) champ = g[1]>g[3] ? g[0] : g[2]; })); if(!champ) return null;
+  const tot = {};
+  po.forEach(w=>{ const rows = (PLAYER_SCORES[y]||{})[w.w] && PLAYER_SCORES[y][w.w][champ]; if(!rows || !(w.g||[]).some(g=>g[0]===champ||g[2]===champ)) return;
+    rows.forEach(r=>{ if(r.bench || r.slotId===21 || r.pts==null || r.pos==='K' || r.pos==='D/ST') return; const t = tot[r.name+'|'+r.pos] = tot[r.name+'|'+r.pos] || {name:r.name,pos:r.pos,pts:0,g:0}; t.pts += r.pts; t.g++; }); });
+  const top = Object.values(tot).sort((a,b)=>b.pts-a.pts)[0]; if(!top) return null;
+  const o = ownerForTeam(y,champ); return Object.assign(top, {owner:o?currentTeamName(o):champ});
 }
 function paRoty(y){
   const earlier = Object.keys(typeof NFL_HIST!=='undefined' ? NFL_HIST : {}).map(Number).filter(x=>x<y);
@@ -58,6 +71,11 @@ const PA_DEFS = [
   ['mvp','Fantasy MVP','The Player of the Year: regular-season WAR and points, each against the season\'s best.'],
   ['roty','Rookie of the Year','The top scorer who had played no NFL game in an earlier season on file. 2022 has no earlier season to check, so it is blank.'],
   ['scoring','Scoring Champion','Most regular-season points of any player, kickers and defenses excluded.'],
+  ['opoyQB','OPOY: Quarterback','The top-scoring quarterback of the regular season.'],
+  ['opoyRB','OPOY: Running Back','The top-scoring running back of the regular season.'],
+  ['opoyWR','OPOY: Wide Receiver','The top-scoring wide receiver of the regular season.'],
+  ['opoyTE','OPOY: Tight End','The top-scoring tight end of the regular season.'],
+  ['pmvp','Playoff MVP','The top-scoring starter in the champion\'s lineup across its playoff games.'],
   ['breakout','Breakout Player','The biggest jump in points per game over the season before (12 or more a game, 8 or more games played).'],
   ['comeback','Comeback Player','Back among the top at his position after a down year, having been there two or more seasons earlier.'],
   ['waiver','Best Waiver Find','The claim that produced the most started points after the add.'],
@@ -69,15 +87,15 @@ function playerAwardsHtml(){
   const cell = (y,key)=>{ const a = (data[y]||[]).find(x=>x.key===key); if(!a) return '<td class="note">&mdash;</td>'; if(a.wait) return '<td class="note">Loading&hellip;</td>';
     return `<td><span class="team-name">${a.p.name}</span> <span class="aw-pos">${a.p.pos||''}</span><div class="note" style="font-size:11px">${a.detail}${a.owner?` &middot; ${a.owner}`:''}</div></td>`; };
   const head = `<thead><tr><th>Award</th>${years.map(y=>`<th>${y}${y===live?'*':''}</th>`).join('')}</tr></thead>`;
-  const body = PA_DEFS.map(([k,l,tip])=>`<tr><td data-tip="${tip.replace(/"/g,'&quot;')}"><b>${l}</b> <span class="aw-i">&#9432;</span></td>${years.map(y=>cell(y,k)).join('')}</tr>`).join('');
+  const body = PA_DEFS.map(([k,l,tip])=>`<tr><td data-tip="${tip.replace(/"/g,'&quot;')}">${k==='mvp'?`<span style="display:inline-block;vertical-align:middle;margin-right:6px">${trophyShapeSvg('laurel','#238A5B','pamvp')}</span>`:''}<b>${l}</b> <span class="aw-i">&#9432;</span></td>${years.map(y=>cell(y,k)).join('')}</tr>`).join('');
   // position champions
-  const pc = y=>{ const P = paPlayers(y); return ['QB','RB','WR','TE','K','D/ST'].map(pos=>{ const t = (P.pos[pos]||[])[0]; return t ? `<div style="font-size:12px"><b>${pos}</b> ${t.name} <span class="note">${t.pts.toFixed(0)}</span></div>` : ''; }).join(''); };
+  const pc = y=>{ const P = paPlayers(y); return ['K','D/ST'].map(pos=>{ const t = (P.pos[pos]||[])[0]; return t ? `<div style="font-size:12px"><b>${pos}</b> ${t.name} <span class="note">${t.pts.toFixed(0)}</span></div>` : ''; }).join(''); };
   // most decorated
   const tally = {}; years.forEach(y=>(data[y]||[]).forEach(a=>{ if(!a.p||a.wait) return; const k = a.p.name; (tally[k] = tally[k]||[]).push(`${y} ${PA_DEFS.find(d=>d[0]===a.key)[1]}`); }));
   const multi = Object.keys(tally).filter(k=>tally[k].length>=2).sort((a,b)=>tally[b].length-tally[a].length);
   return `<p class="note" style="max-width:820px;margin-bottom:10px">Individual honors for every season on file, built from the weekly lineups. Regular season only. Hover the award names for the rule. ${live?`* ${live} is still being played, so its column shows the leaders so far.`:''}</p>
     <div class="table-wrap"><table class="table-compact">${head}<tbody>${body}
-    <tr><td><b>Position Champions</b> <span class="aw-i">&#9432;</span></td>${years.map(y=>`<td>${pc(y)}</td>`).join('')}</tr></tbody></table></div>
+    <tr><td><b>Kicker and Defense</b> <span class="aw-i">&#9432;</span></td>${years.map(y=>`<td>${pc(y)}</td>`).join('')}</tr></tbody></table></div>
     ${multi.length?`<div class="section-title minor" style="margin-top:18px">Most decorated</div><div class="card" style="padding:10px 14px">${multi.map(k=>`<div style="font-size:13px"><b>${k}</b> <span class="note">${tally[k].join(', ')}</span></div>`).join('')}</div>`:''}`;
 }
 function paAfterRender(){

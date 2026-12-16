@@ -792,16 +792,6 @@ function tradeExtremeTrophy(best){
 }
 function bestTradeTrophies(){ return tradeExtremeTrophy(true); }
 function worstTradeTrophies(){ return tradeExtremeTrophy(false); }
-// Fantasy MVP: the owner who started the season's Player of the Year for the most points. Seasons still in progress are skipped.
-function mvpTrophies(){
-  const live = currentSeasonInProgressYear();
-  return Object.keys(PLAYER_SCORES).map(Number).filter(y=>y!==live && MATCHUPS[y]).sort().map(y=>{
-    const A = computeSeasonAwards(y); if(!A || !A.mvp) return null;
-    const p = paPlayers(y).by[A.mvp.name+'|'+A.mvp.pos]; if(!p) return null;
-    const o = Object.keys(p.st||{}).filter(k=>k!=='rm2').sort((a,b)=>p.st[b]-p.st[a])[0]; if(!o) return null;
-    return {year:y, owner:o, detail:`${A.mvp.name} (${A.mvp.pos}), ${p.st[o].toFixed(0)} started points`};
-  }).filter(Boolean);
-}
 const TROPHY_TYPES = [
   {key:'league', label:'League Champion', getAll:leagueTitleTrophies, color:'#C79A3C', shape:'chalice'},
   {key:'cup', label:"Commissioner's Cup", getAll:cupTitleTrophies, color:'#8A5FC2', shape:'cup'},
@@ -812,8 +802,7 @@ const TROPHY_TYPES = [
   {key:'besttrade', label:'Best Trade Ever', getAll:bestTradeTrophies, color:'#2E9E6B', shape:'gem'},
   {key:'worsttrade', label:'Worst Trade Ever', getAll:worstTradeTrophies, color:'#8C3B2E', shape:'crackedgem'},
   {key:'perfect', label:'Perfect Season', getAll:perfectSeasonTrophies, color:'#D9B44A', shape:'crown'},
-  {key:'moty', label:'Manager of the Year', getAll:managerOfYearTrophies, color:'#7A5A3A', shape:'plaque'},
-  {key:'mvp', label:'Fantasy MVP', getAll:mvpTrophies, color:'#238A5B', shape:'laurel'}
+  {key:'moty', label:'Manager of the Year', getAll:managerOfYearTrophies, color:'#7A5A3A', shape:'plaque'}
 ];
 // Lighten (positive amt) or darken (negative amt) a #rrggbb hex color by amt
 // per channel (0-255), for building a metallic highlight/shadow gradient out
