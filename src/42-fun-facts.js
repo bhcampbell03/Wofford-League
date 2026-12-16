@@ -1333,6 +1333,7 @@ function pageLiveSeason(){
     ${matchupCenterHtml(year)}
     ${pointsMixHtml(year)}
 
+    <div class="pair-row"><div class="pair-col">
     <div id="jump-cs-power" class="section-title" style="margin-top:24px;">${iconSvg('power')}Power Rankings</div>
     <div class="table-wrap" style="max-width:760px">
     <table class="sortable table-compact">
@@ -1361,14 +1362,15 @@ function pageLiveSeason(){
     </table>
     </div>
     <p class="note" style="margin-top:6px">Power Score (100 = average): 40% win% &middot; 25% last-3 average PF &middot; 20% Pythagorean win% &middot; 15% all-play win%.</p>
-
+    </div><div class="pair-col">
+    ${renderCommissionersCupHtml(year)}
+    </div></div>
 
     <div id="jump-cs-positional" class="section-title" style="margin-top:24px;">${iconSvg('power')}Positional Strength <span class="info-i" data-tip="Average Site Model trade value of each team&#39;s best healthy lineup at each position (QB, RB, WR, TE, FLEX). IR players are excluded.">&#9432;</span></div>
     
     ${renderPositionalHeatmapHtml()}
 
 
-    ${renderCommissionersCupHtml(year)}
 
     <div id="jump-cs-schedule" class="section-title" style="margin-top:24px;">${iconSvg('schedule')}Season Schedule <span class="sub">every game, with rivalry flags</span></div>
     <details class="th-collapse"><summary>Show schedule</summary>${renderSeasonScheduleHtml(year)}</details>

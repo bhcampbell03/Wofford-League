@@ -1051,6 +1051,15 @@ if(typeof MATCHUPS==="undefined"){
 .pl-bar.miss{height:3px;background:var(--line,#ccc)}
 
 
+
+/* Two sections side by side on wide screens; stacked on narrow ones. Wrap each in .pair-col inside a .pair-row. */
+.pair-row{display:grid;grid-template-columns:1fr;gap:0 28px;align-items:start}
+.pair-col{min-width:0}
+.pair-col .table-wrap{max-width:none !important}
+@media(min-width:1180px){.pair-col .table-wrap{overflow-x:visible}}
+.pair-col td.team-name{white-space:nowrap}
+@media(min-width:1180px){.pair-col .table-compact th,.pair-col .table-compact td{padding-left:4px;padding-right:4px}.pair-col .table-compact{font-size:12.5px}.pair-col .table-compact th{white-space:normal;line-height:1.15}}
+@media(min-width:1180px){.pair-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.pair-row .grid.cols-2{grid-template-columns:1fr}}
 </style>
 <style id="sim-style">.sim-wk{margin:6px 0}.sim-wkh{font-weight:700;font-size:12px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}.sim-g{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:3px 0;font-size:13px}.sim-g select{max-width:46%}.sim-det>summary{cursor:pointer;font-weight:700;color:var(--gold-deep)}.sim-cell{min-width:26px;font-size:11px}</style><style id="sl-style">.sl-card{padding:12px 14px;margin-top:12px}.sl-it{font-size:13px;line-height:1.4;padding:5px 0;border-top:1px solid rgba(128,128,128,.2)}.sl-it:first-of-type{border-top:0}.sl-tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--gold-deep);margin-right:4px}</style><style id="alm-style">.alm-bar{margin:6px 0 12px}.alm-bar input{width:100%;padding:10px 12px;border:1px solid var(--line,#d8d2c4);border-radius:8px;font-size:15px;background:var(--card,#fff);color:inherit;box-sizing:border-box}.alm-chips{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}.alm-entry{margin:6px 0 14px;padding:14px 16px}.alm-kick{font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--gold-deep)}.alm-facts{margin:0 0 10px;padding-left:18px}.alm-facts li{margin:3px 0;line-height:1.4}.alm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}.alm-entry h4{margin:6px 0 4px;font-size:13px}.alm-link{color:var(--gold-deep);text-decoration:underline;text-decoration-style:dotted;cursor:pointer}.alm-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:6px}.alm-item{display:flex;flex-direction:column;padding:8px 10px;border:1px solid var(--line,#d8d2c4);border-radius:8px;text-decoration:none;color:inherit;background:var(--card,#fff)}.alm-item:hover{border-color:var(--gold-deep)}.alm-t{font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--gold-deep)}.alm-l{font-weight:700}.alm-s{font-size:12px;color:var(--muted)}</style><style id="pf-style">.pf-bar{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:6px}.pf-bar label{display:flex;flex-direction:column;font-size:11px;font-weight:700;color:var(--muted);gap:3px}.pf-bar input,.pf-bar select{padding:7px 8px;border:1px solid var(--line,#d8d2c4);border-radius:6px;font-size:13px;background:var(--card,#fff);color:inherit}.ask-chart{margin:6px 0}</style><style id="om-style">.om-bar{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 8px;align-items:center}.om-bar select{padding:6px 8px;border:1px solid var(--line,#d8d2c4);border-radius:6px;font-size:13px;background:var(--card,#fff);color:inherit}:root[data-theme="gridiron"] .om{overflow-y:auto}.om-panel{margin:8px 0 4px;flex:0 0 auto}.om-panel h4{margin:4px 0 6px;font-size:13px}</style><style id="cal-style">.cal-card{padding:12px 14px;margin-bottom:12px}.cal-top{display:flex;flex-direction:column;gap:2px;margin-bottom:6px}.cal-phase{font:700 16px var(--f-head,Georgia,serif)}.cal-list{margin:0;padding-left:16px;font-size:13px}.cal-list li{margin:2px 0}.md-grid{font-size:11px;border-collapse:collapse;width:100%}.md-grid th,.md-grid td{border:1px solid rgba(128,128,128,.25);padding:3px 4px;white-space:nowrap;text-align:left}.md-me{background:rgba(184,134,11,.18)}.md-pos{font-size:9px;font-weight:800;padding:0 3px;border-radius:3px;color:#fff}.md-QB{background:#b23b3b}.md-RB{background:#2e7d32}.md-WR{background:#2e6f9e}.md-TE{background:#c0572a}</style><style id="fg-style">.fg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px;margin:8px 0 10px}.fg-card{border:1px solid var(--line,#d8d2c4);border-radius:10px;padding:12px 14px;background:var(--card,#fff)}.fg-head{display:flex;align-items:center;gap:10px}.fg-badge{width:46px;height:46px;border-radius:50%;color:#fff;font-weight:800;font-size:18px;display:flex;align-items:center;justify-content:center;flex:none}.fg-name{font-weight:700}.fg-score{font-size:12px;color:var(--muted)}.fg-luck{font-size:11px;color:var(--muted);margin-top:6px}.fg-why{font-size:13px;line-height:1.4;margin:6px 0 8px}.fg-row{display:flex;align-items:center;gap:6px;font-size:11px;margin:2px 0}.fg-lab{width:74px;color:var(--muted)}.fg-track{flex:1;height:7px;border-radius:4px;background:rgba(128,128,128,.18);overflow:hidden}.fg-fill{display:block;height:100%;border-radius:4px}.fg-let{width:24px;text-align:right;font-weight:700}.dy-strip{white-space:nowrap}.dy{display:inline-block;width:44px;text-align:center}
 .dy-h{font-size:11px;font-weight:700}.dy-none{opacity:.35}.dy-champ{color:#b8860b}.dy-in{color:#2e7d32}.dy-out{opacity:.55}.dy-last{color:#b23b3b}@media(max-width:640px){.fg-grid{grid-template-columns:1fr}}</style>
@@ -9767,8 +9776,6 @@ function computeSeasonAwards(year){
     const mxW = Math.max(1e-6,...ps.map(p=>p.reg.war)), mxP = Math.max(1e-6,...ps.map(p=>p.regPts));
     ps.forEach(p=>{ p.poy = p.reg.war/mxW + p.regPts/mxP; });
     A.mvp = ps.slice().sort((a,b)=>b.poy-a.poy)[0] || null;
-    const slots = {QB:1, RB:2, WR:2, TE:1, K:1};
-    A.allLeague = Object.keys(slots).map(pos=>({pos, list:ps.filter(p=>p.pos===pos).sort((a,b)=>b.reg.war-a.reg.war).slice(0,slots[pos])}));
     let bestGame = null;
     W.weekRows.forEach(r=>{ if(r.year===year && r.br==='reg' && (!bestGame || r.pts>bestGame.pts)) bestGame = r; });
     A.bestGame = bestGame;
@@ -9800,10 +9807,11 @@ function pageSeasonAwards(){
   if(A.closest) cards.push(card("Closest Finish", tm(A.closest.w), `Won by ${A.closest.m.toFixed(2)} over ${nmOwner(ownerForTeam(A.year,A.closest.l)||A.closest.l)}, Week ${A.closest.wk}`));
   if(A.mvp) cards.push(card("Player of the Year", `<span class="team-name">${A.mvp.name}</span> <span class="aw-pos">${A.mvp.pos}</span>`, `${A.mvp.reg.war.toFixed(1)} WAR and ${A.mvp.regPts.toFixed(1)} PF over ${A.mvp.reg.starts} starts`, "Decided by two things equally: regular-season WAR (value over a replacement player at his position) and points scored as a starter (PF). Each is measured against the season's best, and the two are added."));
   if(A.bestGame) cards.push(card("Best Player Game", `<span class="team-name">${A.bestGame.name}</span> <span class="aw-pos">${A.bestGame.pos}</span>`, `${A.bestGame.pts.toFixed(1)} pts, Week ${A.bestGame.wk} for ${nmOwner(A.bestGame.owner)}`));
-  const allLg = A.allLeague ? `<div class="section-title minor" style="margin-top:22px">All-League Team <span class="sub">top starters by regular-season WAR</span></div>
-    <div class="card" style="padding:10px 14px"><table class="table-compact"><thead><tr><th>Pos</th><th>Player</th><th class="num-cell">WAR</th><th class="num-cell">Starts</th><th>Started for</th></tr></thead><tbody>
-    ${A.allLeague.flatMap(g=>g.list.map(p=>`<tr><td>${p.pos}</td><td>${p.name}</td><td class="num-cell">${p.reg.war.toFixed(2)}</td><td class="num-cell">${p.reg.starts}</td><td>${Object.keys(p.owners).sort((a,b)=>p.owners[b]-p.owners[a]).map(nmOwner).join(", ")}</td></tr>`)).join("")}
-    </tbody></table></div>` : "";
+  // The All-League First Team, the same lineup the Player Awards page and the season recap show (regular-season points, FLEX and D/ST included).
+  let allLg = ''; try{ const T = paAllLeague(A.year)[0];
+    const rows = ['QB','RB','WR','TE','FLEX','K','D/ST'].flatMap(k=>(T[k]||[]).filter(Boolean).map(p=>`<tr><td>${k}</td><td>${plLink(p.name,p.pos)}</td><td class="num-cell">${p.pts.toFixed(1)}</td><td class="num-cell">${p.ppg.toFixed(1)}</td><td>${paOwner(p)||'<span class="note">bench only</span>'}</td></tr>`));
+    if(rows.length) allLg = `<div class="section-title minor" style="margin-top:22px">All-League First Team <span class="sub">top regular-season scorers by position</span></div>
+    <div class="card" style="padding:10px 14px"><table class="table-compact"><thead><tr><th>Pos</th><th>Player</th><th class="num-cell">Points</th><th class="num-cell">Per game</th><th>Started for</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`; }catch(e){}
   return `<div class="section-title">${iconSvg('grade')}Season Awards <span class="sub">${A.year}${A.complete?"":" &middot; season in progress, awards show current leaders"}</span></div>
     <div style="margin-bottom:12px">${sel}</div>
     <div class="aw-grid">${cards.join("")}</div>${allLg}`;
@@ -15822,6 +15830,7 @@ function pageLiveSeason(){
     ${matchupCenterHtml(year)}
     ${pointsMixHtml(year)}
 
+    <div class="pair-row"><div class="pair-col">
     <div id="jump-cs-power" class="section-title" style="margin-top:24px;">${iconSvg('power')}Power Rankings</div>
     <div class="table-wrap" style="max-width:760px">
     <table class="sortable table-compact">
@@ -15850,14 +15859,15 @@ function pageLiveSeason(){
     </table>
     </div>
     <p class="note" style="margin-top:6px">Power Score (100 = average): 40% win% &middot; 25% last-3 average PF &middot; 20% Pythagorean win% &middot; 15% all-play win%.</p>
-
+    </div><div class="pair-col">
+    ${renderCommissionersCupHtml(year)}
+    </div></div>
 
     <div id="jump-cs-positional" class="section-title" style="margin-top:24px;">${iconSvg('power')}Positional Strength <span class="info-i" data-tip="Average Site Model trade value of each team&#39;s best healthy lineup at each position (QB, RB, WR, TE, FLEX). IR players are excluded.">&#9432;</span></div>
     
     ${renderPositionalHeatmapHtml()}
 
 
-    ${renderCommissionersCupHtml(year)}
 
     <div id="jump-cs-schedule" class="section-title" style="margin-top:24px;">${iconSvg('schedule')}Season Schedule <span class="sub">every game, with rivalry flags</span></div>
     <details class="th-collapse"><summary>Show schedule</summary>${renderSeasonScheduleHtml(year)}</details>

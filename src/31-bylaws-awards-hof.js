@@ -65,8 +65,6 @@ function computeSeasonAwards(year){
     const mxW = Math.max(1e-6,...ps.map(p=>p.reg.war)), mxP = Math.max(1e-6,...ps.map(p=>p.regPts));
     ps.forEach(p=>{ p.poy = p.reg.war/mxW + p.regPts/mxP; });
     A.mvp = ps.slice().sort((a,b)=>b.poy-a.poy)[0] || null;
-    const slots = {QB:1, RB:2, WR:2, TE:1, K:1};
-    A.allLeague = Object.keys(slots).map(pos=>({pos, list:ps.filter(p=>p.pos===pos).sort((a,b)=>b.reg.war-a.reg.war).slice(0,slots[pos])}));
     let bestGame = null;
     W.weekRows.forEach(r=>{ if(r.year===year && r.br==='reg' && (!bestGame || r.pts>bestGame.pts)) bestGame = r; });
     A.bestGame = bestGame;
@@ -98,10 +96,11 @@ function pageSeasonAwards(){
   if(A.closest) cards.push(card("Closest Finish", tm(A.closest.w), `Won by ${A.closest.m.toFixed(2)} over ${nmOwner(ownerForTeam(A.year,A.closest.l)||A.closest.l)}, Week ${A.closest.wk}`));
   if(A.mvp) cards.push(card("Player of the Year", `<span class="team-name">${A.mvp.name}</span> <span class="aw-pos">${A.mvp.pos}</span>`, `${A.mvp.reg.war.toFixed(1)} WAR and ${A.mvp.regPts.toFixed(1)} PF over ${A.mvp.reg.starts} starts`, "Decided by two things equally: regular-season WAR (value over a replacement player at his position) and points scored as a starter (PF). Each is measured against the season's best, and the two are added."));
   if(A.bestGame) cards.push(card("Best Player Game", `<span class="team-name">${A.bestGame.name}</span> <span class="aw-pos">${A.bestGame.pos}</span>`, `${A.bestGame.pts.toFixed(1)} pts, Week ${A.bestGame.wk} for ${nmOwner(A.bestGame.owner)}`));
-  const allLg = A.allLeague ? `<div class="section-title minor" style="margin-top:22px">All-League Team <span class="sub">top starters by regular-season WAR</span></div>
-    <div class="card" style="padding:10px 14px"><table class="table-compact"><thead><tr><th>Pos</th><th>Player</th><th class="num-cell">WAR</th><th class="num-cell">Starts</th><th>Started for</th></tr></thead><tbody>
-    ${A.allLeague.flatMap(g=>g.list.map(p=>`<tr><td>${p.pos}</td><td>${p.name}</td><td class="num-cell">${p.reg.war.toFixed(2)}</td><td class="num-cell">${p.reg.starts}</td><td>${Object.keys(p.owners).sort((a,b)=>p.owners[b]-p.owners[a]).map(nmOwner).join(", ")}</td></tr>`)).join("")}
-    </tbody></table></div>` : "";
+  // The All-League First Team, the same lineup the Player Awards page and the season recap show (regular-season points, FLEX and D/ST included).
+  let allLg = ''; try{ const T = paAllLeague(A.year)[0];
+    const rows = ['QB','RB','WR','TE','FLEX','K','D/ST'].flatMap(k=>(T[k]||[]).filter(Boolean).map(p=>`<tr><td>${k}</td><td>${plLink(p.name,p.pos)}</td><td class="num-cell">${p.pts.toFixed(1)}</td><td class="num-cell">${p.ppg.toFixed(1)}</td><td>${paOwner(p)||'<span class="note">bench only</span>'}</td></tr>`));
+    if(rows.length) allLg = `<div class="section-title minor" style="margin-top:22px">All-League First Team <span class="sub">top regular-season scorers by position</span></div>
+    <div class="card" style="padding:10px 14px"><table class="table-compact"><thead><tr><th>Pos</th><th>Player</th><th class="num-cell">Points</th><th class="num-cell">Per game</th><th>Started for</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`; }catch(e){}
   return `<div class="section-title">${iconSvg('grade')}Season Awards <span class="sub">${A.year}${A.complete?"":" &middot; season in progress, awards show current leaders"}</span></div>
     <div style="margin-bottom:12px">${sel}</div>
     <div class="aw-grid">${cards.join("")}</div>${allLg}`;
