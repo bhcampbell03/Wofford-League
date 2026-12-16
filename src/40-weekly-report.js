@@ -802,7 +802,7 @@ const TROPHY_TYPES = [
   {key:'besttrade', label:'Best Trade Ever', getAll:bestTradeTrophies, color:'#2E9E6B', shape:'gem'},
   {key:'worsttrade', label:'Worst Trade Ever', getAll:worstTradeTrophies, color:'#8C3B2E', shape:'crackedgem'},
   {key:'perfect', label:'Perfect Season', getAll:perfectSeasonTrophies, color:'#D9B44A', shape:'crown'},
-  {key:'moty', label:'Manager of the Year', getAll:managerOfYearTrophies, color:'#2F6F8F', shape:'laurel'}
+  {key:'moty', label:'Manager of the Year', getAll:managerOfYearTrophies, color:'#238A5B', shape:'laurel'}
 ];
 // Lighten (positive amt) or darken (negative amt) a #rrggbb hex color by amt
 // per channel (0-255), for building a metallic highlight/shadow gradient out
@@ -913,15 +913,25 @@ function trophyShapeSvg(shape, color, uid){
     </svg>`;
   }
   if(shape==='laurel'){
-    // Manager of the Year: a laurel wreath around a clipboard-shaped plaque.
-    const leaves = [0,1,2,3,4,5].map(i=>{ const t = (100+i*26)*Math.PI/180, x = 20+15*Math.cos(t), y = 21+15*Math.sin(t), rot = 100+i*26+90; const lf = (cx,r)=>`<ellipse cx="${cx.toFixed(1)}" cy="${y.toFixed(1)}" rx="2.1" ry="4.2" transform="rotate(${r.toFixed(0)} ${cx.toFixed(1)} ${y.toFixed(1)})" fill="url(#${g})" stroke="${deep}" stroke-width="0.6"/>`; return lf(x, rot)+lf(40-x, 180-rot+180); }).join('');
-    return `<svg width="38" height="44" viewBox="0 0 40 46" xmlns="http://www.w3.org/2000/svg">
-      <defs>${grad}</defs>${leaves}
-      <circle cx="20" cy="21" r="9" fill="url(#${g})" stroke="${deep}" stroke-width="1.1"/>
-      <circle cx="20" cy="21" r="6.4" fill="none" stroke="${light}" stroke-width="0.8" opacity="0.7"/>
-      <polygon points="${starPoints(20,20.6,4.4,1.9)}" fill="${light}" opacity="0.95"/>
-      <rect x="17" y="37" width="6" height="3" fill="url(#${g})"/>
-      <rect x="9" y="40" width="22" height="5" rx="1.2" fill="url(#${g})" stroke="${deep}" stroke-width="0.9"/>
+    // Manager of the Year: an emerald laurel wreath around a gold medallion with a star, tied with a ribbon, on a marble-and-gold plinth.
+    const gold = '#E0B13C', goldL = shadeHexColor(gold, 70), goldD = shadeHexColor(gold, -70), gg = `tgold${uid}`;
+    const leaf = (x,y,rot,fill)=>`<path d="M0,-5.2 C2.6,-2.6 2.6,2.6 0,5.2 C-2.6,2.6 -2.6,-2.6 0,-5.2 Z" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rot.toFixed(0)}) scale(0.78 0.95)" fill="${fill}" stroke="${deep}" stroke-width="0.55"/>`;
+    let leaves = '';
+    for(let i=0;i<7;i++){
+      const t = (96+i*23)*Math.PI/180, R = 15.2, x = 20+R*Math.cos(t), y = 20.5+R*Math.sin(t), rot = (96+i*23)+90;
+      const xi = 20+11.6*Math.cos(t+0.1), yi = 20.5+11.6*Math.sin(t+0.1);
+      leaves += leaf(x, y, rot-24, `url(#${g})`) + leaf(40-x, y, 360-(rot-24), `url(#${g})`);
+      if(i<6) leaves += leaf(xi, yi, rot+30, light) + leaf(40-xi, yi, 360-(rot+30), light);
+    }
+    return `<svg width="40" height="46" viewBox="0 0 40 46" xmlns="http://www.w3.org/2000/svg">
+      <defs>${grad}<linearGradient id="${gg}" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="${goldL}"/><stop offset="55%" stop-color="${gold}"/><stop offset="100%" stop-color="${goldD}"/></linearGradient></defs>
+      ${leaves}
+      <circle cx="20" cy="20.5" r="8.6" fill="url(#${gg})" stroke="${goldD}" stroke-width="1"/>
+      <circle cx="20" cy="20.5" r="6.3" fill="none" stroke="${goldL}" stroke-width="0.7" opacity="0.9"/>
+      <polygon points="${starPoints(20,20,4.6,1.9)}" fill="${deep}" opacity="0.9"/>
+      <path d="M14,34 C16,37 18,37.5 20,36 C22,37.5 24,37 26,34 L24.6,39 L20,37.6 L15.4,39 Z" fill="url(#${gg})" stroke="${goldD}" stroke-width="0.6"/>
+      <rect x="8" y="39.5" width="24" height="3.4" rx="1" fill="#ECE6DA" stroke="#B9AF9B" stroke-width="0.7"/>
+      <rect x="5.5" y="42.9" width="29" height="3.1" rx="1" fill="url(#${gg})" stroke="${goldD}" stroke-width="0.7"/>
     </svg>`;
   }
   return `<svg width="32" height="42" viewBox="0 0 34 46" xmlns="http://www.w3.org/2000/svg">

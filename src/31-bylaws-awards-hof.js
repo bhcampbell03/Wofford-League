@@ -16,7 +16,7 @@ function pageBylaws(){
 }
 
 /* ============ SEASON AWARDS, HALL OF FAME, ACHIEVEMENTS ============ */
-let _awardsYear = null, _hofView = "classes";
+let _awardsYear = null, _hofView = "awards";
 const HOF_CFG = {classSize:3, waitYears:3, minScore:40, minSeasons:2, starterSeasonMinStarts:6, weights:{points:.35, war:.25, titles:.2, longevity:.2}};
 function awardsYears(){ return [...new Set([...Object.keys(SEASONS), ...Object.keys(MATCHUPS)].map(Number))].sort((a,b)=>b-a); }
 const nmOwner = id=>{ try{ return currentTeamName(id); }catch(e){ return id; } };
@@ -176,7 +176,7 @@ function computeHallOfFame(from, to){
 function pageHallOfFame(){
   const H = computeHallOfFame(_hofFrom, _hofTo), cfg = HOF_CFG;
   const _hy = hofYears(), _full = H.from===_hy[0] && H.to===_hy[_hy.length-1];
-  if(_hofView==='classes' && !H.classes.length && !window._hofTouched) _hofView = 'future';
+  
   const nm = p=>`<span class="team-name">${p.name}</span> <span class="aw-pos">${p.pos}</span>`;
   const row = (p,i)=>`<tr><td class="num-cell">${i!=null?i+1:""}</td><td>${nm(p)}${p.eligibleYear>H.lastYear?` <span class="note">eligible ${p.eligibleYear}${p.active?", active":""}</span>`:""}</td><td class="num-cell">${p.firstYear===p.lastYear?p.firstYear:p.firstYear+"&ndash;"+String(p.lastYear).slice(-2)}</td>
     <td class="num-cell">${p.pts.toFixed(0)}</td><td class="num-cell">${p.titles}</td><td class="num-cell">${p.war.toFixed(2)}</td>
@@ -191,8 +191,9 @@ function pageHallOfFame(){
     ${sh("score","Score","num-cell","Hall score: points ${cfg.weights.points*100}%, total WAR ${cfg.weights.war*100}%, titles ${cfg.weights.titles*100}%, longevity ${cfg.weights.longevity*100}%, each measured against the 3rd-best player at the same position.")}</tr></thead>`;
   const sortArr = arr=>{ const k = _hofSort.key; if(!k) return arr; const d = _hofSort.dir; return arr.slice().sort((a,b)=> typeof a[k]==="string" ? d*a[k].localeCompare(b[k]) : d*((a[k]||0)-(b[k]||0))); };
   const table = (arr,numbered)=>`<div class="table-wrap"><table class="table-compact hof-table">${head}<tbody>${sortArr(arr).map((p,i)=>row(p,numbered?i:null)).join("")}</tbody></table></div>`;
-  const tabs = [["classes","Inducted"],["ballot","On the Ballot"],["future","Not Yet Eligible"]];
-  const body = _hofView==="classes"
+  const tabs = [["awards","Player Awards"],["classes","Inducted"],["ballot","On the Ballot"],["future","Not Yet Eligible"]];
+  const body = _hofView==="awards" ? `<div id="paWrap">${playerAwardsHtml()}</div>${(setTimeout(paAfterRender,0),'')}`
+    : _hofView==="classes"
     ? (H.classes.length ? H.classes.slice().reverse().map(c=>`<div class="section-title minor" style="margin-top:18px">Class of ${c.year}</div>${table(c.players,true)}`).join("") : `<p class="note">No class yet. A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, and then ${cfg.waitYears} seasons out of the lineup, and the box-score history starts in 2022.</p>`)
     : _hofView==="ballot"
     ? `<p class="note" style="margin-bottom:8px">Eligible, not inducted. The next class takes the top ${cfg.classSize} of this list.</p>${H.ballot.length?table(H.ballot.slice(0,25),true):'<p class="note">Nobody is waiting on the ballot.</p>'}`
@@ -204,7 +205,7 @@ function pageHallOfFame(){
     ${_full?'':`<p class="note" style="max-width:820px;margin-bottom:12px">Counting only ${H.from===H.to?H.from:H.from+'&ndash;'+H.to}. Points, WAR, titles and starts come from those seasons, and the Hall is judged as of ${H.to}.</p>`}`;
   return `<div class="section-title">${iconSvg('grade')}Player Hall of Fame <span class="sub">${H.list.length} players judged${_full?'':' &middot; '+(H.from===H.to?H.from:H.from+'&ndash;'+H.to)}</span></div>
     <p class="note" style="max-width:820px;margin-bottom:12px">Players are judged against their own position on four things: points scored for league owners, championships won by owners who started them, their best single season (WAR), and seasons as a league starter. A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, and becomes eligible ${cfg.waitYears} seasons after his last start. Each year the top ${cfg.classSize} eligible players go in. Defenses are not scored in the box-score data, so D/ST is not on the ballot.</p>
-    ${rangeBar}
+    ${_hofView==='awards'?'':rangeBar}
     <div class="chart-toolbar" style="margin-bottom:12px">${tabs.map(([k,l])=>`<button type="button" class="toggle-btn${_hofView===k?" active":""}" onclick="_hofView='${k}';window._hofTouched=true;renderPage()">${l}</button>`).join("")}</div>
     ${body}`;
 }
