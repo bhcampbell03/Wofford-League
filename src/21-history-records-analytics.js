@@ -1701,6 +1701,11 @@ function pageAnalytics(){
       {id:'jump-whatif', label:'Schedule What-If'},
       {id:'jump-slotcurve', label:'Draft Position Curve'},
       {id:'jump-halves', label:'First vs Second Half'},
+      {id:'jump-closegames', label:'Close-Game Record'},
+      {id:'jump-turning', label:'Turning-Point Games'},
+      {id:'jump-draftstyles', label:'Draft Strategy Styles'},
+      {id:'jump-draftforecast', label:'Draft-Day Forecast'},
+      {id:'jump-condsearch', label:'Conditional Search'},
       {id:'jump-luckgames', label:'Worst Beats & Steals'},
       {id:'jump-playerfinder', label:'Player Finder'},
       {id:'jump-war', label:'Player WAR'},
@@ -1905,6 +1910,11 @@ function pageAnalytics(){
 
     ${slotCurveHtml()}
     ${halvesHtml()}
+    ${closeGamesHtml()}
+    ${turningPointHtml()}
+    ${draftStylesHtml()}
+    ${draftForecastHtml()}
+    ${condSearchHtml()}
     ${luckGamesHtml()}
     ${playerFinderHtml()}
     <div id="jump-war" class="section-title" style="margin-top:32px;">${iconSvg('power')}Player WAR <span class="sub">wins above replacement by player season</span></div>
