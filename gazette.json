@@ -1,6 +1,6 @@
 {
  "mode": "preview",
- "at": "2026-12-16T14:44:10.632Z",
+ "at": "2026-12-17T18:19:42.680Z",
  "phase": {
   "key": "playoffs",
   "label": "Playoffs",
@@ -219,21 +219,21 @@
    "team": "Team Keim",
    "playoffs": 100,
    "bye": 100,
-   "title": 40.4,
+   "title": 40.3,
    "projWins": 9
   },
   {
    "team": "#TeamBen",
    "playoffs": 100,
    "bye": 0,
-   "title": 18.1,
+   "title": 18.2,
    "projWins": 9
   },
   {
    "team": "Team Tully",
    "playoffs": 100,
    "bye": 0,
-   "title": 12,
+   "title": 11.2,
    "projWins": 8
   },
   {
@@ -247,21 +247,21 @@
    "team": "Two-Phone Baby Him",
    "playoffs": 100,
    "bye": 0,
-   "title": 7.4,
+   "title": 7.7,
    "projWins": 7
   },
   {
    "team": "Bed Bath and Bijan",
    "playoffs": 100,
    "bye": 0,
-   "title": 7.1,
+   "title": 7.4,
    "projWins": 8
   },
   {
    "team": "Bottom Dwellers",
    "playoffs": 100,
    "bye": 0,
-   "title": 5.6,
+   "title": 5.9,
    "projWins": 7
   },
   {
@@ -302,7 +302,7 @@
  ],
  "modelRecap": {
   "week": 14,
-  "right": 4,
+  "right": 5,
   "games": 6,
   "bust": {
    "name": "DeVonta Smith",
@@ -316,16 +316,16 @@
    "name": "Chuba Hubbard",
    "pos": "RB",
    "team": "Bottom Dwellers",
-   "proj": 21.7,
+   "proj": 21.8,
    "actual": 39.5,
-   "beat": 17.8
+   "beat": 17.7
   },
   "closestCall": {
    "a": "Team Keim",
    "b": "Drunk Sentinel",
-   "pick": "Drunk Sentinel",
-   "conf": 50.1,
-   "hit": false,
+   "pick": "Team Keim",
+   "conf": 50.5,
+   "hit": true,
    "scoreA": 93.2,
    "scoreB": 89.2
   },
@@ -333,7 +333,7 @@
    "a": "Team Tully",
    "b": "Bed Bath and Bijan",
    "pick": "Team Tully",
-   "conf": 52.9,
+   "conf": 54.1,
    "hit": false,
    "scoreA": 104.1,
    "scoreB": 122
@@ -348,21 +348,21 @@
     "b": "Bed Bath and Bijan",
     "aSeed": 4,
     "bSeed": 5,
-    "aWinPct": 51.9,
-    "aProj": 117.8,
-    "bProj": 116.1,
+    "aWinPct": 50.5,
+    "aProj": 116.8,
+    "bProj": 115.5,
     "stake": "Winner advances to the semifinal; the loser's season ends.",
     "series": "Bed Bath and Bijan lead 7-3 over 10 games",
     "last": "2026 week 8: Wide Receiver U won 148.3-128.9",
     "watchA": [
-     "Ja'Marr Chase (WR, 21.6)",
-     "Jordan Love (QB, 21)",
-     "Bucky Irving (RB, 20.3)"
+     "Ja'Marr Chase (WR, 21.7)",
+     "Jordan Love (QB, 21.1)",
+     "Bucky Irving (RB, 18.7)"
     ],
     "watchB": [
-     "Patrick Mahomes (QB, 16.4)",
+     "Patrick Mahomes (QB, 15.9)",
      "D'Andre Swift (RB, 14.7)",
-     "Drake London (WR, 14.2)"
+     "Drake London (WR, 14.5)"
     ]
    },
    {
@@ -370,21 +370,21 @@
     "b": "Bottom Dwellers",
     "aSeed": 2,
     "bSeed": 7,
-    "aWinPct": 69,
-    "aProj": 133,
-    "bProj": 115.4,
+    "aWinPct": 55.6,
+    "aProj": 133.9,
+    "bProj": 116.9,
     "stake": "Winner advances to the semifinal; the loser's season ends.",
     "series": "#TeamBen lead 9-1 over 10 games",
     "last": "2026 week 13: #TeamBen won 148.5-78.8",
     "watchA": [
-     "Kenneth Walker III (RB, 22.1)",
-     "Jaxon Smith-Njigba (WR, 19.5)",
-     "Caleb Williams (QB, 18.9)"
+     "Kenneth Walker III (RB, 21.6)",
+     "Jaxon Smith-Njigba (WR, 19.4)",
+     "Caleb Williams (QB, 19)"
     ],
     "watchB": [
      "Chuba Hubbard (RB, 22)",
-     "Bo Nix (QB, 19.1)",
-     "Amon-Ra St. Brown (WR, 16.4)"
+     "Bo Nix (QB, 19.7)",
+     "Amon-Ra St. Brown (WR, 16.8)"
     ]
    },
    {
@@ -392,21 +392,21 @@
     "b": "Two-Phone Baby Him",
     "aSeed": 3,
     "bSeed": 6,
-    "aWinPct": 52.9,
-    "aProj": 122.2,
-    "bProj": 120,
+    "aWinPct": 50.2,
+    "aProj": 123.2,
+    "bProj": 122.4,
     "stake": "Winner advances to the semifinal; the loser's season ends.",
     "series": "Team Tully lead 7-4 over 11 games",
     "last": "2026 week 7: Two-Phone Baby Him won 141.0-79.1",
     "watchA": [
-     "Brock Purdy (QB, 23.2)",
-     "Tony Pollard (RB, 19.5)",
-     "CeeDee Lamb (WR, 18)"
+     "Brock Purdy (QB, 23.5)",
+     "Tony Pollard (RB, 18.8)",
+     "CeeDee Lamb (WR, 18.6)"
     ],
     "watchB": [
      "Josh Jacobs (RB, 17.9)",
-     "C.J. Stroud (QB, 16)",
-     "George Pickens (WR, 14.1)"
+     "C.J. Stroud (QB, 16.2)",
+     "George Pickens (WR, 14.5)"
     ]
    }
   ]
@@ -501,8 +501,8 @@
  ],
  "hallWatch": [
   "Josh Allen",
-  "Ka'imi Fairbairn",
-  "Brandon Aubrey"
+  "Christian McCaffrey",
+  "Jahmyr Gibbs"
  ],
  "worstBeat": {
   "team": "OJ Simpson Fanclub",
@@ -510,5 +510,5 @@
   "year": 2026,
   "week": 4
  },
- "wire": "- 36 waiver and free-agent moves; busiest was Drunk Sentinel with 13."
+ "wire": "- 27 waiver and free-agent moves; busiest was Drunk Sentinel with 8."
 }
