@@ -64,6 +64,7 @@ document.write('<script src="history_lineups.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="player_ids.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="birthdates.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="pfr_stats.js?v='+Date.now()+'"><\/script>');
+document.write('<script src="nfl_seasons.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="trades_inferred.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="activity_trades.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="model_params.js?v='+Date.now()+'"><\/script>');document.write('<script src="nfl_model.js?v='+Date.now()+'"><\/script>');
@@ -20273,8 +20274,10 @@ function plBars(row, max){
   return `<svg viewBox="0 0 ${W} ${H}" width="${W}" style="max-width:100%;height:auto"><line x1="22" x2="${W-4}" y1="66" y2="66" stroke="#CFC8B4"/>${bars}</svg>`;
 }
 // ---- NFL season lines from Pro Football Reference (pfr_stats.js): full-season NFL production, not just weeks on a league roster ----
-function pfrRows(name,pos){ if(typeof PFR_STATS==='undefined') return []; const o = PFR_STATS[name+'|'+pos]; if(!o) return [];
-  return Object.keys(o).map(Number).sort((a,b)=>a-b).map(y=>{ const r = {y}; PFR_COLS.forEach((c,i)=>{ r[c] = o[y][i]; }); return r; }); }
+function pfrRows(name,pos){ if(typeof PFR_STATS==='undefined') return []; const k = name+'|'+pos;
+  // Pro Football Reference lines for the league's seasons, with earlier NFL seasons from the nflverse file (nfl_seasons.js) filling the years PFR does not cover
+  const o = Object.assign({}, (typeof NFL_SEASONS!=='undefined' && NFL_SEASONS[k]) || {}, PFR_STATS[k] || {}); if(!Object.keys(o).length) return [];
+  return Object.keys(o).map(Number).sort((a,b)=>a-b).map(y=>{ const r = {y, early:!(PFR_STATS[k] && PFR_STATS[k][y])}; PFR_COLS.forEach((c,i)=>{ r[c] = o[y][i]; }); return r; }); }
 function pfrLatest(name,pos){ const r = pfrRows(name,pos); return r.length ? r[r.length-1] : null; }
 function pfrLine(r,pos){
   const f = n=>Math.round(n).toLocaleString();
@@ -20288,8 +20291,8 @@ function pfrSeasonsHtml(name,pos,seasons){
   const rows = pfrRows(name,pos); if(!rows.length) return '';
   const mine = {}; seasons.forEach(r=>{ mine[r.y] = r; });
   const body = rows.slice().reverse().map(r=>{ const m = mine[r.y];
-    return `<tr><td>${r.y}</td><td>${r.tm}</td><td class="num-cell">${r.age}</td><td class="num-cell">${r.g}${r.gs?' <span class="note">('+r.gs+' st)</span>':''}</td><td>${pfrLine(r,pos)}</td><td class="num-cell">${r.ppr.toFixed(1)}</td><td class="num-cell">${r.posrank?pos+r.posrank:'&mdash;'}</td><td class="num-cell">${r.ovrank||'&mdash;'}</td><td class="num-cell">${m?m.pts.toFixed(1):'<span class="note">never rostered</span>'}</td></tr>`; }).join('');
-  return `<div class="section-title minor" style="margin-top:22px">NFL seasons</div><p class="note" style="margin:0 0 8px">Full regular-season NFL production from Pro Football Reference, scored with the league's PPR settings. PFR counts the whole NFL season (through week 18); the league's regular season ends at week 14 or 15, so the last column, his points on Wofford rosters in those weeks, runs lower.</p><div class="table-wrap"><table class="table-compact"><thead><tr><th>Year</th><th>Team</th><th class="num-cell">Age</th><th class="num-cell">Games</th><th>Stat line</th><th class="num-cell">PPR pts</th><th class="num-cell">Pos rank</th><th class="num-cell">Overall</th><th class="num-cell">League reg. season</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    return `<tr><td>${r.y}${r.early?'<sup title="nflverse season">&dagger;</sup>':''}</td><td>${r.tm}</td><td class="num-cell">${r.age}</td><td class="num-cell">${r.g}${r.gs?' <span class="note">('+r.gs+' st)</span>':''}</td><td>${pfrLine(r,pos)}</td><td class="num-cell">${r.ppr.toFixed(1)}</td><td class="num-cell">${r.posrank?pos+r.posrank:'&mdash;'}</td><td class="num-cell">${r.ovrank||'&mdash;'}</td><td class="num-cell">${m?m.pts.toFixed(1):'<span class="note">never rostered</span>'}</td></tr>`; }).join('');
+  return `<div class="section-title minor" style="margin-top:22px">NFL seasons</div><p class="note" style="margin:0 0 8px">Full regular-season NFL production. Seasons from 2022 on come from Pro Football Reference, scored with the league's PPR settings; earlier seasons (marked with a dagger) come from nflverse and use standard PPR scoring, so their point totals can differ slightly from the league's rules and games started are not shown. PFR counts the whole NFL season (through week 18); the league's regular season ends at week 14 or 15, so the last column, his points on Wofford rosters in those weeks, runs lower.</p><div class="table-wrap"><table class="table-compact"><thead><tr><th>Year</th><th>Team</th><th class="num-cell">Age</th><th class="num-cell">Games</th><th>Stat line</th><th class="num-cell">PPR pts</th><th class="num-cell">Pos rank</th><th class="num-cell">Overall</th><th class="num-cell">League reg. season</th></tr></thead><tbody>${body}</tbody></table></div>`;
 }
 function playerPageHtml(pl){
   const {name,pos} = pl, seasons = plSeasons(name,pos), honors = plHonors(name,pos), live = currentSeasonInProgressYear();

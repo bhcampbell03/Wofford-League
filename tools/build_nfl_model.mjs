@@ -18,6 +18,8 @@ const WX_DIR = process.env.WX_DIR || 'data/weather';
 const wxFile = y => { const f = `${WX_DIR}/${y}.json`; return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).games || {} : {}; };
 function buildYear(year) {
   const dir = `${DATA}/${year}`, WX = wxFile(year);
+  // nflverse team lines (tools/nflverse_team.mjs): net yards gained per team-game, which ESPN's box score often leaves at 0
+  const NV = existsSync(`${dir}/nflverse_team.json`) ? JSON.parse(readFileSync(`${dir}/nflverse_team.json`, 'utf8')).lines : {};
   const weeks = readdirSync(dir).filter(f => /^w\d+\.json$/.test(f)).sort();
   const r1 = n => Math.round(n * 10) / 10;
   const pl = {}, dp = {}, tm = {}, lines = {};
@@ -46,7 +48,8 @@ function buildYear(year) {
       for (const t of g.teams) {
         const opp = g.teams.find(o => o.id !== t.id); if (!opp) continue;
         const m = tm[t.id] || (tm[t.id] = { wk: [], pf: [], yds: [], pa: [], ya: [] });
-        m.wk.push(wk.week); m.pf.push(t.points); m.yds.push(t.total_yds); m.pa.push(opp.points); m.ya.push(opp.total_yds);
+        const yo = NV[`${wk.week}|${t.abbr}`]?.y, ya = NV[`${wk.week}|${opp.abbr}`]?.y;
+        m.wk.push(wk.week); m.pf.push(t.points); m.yds.push(yo ?? t.total_yds); m.pa.push(opp.points); m.ya.push(ya ?? opp.total_yds);
         // points the opponent's players scored, by position, against this defense
         const sums = {};
         for (const p of byTeam[opp.id] || []) { if (!['QB', 'RB', 'WR', 'TE'].includes(p.pos)) continue;

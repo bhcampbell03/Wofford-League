@@ -38,6 +38,8 @@ jobs:
           if [ -z "${{ inputs.year }}" ]; then node tools/espn_boxscores.mjs "" "${{ inputs.week }}" ${{ inputs.backfill == 'true' && '--backfill' || '' }}; else for y in ${{ inputs.year }}; do node tools/espn_boxscores.mjs $y ${{ inputs.week }} ${{ inputs.backfill == 'true' && '--backfill' || '' }}; done; fi
       - name: Scrape the rest-of-season schedule
         run: node tools/espn_schedule.mjs || echo 'schedule scrape failed, keeping the old file'
+      - name: Pull nflverse team lines (yards allowed, defensive scoring)
+        run: node tools/nflverse_team.mjs || echo 'nflverse team stats failed, keeping the old files'
       - name: Build the projection file
         run: node tools/build_nfl_model.mjs
       - name: Commit
