@@ -1,5 +1,11 @@
 /* ============ MATCHUP CENTER: the games on deck, with history, model odds, key players and what is at stake ============ */
 // Returns {year, label, kind:'reg'|'playoff', games:[{a,b,week,pa,projA,projB,seedA,seedB,stake,state,sa,sb}]} or null.
+// Game-time weather and how much it moves each lineup, from the study's position effects (a forecast until kickoff).
+function wxLine(g, year){
+  const tid = (g.rowsA.concat(g.rowsB).find(r=>r.tid)||{}).tid, w = tid ? projGameWx(year, g.week, tid) : null; if(!w) return '';
+  const mv = rows => rows.reduce((a,r)=>a+((r.layers&&r.layers.weather)||0),0), a = mv(g.rowsA), b = mv(g.rowsB), f = n=>(n>=0?'+':'')+n.toFixed(1);
+  return `<div style="font-size:12px;color:var(--muted);margin-top:2px">Weather: ${projWxText(w)}${Math.abs(a)+Math.abs(b)>=0.05?` &middot; moves ${currentTeamName(g.a)} ${f(a)} and ${currentTeamName(g.b)} ${f(b)} points`:''}.</div>`;
+}
 function matchupSlate(year){
   const sched = FULL_SCHEDULE[year] || [], regWeeks = sched.filter(w=>!w.playoff).map(w=>w.w);
   if(!regWeeks.length) return null;
@@ -60,7 +66,7 @@ function matchupCenterHtml(year){
         <div style="flex:0 0 190px"><div style="display:flex;height:8px;background:var(--line)"><div style="width:${pa*100}%;background:var(--gold)"></div></div>
           <div style="display:flex;justify-content:space-between;font-size:11px;margin-top:1px"><span>${pct0(pa)}</span><span>${pct0(1-pa)}</span></div></div>
       </div>
-      <div style="font-size:12px;color:var(--muted);margin-top:2px">${g.stake} ${series}.</div>
+      <div style="font-size:12px;color:var(--muted);margin-top:2px">${g.stake} ${series}.</div>${wxLine(g, S.year)}
       <details style="font-size:12px;margin-top:2px"><summary style="cursor:pointer;color:var(--muted)">Players to watch</summary>
         <div style="margin-top:3px"><b>${currentTeamName(g.a)}:</b> ${top(g.rowsA)}<br><b>${currentTeamName(g.b)}:</b> ${top(g.rowsB)}</div></details>
     </div>`; }).join('');

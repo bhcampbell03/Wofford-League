@@ -13,8 +13,11 @@ const DATA = process.env.DATA_DIR || 'data/nfl', OUT = process.env.OUT || 'nfl_m
 const years = existsSync(DATA) ? readdirSync(DATA).filter(d => /^\d{4}$/.test(d)).map(Number).sort() : [];
 const year = Number(process.argv[2]) || years[years.length - 1];
 if (!year) { console.log('No box scores yet; nfl_model.js not written.'); process.exit(0); }
+// Open-Meteo weather per game (tools/weather_scrape.mjs): {"<week>:<HOME>": {t,w,g,p,s} | {dome:1}}
+const WX_DIR = process.env.WX_DIR || 'data/weather';
+const wxFile = y => { const f = `${WX_DIR}/${y}.json`; return existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')).games || {} : {}; };
 function buildYear(year) {
-  const dir = `${DATA}/${year}`;
+  const dir = `${DATA}/${year}`, WX = wxFile(year);
   const weeks = readdirSync(dir).filter(f => /^w\d+\.json$/.test(f)).sort();
   const r1 = n => Math.round(n * 10) / 10;
   const pl = {}, dp = {}, tm = {}, lines = {};
@@ -29,7 +32,7 @@ function buildYear(year) {
         const edge = ab => m ? (ab === m[1] ? Math.abs(+m[2]) : -Math.abs(+m[2])) : (/EVEN|PK/i.test(g.line?.details || '') ? 0 : null);
         if (home && away) { const L = lines[wk.week] ||= {};
           for (const [t, o, h] of [[home, away, true], [away, home, false]])
-            L[t.id] = { opp: o.id, home: h, hab: home.abbr, sp: edge(t.abbr), ou: g.line?.over_under ?? null, wx: g.weather || null }; } }
+            L[t.id] = { opp: o.id, home: h, hab: home.abbr, sp: edge(t.abbr), ou: g.line?.over_under ?? null, wx: WX[`${wk.week}:${home.abbr}`] || g.weather || null }; } }
       for (const tb of g.players) {
         byTeam[tb.team] = tb.players;
         for (const p of tb.players) {
@@ -54,13 +57,13 @@ function buildYear(year) {
     }
   }
 
-  return { year, through, pl, dp, tm, lines, dir };
+  return { year, through, pl, dp, tm, lines, dir, WX };
 }
 
 const built = buildYear(year);
 const model = { year, through: built.through, pl: built.pl, dp: built.dp, tm: built.tm, lines: built.lines };
 const nf = `${built.dir}/next.json`;
-if (existsSync(nf)) { const n = JSON.parse(readFileSync(nf, 'utf8')).data; model.next = { week: n.week, g: n.g }; model.inj = n.inj; }
+if (existsSync(nf)) { const n = JSON.parse(readFileSync(nf, 'utf8')).data; model.next = { week: n.week, g: n.g }; for (const t of Object.values(model.next.g)) { const w = built.WX[`${n.week}:${t.hab}`]; if (w) t.wx = w; } model.inj = n.inj; }
 const sf = `${built.dir}/sched.json`;
 if (existsSync(sf)) model.sched = JSON.parse(readFileSync(sf, 'utf8')).data;
 // earlier seasons, slimmed to what the projections use (usage rows and each week's betting line), for fitting and testing on more than one year

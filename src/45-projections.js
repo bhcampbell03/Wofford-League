@@ -120,17 +120,47 @@ function projDefenseDelta(M, defId, oppId, before, implied){
   return projClip(f(pts(implied), yds) - f(LG.pts, LG.yds), -4, 4);
 }
 
-// Wind and rain cut passing and kicking; domes (or retractable roofs, assumed closed) get no adjustment.
+// Weather: the effect sizes are from the fantasypoints.com study of NFL games 2001-2026 (percent change in a player's points against his own average).
+// Columns: QB, RB, WR, TE, K. D/ST is left alone (the study measures offenses). Domes and closed roofs are the last row.
 const PROJ_DOMES = ['ATL','DET','MIN','NO','LV','DAL','HOU','IND','ARI','LAR','LAC'];
+const PROJ_WX_PCT = {
+  rain:    {QB:-10.2, RB:-4.2, WR:-8.4, TE:-8.3, K:-5.6},   // any rain
+  snow:    {QB:-5.9,  RB:8.1,  WR:-5.2, TE:-8.6, K:-16.2},  // any measured snow
+  wind:    {QB:-4.8,  RB:-0.9, WR:-4.5, TE:-2.2, K:-5.7},   // 10+ mph sustained
+  cold:    {QB:-4.2,  RB:2.9,  WR:-4.2, TE:-2.8, K:-8.3},   // 39F or colder, dry
+  heat:    {QB:2.0,   RB:-8.0, WR:-0.4, TE:-6.3, K:0.3},    // above 85F, dry
+  perfect: {QB:1.8,   RB:0.2,  WR:0.3,  TE:2.5,  K:1.4},    // no rain or snow, wind under 10 mph, 40-85F
+  dome:    {QB:3.1,   RB:2.2,  WR:4.1,  TE:-0.3, K:4.6}
+};
+const PROJ_WX_LABEL = {rain:'Rain', snow:'Snow', wind:'Wind (10+ mph)', cold:'Cold (39F or colder)', heat:'Heat (above 85F)', perfect:'Perfect outdoor', dome:'Dome or closed roof'};
+// The study's condition for a game: the stadium record {t,w,g,p,s} from tools/weather_scrape.mjs (or ESPN's {t,d} text when there is no record).
+// Precedence when conditions overlap: snow, rain, wind, cold, heat, perfect.
+function projWxClass(wx, homeAbbr){
+  if(PROJ_DOMES.includes(homeAbbr) || (wx && wx.dome)) return 'dome';
+  if(!wx || wx.t==null) return null;
+  const txt = wx.d || '', legacy = wx.w==null;
+  const snow = (+wx.s||0)>=0.1 || /snow|flurr/i.test(txt), rain = !snow && ((+wx.p||0)>=0.2 || (legacy && (/rain|shower|storm|drizzle/i.test(txt))));
+  const wind = legacy ? (+wx.g||0)*0.65 : (+wx.w||0);
+  if(snow) return 'snow'; if(rain) return 'rain'; if(wind>=10) return 'wind';
+  if(wx.t<=39) return 'cold'; if(wx.t>85) return 'heat'; return 'perfect';
+}
 function projWeather(pos, wx, homeAbbr){
-  if(PROJ_DOMES.includes(homeAbbr)) return 1;
-  const gust = +wx.g||0, rain = (+wx.p||0)>=0.4 || /rain|snow|shower|storm/i.test(wx.d||''), cold = wx.t!=null && wx.t<=25;
-  if(pos==='QB'||pos==='WR'||pos==='TE') return (gust>=25?0.90:gust>=18?0.95:1)*(rain?0.96:1);
-  if(pos==='K') return (gust>=20?0.93:1)*(cold?0.96:1);
-  if(pos==='RB') return (gust>=20||rain)?1.02:1;
-  return 1;
+  const c = projWxClass(wx, homeAbbr), row = c && PROJ_WX_PCT[c]; if(!row || row[pos]==null) return 1;
+  return 1 + row[pos]/100;
 }
 
+// The weather a week's games have, read off any NFL team playing in them: {cls, label, wx, hab} or null.
+function projGameWx(year, week, teamId){
+  const M = nflm(year); if(!M || teamId==null) return null;
+  const slate = (M.next && M.next.week===week) ? M.next.g : (M.lines && M.lines[week]) || null, g = slate && slate[teamId]; if(!g) return null;
+  const cls = projWxClass(g.wx, g.hab); return cls ? {cls, label:PROJ_WX_LABEL[cls], wx:g.wx||null, hab:g.hab} : null;
+}
+// A readable line: "Rain, 41F, wind 12 mph".
+function projWxText(w){
+  if(!w) return ''; const x = w.wx||{}, bits = [w.label];
+  if(w.cls!=='dome'){ if(x.t!=null) bits.push(x.t+'F'); if(x.w!=null) bits.push('wind '+Math.round(x.w)+' mph'); if((+x.p||0)>=0.2) bits.push(x.p+' mm rain'); if((+x.s||0)>=0.1) bits.push(x.s+' cm snow'); }
+  return bits.join(', ');
+}
 // The team a player was on going into `week` (players get traded; the file's top-level team is only the latest).
 function projTeamAt(rec, week){ const r = (rec.u||[]).filter(x=>x[0]<week && x[6]!=null).pop() || (rec.u||[]).find(x=>x[6]!=null); return r ? String(r[6]) : rec.t; }
 // Touchdowns per target and per carry across the league, then what a player's recent opportunity should have produced.
@@ -191,8 +221,8 @@ function projectPlayerChain(year, week, p, ctx){
   // the team's implied total from the betting line: a high-scoring game lifts everyone on the offense
   if(on('total') && g && g.ou!=null && g.sp!=null && ['QB','RB','WR','TE','K'].includes(p.pos)){
     const f = projClip(Math.pow((g.ou/2+g.sp/2)/22.5, PROJ_CFG.totalPower), 0.9, 1.12); layers.total = proj*(f-1); proj *= f; }
-  // weather: wind and rain hurt the pass game and kickers; domes are ignored
-  if(on('weather') && g && g.wx){ const f = projWeather(p.pos, g.wx, g.hab); if(f!==1){ layers.weather = proj*(f-1); proj *= f; } }
+  // weather: the study's percent change by position (rain, snow, wind, cold, heat, perfect, dome)
+  if(on('weather') && g && (g.wx || PROJ_DOMES.includes(g.hab))){ const f = projWeather(p.pos, g.wx, g.hab); if(f!==1){ layers.weather = proj*(f-1); proj *= f; } }
   // game script from the spread (5): favorites run, underdogs throw
   if(on('script') && g && g.sp!=null){ const s = projClip(g.sp, -14, 14); const k = {RB:0.006, WR:-0.003, TE:-0.003, QB:-0.002}[p.pos];
     if(k){ layers.script = proj*k*s; proj += layers.script; } }
@@ -385,14 +415,15 @@ function projPpg(year, week, owner){
   return n ? (n*projMean(mine)+3*lg)/(n+3) : lg;
 }
 // z-scores the win model works from: projected gap and season-average gap, each over the combined spread of the two teams.
-function projWinFeatures(year, week, a, b){
+function projWinFeatures(year, week, a, b, bonus){
   const A = projTeamCached(year, week, a), B = projTeamCached(year, week, b), sd = Math.sqrt(projSd(year,week,a)**2 + projSd(year,week,b)**2);
-  return {z:(A.proj-B.proj)/sd, ppg:(projPpg(year,week,a)-projPpg(year,week,b))/sd};
+  return {z:(A.proj+(bonus||0)-B.proj)/sd, ppg:(projPpg(year,week,a)-projPpg(year,week,b))/sd};
 }
 // Pregame win probability of owner `a` against `b`: the fitted logistic when there is one, else the raw normal stretched by past results.
-function projWinProb(year, week, a, b){
-  if(PROJ_CFG.winK!=null){ const f = projWinFeatures(year, week, a, b); return 1/(1+Math.exp(-(PROJ_CFG.winK*f.z + (PROJ_CFG.winW||0)*f.ppg))); }
-  const p = projRawWin(year, week, a, b); return 0.5 + projCalibration(year, week)*(p-0.5); }
+function projWinProb(year, week, a, b, bonus){
+  if(PROJ_CFG.winK!=null){ const f = projWinFeatures(year, week, a, b, bonus); return 1/(1+Math.exp(-(PROJ_CFG.winK*f.z + (PROJ_CFG.winW||0)*f.ppg))); }
+  const A = projTeamCached(year, week, a), B = projTeamCached(year, week, b), sd = Math.sqrt(projSd(year,week,a)**2 + projSd(year,week,b)**2);
+  const p = projPhi((A.proj+(bonus||0)-B.proj)/sd); return 0.5 + projCalibration(year, week)*(p-0.5); }
 
 // ---- a whole week ----
 function projWeek(year, week){

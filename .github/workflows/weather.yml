@@ -1,0 +1,44 @@
+name: Game weather
+
+# Hourly weather at each stadium for every NFL game (Open-Meteo), folded into the projection file.
+# Tuesday 8:30am (week ahead forecast), Thursday 4pm (before the night game), Sunday 10am and 12:30pm (final forecast before the 1pm games).
+on:
+  schedule:
+    - { cron: '30 8 * 9-12,1 2', timezone: 'America/New_York' }
+    - { cron: '0 16 * 9-12,1 4', timezone: 'America/New_York' }
+    - { cron: '0 10 * 9-12,1 0', timezone: 'America/New_York' }
+    - { cron: '30 12 * 9-12,1 0', timezone: 'America/New_York' }
+  workflow_dispatch:
+    inputs:
+      years: { description: 'Seasons to pull, space separated (blank = current)', required: false }
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  weather:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Pull weather
+        run: node tools/weather_scrape.mjs ${{ inputs.years }}
+      - name: Rebuild the projection file
+        run: node tools/build_nfl_model.mjs
+      - name: Commit
+        run: |
+          node --check nfl_model.js
+          git config user.name 'github-actions[bot]'
+          git config user.email 'github-actions[bot]@users.noreply.github.com'
+          git add data/weather nfl_model.js nfl_hist.js
+          if git diff --cached --quiet; then echo 'nothing new'; exit 0; fi
+          git commit -m "Game weather $(date -u +%F)"
+          git pull --rebase
+          git push

@@ -140,8 +140,7 @@ function motionPair(year, a, b, roundIdx, first){
   if(L && L.week===week) for(const g of L.games){ const x = ownerForTeam(year,g.a), y = ownerForTeam(year,g.b);
     if((x===a&&y===b)||(x===b&&y===a)){ const v = projLiveGame(year, week, g), pa = v.a===a?v.pa:1-v.pa; const sa = v.a===a?g.aPts:g.bPts, sb = v.a===a?g.bPts:g.aPts;
       const over = g.aLeft+g.bLeft===0; return {state: over?'final':'live', sa, sb, pa, winner: over ? (sa>=sb?a:b) : null}; } }
-  const A = projTeamCached(year, week, a), B = projTeamCached(year, week, b), sdv = Math.sqrt(projSd(year,week,a)**2+projSd(year,week,b)**2);
-  return {state:'pre', pa: projPhi((A.proj+bonus-B.proj)/sdv), winner:null};
+  return {state:'pre', pa: projWinProb(year, week, a, b, bonus), winner:null};   // calibrated, with the higher seed's home bonus
 }
 function motionBracketHtml(year, q){
   const reg = (FULL_SCHEDULE[year]||[]).filter(w=>!w.playoff).map(w=>w.w), first = Math.max(...reg)+1;
