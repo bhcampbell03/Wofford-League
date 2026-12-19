@@ -12142,9 +12142,10 @@ function draftRoomLive(){ const k = seasonPhase().key; return k==='offseason' ||
 function draftRoomOpen(){ return true; }
 function seasonBannerHtml(){
   let ph, ev; try{ ph = seasonPhase(); ev = seasonEvents(); }catch(e){ return ''; }
+  if(ph.key!=='offseason' && ph.key!=='preseason') return '';   // the calendar card is an offseason feature: it appears on Home only between seasons
   const next = ev.slice(0,4);
   const act = ph.key==='regular' ? `<button type="button" class="toggle-btn" onclick="goToPage('Playoffs')">Season Simulator</button>` : (draftRoomOpen() ? `<button type="button" class="toggle-btn" onclick="_transactionsSubTab='Draft Room';currentPage='Transactions';renderNav();renderPage();window.scrollTo(0,0)">Draft Room</button>` : '');
-  return `<div class="card cal-card"><div class="cal-top"><span class="cal-phase">${ph.label}</span><span class="note">${ph.sentence}</span></div>${next.length?`<ul class="cal-list">${next.map(e=>`<li><b>${e.title}</b><span class="note"> ${e.text}</span></li>`).join('')}</ul>`:''}<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${act}<button type="button" class="toggle-btn" onclick="seasonDownloadIcs()">Add to calendar</button><button type="button" class="toggle-btn" onclick="calSubscribeToggle()">Subscribe to a live feed</button></div><div id="calSub" style="display:none;margin-top:8px"></div></div>`;
+  return `<div class="card cal-card"><div class="cal-top"><span class="cal-phase">${ph.label}</span><span class="note">${ph.sentence}</span></div>${next.length?`<ul class="cal-list">${next.map(e=>`<li><b>${e.title}</b><span class="note"> ${e.text}</span></li>`).join('')}</ul>`:''}<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${act}<button type="button" class="toggle-btn" onclick="seasonDownloadIcs()">Add to calendar</button></div></div>`;
 }
 
 // ---- Draft Room (static prep tools) ----
