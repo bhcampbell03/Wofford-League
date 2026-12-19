@@ -656,11 +656,11 @@ function gbSplit(rows, spots, field){
   });
   return out;
 }
-function gbHeadHtml(g, wcExt){
-  return `<th class="num-cell" data-tip="${GB_DIV_TIP}">GB Div</th>` + (g.hasWc ? `<th class="num-cell${wcExt?' ext-col':''}" data-tip="${GB_WC_TIP}">GB WC</th>` : '');
+function gbHeadHtml(g, wcExt, hideDiv){
+  return `<th class="num-cell${hideDiv?' col-gone':''}" data-tip="${GB_DIV_TIP}">GB Div</th>` + (g.hasWc ? `<th class="num-cell${wcExt?' ext-col':''}" data-tip="${GB_WC_TIP}">GB WC</th>` : '');
 }
-function gbCellsHtml(g, owner, wcExt){
-  return `<td class="num-cell">${g.div[owner]!=null?g.div[owner]:'&mdash;'}</td>` + (g.hasWc ? `<td class="num-cell${wcExt?' ext-col':''}">${g.wc[owner]!=null?g.wc[owner]:'&mdash;'}</td>` : '');
+function gbCellsHtml(g, owner, wcExt, hideDiv){
+  return `<td class="num-cell${hideDiv?' col-gone':''}">${g.div[owner]!=null?g.div[owner]:'&mdash;'}</td>` + (g.hasWc ? `<td class="num-cell${wcExt?' ext-col':''}">${g.wc[owner]!=null?g.wc[owner]:'&mdash;'}</td>` : '');
 }
 // Playoff field size for a year's table: the real field for finished seasons
 // that have one on file, the current bylaw size for the season in progress.
