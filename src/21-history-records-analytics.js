@@ -317,7 +317,7 @@ function pageHistory(){
       <thead><tr>
         <th>Team</th><th class="num-cell gr-col">Grade</th><th class="num-cell wl-col">W</th><th class="num-cell wl-col">L</th>
         <th class="num-cell">Win%</th><th class="num-cell">Titles</th><th class="num-cell af-col">Avg. finish</th>
-        <th class="num-cell">Playoff W-L*</th><th class="num-cell" data-tip="All-time points for, regular season only (2022 on, current season to date). Switch to Playoffs or Both for points from real playoff-bracket games.">PF</th><th class="num-cell" data-tip="All-time points against, regular season only (2022 on, current season to date). Switch to Playoffs or Both for points against in real playoff-bracket games.">PA</th>
+        <th class="num-cell">Playoff W-L*</th><th class="num-cell" data-tip="All-time points for, regular season only (2022 on, current season to date). Switch to Playoffs or Both for points from real playoff-bracket games.">PF</th><th class="num-cell" data-tip="All-time points against, regular season only (2022 on, current season to date). Switch to Playoffs or Both for points against in real playoff-bracket games.">PA</th><th class="num-cell" data-tip="Career PF+: game-weighted across every regular season. 100 is the league average. Regular season only, whichever scope is selected.">PF+</th><th class="num-cell" data-tip="Career PA+: game-weighted across every regular season. 100 is the league average; above 100 means fewer points allowed than average.">PA+</th>
         <th class="num-cell ext-col">Blowout W</th><th class="num-cell ext-col">Blowout L</th>
         <th class="num-cell ext-col" data-tip="Weeks in 1st place: regular-season weeks this team sat first in the standings after that week's games.">Weeks in 1st</th><th class="num-cell ext-col">xW</th><th class="num-cell ext-col">xL</th>
         <th class="num-cell ext-col">Bench Left**</th>
@@ -338,6 +338,7 @@ function pageHistory(){
           <td class="num-cell">${ext.playoffW}-${ext.playoffL}</td>
           <td class="num-cell" data-reg="${r.pfYears? fmtPts(r.pf) : '&mdash;'}" data-all="${r.pfYears? fmtPts(r.pf+ext.playoffPF) : '&mdash;'}" data-pl="${ext.playoffW+ext.playoffL ? fmtPts(ext.playoffPF) : '&mdash;'}">${r.pfYears? fmtPts(r.pf) : '&mdash;'}</td>
           <td class="num-cell" data-reg="${r.pfYears? fmtPts(r.pa) : '&mdash;'}" data-all="${r.pfYears? fmtPts(r.pa+ext.playoffPA) : '&mdash;'}" data-pl="${ext.playoffW+ext.playoffL ? fmtPts(ext.playoffPA) : '&mdash;'}">${r.pfYears? fmtPts(r.pa) : '&mdash;'}</td>
+          ${plusTd(plusCareer(r.id)||{pfp:null,pap:null})}
           <td class="num-cell ext-col">${ext.blowoutW}</td>
           <td class="num-cell ext-col">${ext.blowoutL}</td>
           <td class="num-cell ext-col">${ext.weeksFirst}</td>
@@ -419,7 +420,7 @@ function pageHistory(){
           </div>
           ${highlightsHtml}
           <table class="sortable">
-            <thead><tr><th>#</th><th>Team</th>${hasConf?'<th>Div</th>':''}<th class="num-cell">W</th><th class="num-cell">L</th><th class="num-cell">Win%</th>${gbHeadHtml(gbs)}${roster[0].pf!=null?'<th class="num-cell">PF</th><th class="num-cell">PA</th>':''}${sos?'<th class="num-cell">SOS Rank</th><th class="num-cell">SOS</th>':''}</tr></thead>
+            <thead><tr><th>#</th><th>Team</th>${hasConf?'<th>Div</th>':''}<th class="num-cell">W</th><th class="num-cell">L</th><th class="num-cell">Win%</th>${gbHeadHtml(gbs)}${roster[0].pf!=null?'<th class="num-cell">PF</th><th class="num-cell">PA</th>'+plusTh:''}${sos?'<th class="num-cell">SOS Rank</th><th class="num-cell">SOS</th>':''}</tr></thead>
             <tbody>
               ${roster.map(t=>`<tr>
                 <td><span class="rank-badge ${t.rank===1?'gold':''}">${t.rank}</span></td>
@@ -429,7 +430,7 @@ function pageHistory(){
                 <td class="num-cell">${t.l}</td>
                 <td class="num-cell">${pctFmt(t.pct)}</td>
                 ${gbCellsHtml(gbs, t.owner)}
-                ${t.pf!=null?`<td class="num-cell">${t.pf.toFixed(1)}</td><td class="num-cell">${t.pa.toFixed(1)}</td>`:''}
+                ${t.pf!=null?`<td class="num-cell">${t.pf.toFixed(1)}</td><td class="num-cell">${t.pa.toFixed(1)}</td>${plusTd((plusStats(year)[t.owner])||{pfp:null,pap:null})}`:''}
                 ${sos?`<td class="num-cell">${sosById[t.owner]?sosById[t.owner].rank:'&mdash;'}</td><td class="num-cell">${sosById[t.owner]?sosById[t.owner].index.toFixed(1):'&mdash;'}</td>`:''}
               </tr>`).join("")}
             </tbody>
@@ -1223,7 +1224,7 @@ function renderScoringLuckTable(years){
     <table class="sortable">
       <thead><tr>
         <th>Team</th><th class="num-cell">W</th><th class="num-cell">L</th>
-        <th class="num-cell">PF</th><th class="num-cell">PA</th><th class="num-cell">Diff</th>
+        <th class="num-cell">PF</th><th class="num-cell">PA</th>${plusTh}<th class="num-cell">Diff</th>
         <th class="num-cell">xW</th><th class="num-cell">xL</th><th class="num-cell">Luck</th>
         <th class="num-cell">All-Play</th>
       </tr></thead>
@@ -1234,6 +1235,7 @@ function renderScoringLuckTable(years){
           <td class="num-cell">${r.l}</td>
           <td class="num-cell">${r.pf.toFixed(1)}</td>
           <td class="num-cell">${r.pa.toFixed(1)}</td>
+          ${plusTd(plusForYears(r.id, years))}
           <td class="num-cell">${r.diff>0?'+':''}${r.diff.toFixed(1)}</td>
           <td class="num-cell">${r.xW}</td>
           <td class="num-cell">${r.xL}</td>
@@ -1706,6 +1708,7 @@ function pageAnalytics(){
       {id:'jump-turning', label:'Turning-Point Games'},
       {id:'jump-draftstyles', label:'Draft Strategy Styles'},
       {id:'jump-draftforecast', label:'Draft-Day Forecast'},
+      {id:'jump-plusstats', label:'PF+ and PA+'},
       {id:'jump-waterfall', label:'Where the Wins Came From'},
       {id:'jump-market', label:'Market Inefficiency'},
       {id:'jump-construction', label:'Roster Construction'},
@@ -1921,6 +1924,7 @@ function pageAnalytics(){
     ${turningPointHtml()}
     ${draftStylesHtml()}
     ${draftForecastHtml()}
+    ${plusStatsHtml()}
     ${waterfallHtml()}
     ${marketInefficiencyHtml()}
     ${rosterConstructionHtml()}

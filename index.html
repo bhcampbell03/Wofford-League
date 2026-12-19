@@ -948,6 +948,11 @@ if(typeof MATCHUPS==="undefined"){
 
   .division-grid{display:grid;grid-template-columns:1fr 1fr;gap:22px;}
   .division-grid>div{min-width:0;}
+  /* Current Season: the page column widens and trims its side padding so each division's standings fit without a horizontal scrollbar.
+     Two divisions sit side by side only when each column can hold the table; otherwise they stack at full width. */
+  .wrap.wrap-wide{max-width:min(99vw,1880px);padding-left:10px;padding-right:10px;}
+  .wrap-wide .division-grid{grid-template-columns:repeat(auto-fit,minmax(850px,1fr));margin:0;gap:18px;}
+  .wrap-wide .division-grid.expanded{grid-template-columns:1fr;}
   @media(max-width:820px){.division-grid{grid-template-columns:1fr;}}
   .division-name{font-family:var(--font-display);font-weight:800;font-size:15px;margin-bottom:8px;letter-spacing:0.02em;}
   .div-leader-mark{color:var(--gold-deep);font-size:11px;line-height:0;margin-left:5px;cursor:help;}
@@ -4627,7 +4632,7 @@ function pageHistory(){
       <thead><tr>
         <th>Team</th><th class="num-cell gr-col">Grade</th><th class="num-cell wl-col">W</th><th class="num-cell wl-col">L</th>
         <th class="num-cell">Win%</th><th class="num-cell">Titles</th><th class="num-cell af-col">Avg. finish</th>
-        <th class="num-cell">Playoff W-L*</th><th class="num-cell" data-tip="All-time points for, regular season only (2022 on, current season to date). Switch to Playoffs or Both for points from real playoff-bracket games.">PF</th><th class="num-cell" data-tip="All-time points against, regular season only (2022 on, current season to date). Switch to Playoffs or Both for points against in real playoff-bracket games.">PA</th>
+        <th class="num-cell">Playoff W-L*</th><th class="num-cell" data-tip="All-time points for, regular season only (2022 on, current season to date). Switch to Playoffs or Both for points from real playoff-bracket games.">PF</th><th class="num-cell" data-tip="All-time points against, regular season only (2022 on, current season to date). Switch to Playoffs or Both for points against in real playoff-bracket games.">PA</th><th class="num-cell" data-tip="Career PF+: game-weighted across every regular season. 100 is the league average. Regular season only, whichever scope is selected.">PF+</th><th class="num-cell" data-tip="Career PA+: game-weighted across every regular season. 100 is the league average; above 100 means fewer points allowed than average.">PA+</th>
         <th class="num-cell ext-col">Blowout W</th><th class="num-cell ext-col">Blowout L</th>
         <th class="num-cell ext-col" data-tip="Weeks in 1st place: regular-season weeks this team sat first in the standings after that week's games.">Weeks in 1st</th><th class="num-cell ext-col">xW</th><th class="num-cell ext-col">xL</th>
         <th class="num-cell ext-col">Bench Left**</th>
@@ -4648,6 +4653,7 @@ function pageHistory(){
           <td class="num-cell">${ext.playoffW}-${ext.playoffL}</td>
           <td class="num-cell" data-reg="${r.pfYears? fmtPts(r.pf) : '&mdash;'}" data-all="${r.pfYears? fmtPts(r.pf+ext.playoffPF) : '&mdash;'}" data-pl="${ext.playoffW+ext.playoffL ? fmtPts(ext.playoffPF) : '&mdash;'}">${r.pfYears? fmtPts(r.pf) : '&mdash;'}</td>
           <td class="num-cell" data-reg="${r.pfYears? fmtPts(r.pa) : '&mdash;'}" data-all="${r.pfYears? fmtPts(r.pa+ext.playoffPA) : '&mdash;'}" data-pl="${ext.playoffW+ext.playoffL ? fmtPts(ext.playoffPA) : '&mdash;'}">${r.pfYears? fmtPts(r.pa) : '&mdash;'}</td>
+          ${plusTd(plusCareer(r.id)||{pfp:null,pap:null})}
           <td class="num-cell ext-col">${ext.blowoutW}</td>
           <td class="num-cell ext-col">${ext.blowoutL}</td>
           <td class="num-cell ext-col">${ext.weeksFirst}</td>
@@ -4729,7 +4735,7 @@ function pageHistory(){
           </div>
           ${highlightsHtml}
           <table class="sortable">
-            <thead><tr><th>#</th><th>Team</th>${hasConf?'<th>Div</th>':''}<th class="num-cell">W</th><th class="num-cell">L</th><th class="num-cell">Win%</th>${gbHeadHtml(gbs)}${roster[0].pf!=null?'<th class="num-cell">PF</th><th class="num-cell">PA</th>':''}${sos?'<th class="num-cell">SOS Rank</th><th class="num-cell">SOS</th>':''}</tr></thead>
+            <thead><tr><th>#</th><th>Team</th>${hasConf?'<th>Div</th>':''}<th class="num-cell">W</th><th class="num-cell">L</th><th class="num-cell">Win%</th>${gbHeadHtml(gbs)}${roster[0].pf!=null?'<th class="num-cell">PF</th><th class="num-cell">PA</th>'+plusTh:''}${sos?'<th class="num-cell">SOS Rank</th><th class="num-cell">SOS</th>':''}</tr></thead>
             <tbody>
               ${roster.map(t=>`<tr>
                 <td><span class="rank-badge ${t.rank===1?'gold':''}">${t.rank}</span></td>
@@ -4739,7 +4745,7 @@ function pageHistory(){
                 <td class="num-cell">${t.l}</td>
                 <td class="num-cell">${pctFmt(t.pct)}</td>
                 ${gbCellsHtml(gbs, t.owner)}
-                ${t.pf!=null?`<td class="num-cell">${t.pf.toFixed(1)}</td><td class="num-cell">${t.pa.toFixed(1)}</td>`:''}
+                ${t.pf!=null?`<td class="num-cell">${t.pf.toFixed(1)}</td><td class="num-cell">${t.pa.toFixed(1)}</td>${plusTd((plusStats(year)[t.owner])||{pfp:null,pap:null})}`:''}
                 ${sos?`<td class="num-cell">${sosById[t.owner]?sosById[t.owner].rank:'&mdash;'}</td><td class="num-cell">${sosById[t.owner]?sosById[t.owner].index.toFixed(1):'&mdash;'}</td>`:''}
               </tr>`).join("")}
             </tbody>
@@ -5533,7 +5539,7 @@ function renderScoringLuckTable(years){
     <table class="sortable">
       <thead><tr>
         <th>Team</th><th class="num-cell">W</th><th class="num-cell">L</th>
-        <th class="num-cell">PF</th><th class="num-cell">PA</th><th class="num-cell">Diff</th>
+        <th class="num-cell">PF</th><th class="num-cell">PA</th>${plusTh}<th class="num-cell">Diff</th>
         <th class="num-cell">xW</th><th class="num-cell">xL</th><th class="num-cell">Luck</th>
         <th class="num-cell">All-Play</th>
       </tr></thead>
@@ -5544,6 +5550,7 @@ function renderScoringLuckTable(years){
           <td class="num-cell">${r.l}</td>
           <td class="num-cell">${r.pf.toFixed(1)}</td>
           <td class="num-cell">${r.pa.toFixed(1)}</td>
+          ${plusTd(plusForYears(r.id, years))}
           <td class="num-cell">${r.diff>0?'+':''}${r.diff.toFixed(1)}</td>
           <td class="num-cell">${r.xW}</td>
           <td class="num-cell">${r.xL}</td>
@@ -6016,6 +6023,7 @@ function pageAnalytics(){
       {id:'jump-turning', label:'Turning-Point Games'},
       {id:'jump-draftstyles', label:'Draft Strategy Styles'},
       {id:'jump-draftforecast', label:'Draft-Day Forecast'},
+      {id:'jump-plusstats', label:'PF+ and PA+'},
       {id:'jump-waterfall', label:'Where the Wins Came From'},
       {id:'jump-market', label:'Market Inefficiency'},
       {id:'jump-construction', label:'Roster Construction'},
@@ -6231,6 +6239,7 @@ function pageAnalytics(){
     ${turningPointHtml()}
     ${draftStylesHtml()}
     ${draftForecastHtml()}
+    ${plusStatsHtml()}
     ${waterfallHtml()}
     ${marketInefficiencyHtml()}
     ${rosterConstructionHtml()}
@@ -15818,6 +15827,7 @@ function pageLiveSeason(){
       // Playoff picture: division leaders always make the field and get the top seeds.
       const pic = playoffPictureFor(standings);
       const gbs = gbSplit(standings, CURRENT_SEASON_PLAYOFF_SPOTS);
+      const plusById = plusStats(year);
       const pfRankById = {}; standings.slice().sort((a,b)=>b.pf-a.pf).forEach((r,i)=>{ pfRankById[r.owner]=i+1; });
       const streakById = currentActiveStreaks(year);
       const wk1ById = {}; { const sw = computeStandingsByWeek(year); Object.keys(sw.series).forEach(id=>{ wk1ById[id] = sw.series[id].filter(x=>x===1).length; }); }
@@ -15831,7 +15841,7 @@ function pageLiveSeason(){
         })); }
       const prevPosById = {};
       if(prevStandings.length) playoffPictureFor(prevStandings).order.forEach((id,i)=>{ prevPosById[id] = i+1; });
-      const headRow = `<tr><th>#</th><th class="team-col">Team</th><th class="num-cell">W-L</th>${gbHeadHtml(gbs,true)}<th class="num-cell" data-tip="Points for.">PF</th><th class="num-cell" data-tip="Points against.">PA</th><th class="num-cell ext-col" data-tip="Points for per game.">PF/G</th><th class="num-cell ext-col" data-tip="Points against per game.">PA/G</th><th class="num-cell ext-col" data-tip="Rank in points for, 1 = most. Points for is the playoff tiebreaker after record.">PF Rk</th><th class="num-cell" data-tip="Strength of schedule: how well every other team would have done on this team's schedule so far. 100 = league-average schedule; above 100 is tougher, below is easier.">SOS</th><th class="num-cell" data-tip="Record counting two games a week: the real matchup plus a game against that week's league median score (the average of the 6th and 7th highest scores). Beat the median and you get an extra win.">Median W-L</th><th class="num-cell" data-tip="Playoff odds from a 2,000-simulation Monte Carlo projection of the rest of the season.">Playoff%</th><th class="num-cell" data-tip="Title odds from a 2,000-simulation Monte Carlo projection of the rest of the season.">Title%</th><th class="num-cell ext-col" data-tip="Chance of finishing as the 1 seed (the first-round bye) in a 2,000-simulation Monte Carlo projection of the rest of the season.">1-Seed%</th><th class="num-cell ext-col" data-tip="Current streak: W = wins in a row, L = losses in a row.">Streak</th><th class="num-cell ext-col" data-tip="Record against teams in the same division.">Div Rec</th><th class="num-cell ext-col" data-tip="Weeks in 1st place: regular-season weeks this team sat first in the standings (record, then points for) after that week's games.">Weeks in 1st</th></tr>`;
+      const headRow = `<tr><th>#</th><th class="team-col">Team</th><th class="num-cell">W-L</th>${gbHeadHtml(gbs,true)}<th class="num-cell" data-tip="Points for.">PF</th><th class="num-cell" data-tip="Points against.">PA</th>${plusTh}<th class="num-cell ext-col" data-tip="Points for per game.">PF/G</th><th class="num-cell ext-col" data-tip="Points against per game.">PA/G</th><th class="num-cell ext-col" data-tip="Rank in points for, 1 = most. Points for is the playoff tiebreaker after record.">PF Rk</th><th class="num-cell" data-tip="Strength of schedule: how well every other team would have done on this team's schedule so far. 100 = league-average schedule; above 100 is tougher, below is easier.">SOS</th><th class="num-cell" data-tip="Record counting two games a week: the real matchup plus a game against that week's league median score (the average of the 6th and 7th highest scores). Beat the median and you get an extra win.">Median W-L</th><th class="num-cell" data-tip="Playoff odds from a 2,000-simulation Monte Carlo projection of the rest of the season.">Playoff%</th><th class="num-cell" data-tip="Title odds from a 2,000-simulation Monte Carlo projection of the rest of the season.">Title%</th><th class="num-cell ext-col" data-tip="Chance of finishing as the 1 seed (the first-round bye) in a 2,000-simulation Monte Carlo projection of the rest of the season.">1-Seed%</th><th class="num-cell ext-col" data-tip="Current streak: W = wins in a row, L = losses in a row.">Streak</th><th class="num-cell ext-col" data-tip="Record against teams in the same division.">Div Rec</th><th class="num-cell ext-col" data-tip="Weeks in 1st place: regular-season weeks this team sat first in the standings (record, then points for) after that week's games.">Weeks in 1st</th></tr>`;
       function rowHtml(r, idSuffix='', pos=null, prevPos=null, lead=null){
         const ap = allPlayById[r.owner];
         const shownRank = pos!=null ? pos : r.rank;
@@ -15861,6 +15871,7 @@ function pageLiveSeason(){
           ${gbCellsHtml(gbs, r.owner, true)}
           <td class="num-cell">${r.pf.toFixed(1)}</td>
           <td class="num-cell">${r.pa.toFixed(1)}</td>
+          ${plusTd(plusById[r.owner]||{pfp:null,pap:null})}
           <td class="num-cell ext-col">${r.games ? (r.pf/r.games).toFixed(1) : '&mdash;'}</td>
           <td class="num-cell ext-col">${r.games ? (r.pa/r.games).toFixed(1) : '&mdash;'}</td>
           <td class="num-cell ext-col">${pfRankById[r.owner]!=null ? pfRankById[r.owner] : '&mdash;'}</td>
@@ -15885,12 +15896,12 @@ function pageLiveSeason(){
         <div class="table-wrap standings-wrap">
           <table class="table-compact division-table league-sort no-collapse${window._standingsExpanded?' extended':''}" id="leagueTable">
             <thead>${headRow}</thead>
-            <tbody>${leagueRows.map((r,i)=>(i===CURRENT_SEASON_PLAYOFF_SPOTS ? `<tr class="playoff-line-row"><td colspan="20" style="padding:2px 0"><div style="border-top:2px dashed var(--gold-deep)" title="Playoff line: top ${CURRENT_SEASON_PLAYOFF_SPOTS} make the playoffs"></div></td></tr>` : '') + rowHtml(r,'L',i+1,prevPosById[r.owner]!=null?prevPosById[r.owner]:null,gbLeader(leagueRows))).join("")}</tbody>
+            <tbody>${leagueRows.map((r,i)=>(i===CURRENT_SEASON_PLAYOFF_SPOTS ? `<tr class="playoff-line-row"><td colspan="22" style="padding:2px 0"><div style="border-top:2px dashed var(--gold-deep)" title="Playoff line: top ${CURRENT_SEASON_PLAYOFF_SPOTS} make the playoffs"></div></td></tr>` : '') + rowHtml(r,'L',i+1,prevPosById[r.owner]!=null?prevPosById[r.owner]:null,gbLeader(leagueRows))).join("")}</tbody>
           </table>
         </div>
         <p class="note" style="margin-top:8px"><span id="leagueSortNote"></span>The ${CURRENT_SEASON_PLAYOFF_SPOTS}-team playoff field is above the dashed line: the two division leaders (${DIV_LEADER_MARK}) are always in and seeded first, then the best remaining records (win%, then points for). Teams below the line are ranked by record.</p>
       </div>
-      <div class="division-grid" id="standingsBody" data-year="${year}" style="display:${standingsView==='division'?'grid':'none'}">
+      <div class="division-grid${window._standingsExpanded?' expanded':''}" id="standingsBody" data-year="${year}" style="display:${standingsView==='division'?'grid':'none'}">
         ${groups.map(g=>{
           const rows = g.owners.map(id=>standingsById[id]).filter(Boolean).sort((a,b)=>b.pct-a.pct || b.pf-a.pf);
           return `<div>
@@ -15988,6 +15999,7 @@ function pageLiveSeason(){
 function toggleStandingsExpanded(){
   window._standingsExpanded = !window._standingsExpanded;
   document.querySelectorAll('#leagueTable, #standingsBody table').forEach(t=>t.classList.toggle('extended', window._standingsExpanded));
+  const g = document.getElementById('standingsBody'); if(g) g.classList.toggle('expanded', !!window._standingsExpanded);
   const b = document.getElementById('standingsExpandBtn'); if(b) b.classList.toggle('active', window._standingsExpanded);
 }
 function setStandingsView(view){
@@ -16279,6 +16291,7 @@ function applyGlossaryTips(root){
 }
 
 const GLOSSARY = [
+  {term:"PF+ and PA+", def:"Points for and points against indexed to the league average, in the style of baseball's plus stats. PF+ = 100 \u00d7 a team's points per game \u00f7 the league's points per game that season. PA+ = 100 \u00d7 the league's points per game \u00f7 the points the team allowed per game, so above 100 is better on both. 100 is average; a PF+ of 112 means 12% more scoring than average. Regular season only, games against Ryan Methot's team excluded. Career figures weight each season by games played. PA+ is mostly the opponents' own scoring, so it reads as schedule."},
   {term:"Elo rating", def:"A running strength score for each owner. Every team starts at 1500; after each game it moves toward the result, by more when the win was unexpected, and the margin of victory adds a little. The All-Time Strength chart plots it week by week across every season."},
   {term:"Noll-Scully ratio", def:"The spread of the league's win percentages divided by the spread that coin-flip results would produce over the same number of games. 1.00 means records look like pure chance; the higher it is, the more real talent gaps there are."},
   {term:"Brier score", def:"A grade for win probabilities: the average squared gap between the probability given and what happened (1 for a win, 0 for a loss). Lower is better. Always calling 50% scores 0.250."},
@@ -19484,6 +19497,58 @@ function playoffExtStats(id){
   if(!x) return {seasons:0, finals:0, avgF:'&mdash;', avgA:'&mdash;', hi:'&mdash;', lo:'&mdash;', bw:0, bl:0, seed:'&mdash;'};
   return {seasons:x.seasons, finals:x.finals, avgF:f1(m(x.f)), avgA:f1(m(x.a)), hi:x.f.length?Math.max(...x.f).toFixed(1):'&mdash;', lo:x.f.length?Math.min(...x.f).toFixed(1):'&mdash;', bw:x.bw, bl:x.bl, seed:f1(m(x.seeds))};
 }
+//@@ src/46-plus-stats.js
+/* ============ PF+ AND PA+ : points for and against indexed to the league average (100 = average) ============ */
+// PF+ = 100 x (team points per game / league points per game). PA+ = 100 x (league points per game / team points allowed per game), so above 100 is better on both.
+// Regular season only, per game, the league average taken from that season's own games. Games against Ryan Methot's team are left out, like the rest of the analytics.
+const _plusCache = {};
+function plusStats(year){
+  const games = qfRegularGames(year), key = year+':'+games.length; if(_plusCache[key]) return _plusCache[key];
+  const t = {}; let pf = 0;
+  games.forEach(g=>{ [[g.a,g.sa,g.sb],[g.b,g.sb,g.sa]].forEach(([o,f,p])=>{ const r = t[o] || (t[o] = {g:0, pf:0, pa:0}); r.g++; r.pf += f; r.pa += p; pf += f; }); });
+  const lg = games.length ? pf/(games.length*2) : 0, out = {};
+  Object.keys(t).forEach(o=>{ const r = t[o]; out[o] = {g:r.g, ppg:r.pf/r.g, apg:r.pa/r.g, lg, pfp:lg&&r.pf?100*(r.pf/r.g)/lg:null, pap:lg&&r.pa?100*lg/(r.pa/r.g):null}; });
+  return _plusCache[key] = out;
+}
+function plusCareer(owner){
+  let g = 0, a = 0, b = 0;
+  qfYears().forEach(y=>{ const r = plusStats(y)[owner]; if(r && r.pfp!=null){ g += r.g; a += r.pfp*r.g; b += r.pap*r.g; } });
+  return g ? {g, pfp:a/g, pap:b/g} : null;
+}
+const plusFmt = x => x==null ? '&mdash;' : x.toFixed(1);
+// Shade by distance from 100 so a quick scan finds the strong and weak seasons.
+const plusCls = x => x==null ? '' : x>=110 ? 'luck-pos' : x<=90 ? 'luck-neg' : '';
+const PLUS_TIP_PF = 'PF+: points per game as a percentage of the league average that season. 100 is average, 110 is 10% more scoring than average.';
+const PLUS_TIP_PA = 'PA+: the league average points per game as a percentage of the points this team allowed per game. 100 is average; above 100 means fewer points allowed than average (mostly a result of the opponents drawn).';
+
+/* ---------- Analytics section: every season and career ---------- */
+let _plusMode = 'pfp';
+function plusSetMode(m){ _plusMode = m; const el = document.getElementById('plusBody'); if(el) el.innerHTML = plusBodyHtml(); }
+function plusBodyHtml(){
+  const ys = qfYears(), owners = QF_OWNERS().filter(o=>ys.some(y=>plusStats(y)[o]));
+  const k = _plusMode, val = r=>r ? r[k] : null;
+  const rows = owners.map(o=>{ const c = plusCareer(o); return {o, c:c?c[k]:null, byYear:ys.map(y=>val(plusStats(y)[o]))}; }).sort((a,b)=>(b.c||0)-(a.c||0));
+  return `<div class="chart-toolbar" style="margin-bottom:8px"><span class="note" style="margin:0 8px 0 0">Show</span>
+      <button type="button" class="toggle-btn${k==='pfp'?' active':''}" onclick="plusSetMode('pfp')">PF+ (scoring)</button>
+      <button type="button" class="toggle-btn${k==='pap'?' active':''}" onclick="plusSetMode('pap')">PA+ (points allowed)</button></div>
+    <div class="table-wrap"><table class="sortable"><thead><tr><th>Team</th>${ys.map(y=>`<th class="num-cell">${y}${isProvisionalYear(y)?'*':''}</th>`).join('')}<th class="num-cell" data-tip="Game-weighted average of the seasons.">Career</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td class="team-name">${currentTeamName(r.o)}</td>${r.byYear.map(v=>`<td class="num-cell ${plusCls(v)}">${plusFmt(v)}</td>`).join('')}<td class="num-cell"><b>${plusFmt(r.c)}</b></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="note" style="margin:8px 0 0">${k==='pfp'?'PF+ is a team\'s points per game as a percentage of that season\'s league average. Green is 110 or more, red is 90 or less.':'PA+ is the league average points per game as a percentage of the points a team allowed per game, so above 100 means fewer points allowed. Points against is mostly the opponents\' own scoring, so treat PA+ as a read on schedule, next to PF+.'} ${ys.some(isProvisionalYear)?'* Regular season to date.':''}</p>`;
+}
+function plusStatsHtml(){
+  return `<div id="jump-plusstats" class="section-title" style="margin-top:32px;">${iconSvg('standings')}PF+ and PA+ <span class="sub">points for and against, indexed to the league average</span></div>
+  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Borrowed from baseball's plus stats: 100 is the league average for that season, so a 112 PF+ means 12% more scoring than the average team. Because it compares each team with its own season, a 115 in 2023 and a 115 in 2025 mean the same thing. Regular season only; games against Ryan Methot's team are excluded.</p><div id="plusBody">${plusBodyHtml()}</div></div>`;
+}
+
+// PF+ and PA+ for an owner over a set of seasons, game-weighted.
+function plusForYears(owner, years){
+  let g = 0, a = 0, b = 0;
+  years.forEach(y=>{ const r = plusStats(+y)[owner]; if(r && r.pfp!=null){ g += r.g; a += r.pfp*r.g; b += r.pap*r.g; } });
+  return g ? {g, pfp:a/g, pap:b/g} : {g:0, pfp:null, pap:null};
+}
+const plusTh = '<th class="num-cell" data-tip="'+PLUS_TIP_PF+'">PF+</th><th class="num-cell" data-tip="'+PLUS_TIP_PA+'">PA+</th>';
+const plusTd = r => `<td class="num-cell ${plusCls(r.pfp)}">${r.pfp==null?'&mdash;':r.pfp.toFixed(0)}</td><td class="num-cell ${plusCls(r.pap)}">${r.pap==null?'&mdash;':r.pap.toFixed(0)}</td>`;
 //@@ src/46-queue-features.js
 /* ============ ANALYTICS ADDITIONS: close games, turning points, draft styles, draft-day forecast, conditional search ============ */
 // Every section here reads only data already on the site. Ryan Methot (rm2) is left out of every table, like everywhere else.
@@ -22543,6 +22608,7 @@ const AH_FEATURES = [
   {key:'turning', icon:'timeline', title:'Turning-Point Games', blurb:'The games that moved a team\'s playoff odds the most in each season, with the odds before and after for both sides.', years:false, secs:[['jump-turning','Turning-Point Games']]},
   {key:'dstyle',  icon:'draft',    title:'Draft Styles & Forecast', blurb:'Each draft labeled by strategy (early QB, Zero RB, RB heavy and so on) with its results, plus how well the draft-day forecast predicted the standings.', years:false, secs:[['jump-draftstyles','Draft Strategy Styles'],['jump-draftforecast','Draft-Day Forecast']]},
   {key:'csearch', icon:'target',   title:'Conditional Search', blurb:'Build conditions on team-seasons (points per game, finish, playoffs, grade) or player-seasons (position, points, starts, age) and list everything that matches.', years:false, secs:[['jump-condsearch','Conditional Search']]},
+  {key:'plus', icon:'standings', title:'PF+ and PA+', blurb:'Points for and against indexed to the league average, 100 being average, for every team and season.', years:false, secs:[['jump-plusstats','PF+ and PA+']]},
   {key:'waterfall', icon:'timeline', title:'Where the Wins Came From', blurb:'Pick a team and season and see its wins above .500 split into schedule luck, draft, waivers, trades and everything else.', years:false, secs:[['jump-waterfall','Where the Wins Came From']]},
   {key:'market', icon:'target', title:'Market Inefficiency', blurb:'Where the league overpays or gets a bargain: early reaches, positions, rounds and the best weeks to pick up players.', years:false, secs:[['jump-market','Market Inefficiency']]},
   {key:'construction', icon:'target', title:'Roster Construction', blurb:'Which position mixes (QB heavy, RB heavy, balanced and so on) have actually won in this league.', years:false, secs:[['jump-construction','Roster Construction']]},
@@ -22591,6 +22657,7 @@ const AH_ABOUT = {
   turning:{text:"After each week of a season, the rest of the real schedule is played out 1,200 times with every team scoring at its points per game so far, pulled toward the league average. A game's swing is how far its result moved the odds, measured against the same simulation with that one result reversed. The three largest swings of each season are listed."},
   dstyle:{text:"Labels each draft from its first rounds (early QB, early TE, Zero RB, RB heavy, WR heavy, balanced) and shows how each style finished. The forecast section values every pick at what players of his position and ADP rank have averaged per game, adds a lineup's worth for each team, and compares the resulting order to the final standings."},
   csearch:{text:"A condition builder for two lists: every team-season and every player-season on file. Add conditions such as points per game of 125 or more and finish of 4 or better, and all rows that meet every condition come back with links to the team or player page."},
+  plus:{text:"PF+ is a team's points per game as a percentage of the league average that season; PA+ is the league average as a percentage of points allowed per game. 100 is average and above 100 is better on both."},
   waterfall:{text:"Splits a team's wins above .500 into luck (actual wins minus the wins its weekly scores would earn against every team) and strength. Strength is divided by where the points came from: drafted players, waiver pickups, trade acquisitions, and everything else, each measured against the league average for that source and converted to wins at the league-wide rate."},
   market:{text:"Compares what each draft pick returned with what players at the same position and ADP rank return on average. Shows whether early reaches paid off, which positions and rounds are overpaid, and how waiver pickups perform by time of season."},
   construction:{text:"Describes each team-season by the share of started points from each position, labels it QB heavy, RB heavy, WR heavy, TE heavy or balanced, and shows how each type finished. Descriptive only: a high share can be a result of winning as much as a cause."},
@@ -22732,6 +22799,7 @@ function analyticsHubInit(app){
   syncLinked();
 }
 function polishPage(app){
+  app.classList.toggle('wrap-wide', currentPage==='Current Season');
   collapseSections(app); if(currentPage==='Analytics') analyticsHubInit(app); mobilizeTables(app); collapseWideTables(app); renderMobileChips(); animateNumbers(app); updateJumpNavOffset(); updateJumpNavSpy();
 }
 (function(){
@@ -22807,8 +22875,8 @@ function condenseNotes(root){
 // The hub registry (AH_FEATURES in 48-interactions-boot.js) lists every section as its own tile. This pass folds related ones into one tile whose sections become tabs.
 // Section ids (jump-...) do not change, so jump links, the mobile chips and analyticsHubFor() keep working.
 const AH_MERGES = [
-  {key:'scoring', title:'Scoring & Results', icon:'standings', order:['charts','scoring','boards','halves','close'], q:'Who scored, who won and how close was it?',
-   how:'Charts and Scoring & Luck follow the season picker; the other tabs cover every season at once. Win % and points per game are the base measures; Luck compares a team\'s record with the wins its weekly scores earned against everyone (<a class="gloss-link" data-g="luck-xw-xl">xW</a>). Pick a tab to see what its columns mean.'},
+  {key:'scoring', title:'Scoring & Results', icon:'standings', order:['charts','scoring','plus','boards','halves','close'], q:'Who scored, who won and how close was it?',
+   how:'Charts and Scoring & Luck follow the season picker; the other tabs cover every season at once. Win % and points per game are the base measures; Luck compares a team\'s record with the wins its weekly scores earned against everyone (<a class="gloss-link" data-g="luck-xw-xl">xW</a>). PF+ and PA+ index points for and against to the league average (<a class="gloss-link" data-g="pf-and-pa">PF+ and PA+</a>). Pick a tab to see what its columns mean.'},
   {key:'health', title:'League Health', icon:'standings', order:['health'], q:'Is the league getting more even?',
    how:'Parity asks whether talent gaps are real or just luck. The <a class="gloss-link" data-g="noll-scully-ratio">Noll-Scully ratio</a> compares the real spread of win percentages with coin-flip results (1.00 is pure chance). The table under the Parity chart gives it for every season, along with how much of the spread is skill.'},
   {key:'strength', title:'Strength & Milestones', icon:'timeline', order:['strength','milestones'], q:'Who has been the best team over time, and what record is about to fall?',

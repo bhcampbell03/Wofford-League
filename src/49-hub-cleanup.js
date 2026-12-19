@@ -2,8 +2,8 @@
 // The hub registry (AH_FEATURES in 48-interactions-boot.js) lists every section as its own tile. This pass folds related ones into one tile whose sections become tabs.
 // Section ids (jump-...) do not change, so jump links, the mobile chips and analyticsHubFor() keep working.
 const AH_MERGES = [
-  {key:'scoring', title:'Scoring & Results', icon:'standings', order:['charts','scoring','boards','halves','close'], q:'Who scored, who won and how close was it?',
-   how:'Charts and Scoring & Luck follow the season picker; the other tabs cover every season at once. Win % and points per game are the base measures; Luck compares a team\'s record with the wins its weekly scores earned against everyone (<a class="gloss-link" data-g="luck-xw-xl">xW</a>). Pick a tab to see what its columns mean.'},
+  {key:'scoring', title:'Scoring & Results', icon:'standings', order:['charts','scoring','plus','boards','halves','close'], q:'Who scored, who won and how close was it?',
+   how:'Charts and Scoring & Luck follow the season picker; the other tabs cover every season at once. Win % and points per game are the base measures; Luck compares a team\'s record with the wins its weekly scores earned against everyone (<a class="gloss-link" data-g="luck-xw-xl">xW</a>). PF+ and PA+ index points for and against to the league average (<a class="gloss-link" data-g="pf-and-pa">PF+ and PA+</a>). Pick a tab to see what its columns mean.'},
   {key:'health', title:'League Health', icon:'standings', order:['health'], q:'Is the league getting more even?',
    how:'Parity asks whether talent gaps are real or just luck. The <a class="gloss-link" data-g="noll-scully-ratio">Noll-Scully ratio</a> compares the real spread of win percentages with coin-flip results (1.00 is pure chance). The table under the Parity chart gives it for every season, along with how much of the spread is skill.'},
   {key:'strength', title:'Strength & Milestones', icon:'timeline', order:['strength','milestones'], q:'Who has been the best team over time, and what record is about to fall?',

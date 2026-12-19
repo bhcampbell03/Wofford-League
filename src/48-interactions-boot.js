@@ -1414,6 +1414,7 @@ const AH_FEATURES = [
   {key:'turning', icon:'timeline', title:'Turning-Point Games', blurb:'The games that moved a team\'s playoff odds the most in each season, with the odds before and after for both sides.', years:false, secs:[['jump-turning','Turning-Point Games']]},
   {key:'dstyle',  icon:'draft',    title:'Draft Styles & Forecast', blurb:'Each draft labeled by strategy (early QB, Zero RB, RB heavy and so on) with its results, plus how well the draft-day forecast predicted the standings.', years:false, secs:[['jump-draftstyles','Draft Strategy Styles'],['jump-draftforecast','Draft-Day Forecast']]},
   {key:'csearch', icon:'target',   title:'Conditional Search', blurb:'Build conditions on team-seasons (points per game, finish, playoffs, grade) or player-seasons (position, points, starts, age) and list everything that matches.', years:false, secs:[['jump-condsearch','Conditional Search']]},
+  {key:'plus', icon:'standings', title:'PF+ and PA+', blurb:'Points for and against indexed to the league average, 100 being average, for every team and season.', years:false, secs:[['jump-plusstats','PF+ and PA+']]},
   {key:'waterfall', icon:'timeline', title:'Where the Wins Came From', blurb:'Pick a team and season and see its wins above .500 split into schedule luck, draft, waivers, trades and everything else.', years:false, secs:[['jump-waterfall','Where the Wins Came From']]},
   {key:'market', icon:'target', title:'Market Inefficiency', blurb:'Where the league overpays or gets a bargain: early reaches, positions, rounds and the best weeks to pick up players.', years:false, secs:[['jump-market','Market Inefficiency']]},
   {key:'construction', icon:'target', title:'Roster Construction', blurb:'Which position mixes (QB heavy, RB heavy, balanced and so on) have actually won in this league.', years:false, secs:[['jump-construction','Roster Construction']]},
@@ -1462,6 +1463,7 @@ const AH_ABOUT = {
   turning:{text:"After each week of a season, the rest of the real schedule is played out 1,200 times with every team scoring at its points per game so far, pulled toward the league average. A game's swing is how far its result moved the odds, measured against the same simulation with that one result reversed. The three largest swings of each season are listed."},
   dstyle:{text:"Labels each draft from its first rounds (early QB, early TE, Zero RB, RB heavy, WR heavy, balanced) and shows how each style finished. The forecast section values every pick at what players of his position and ADP rank have averaged per game, adds a lineup's worth for each team, and compares the resulting order to the final standings."},
   csearch:{text:"A condition builder for two lists: every team-season and every player-season on file. Add conditions such as points per game of 125 or more and finish of 4 or better, and all rows that meet every condition come back with links to the team or player page."},
+  plus:{text:"PF+ is a team's points per game as a percentage of the league average that season; PA+ is the league average as a percentage of points allowed per game. 100 is average and above 100 is better on both."},
   waterfall:{text:"Splits a team's wins above .500 into luck (actual wins minus the wins its weekly scores would earn against every team) and strength. Strength is divided by where the points came from: drafted players, waiver pickups, trade acquisitions, and everything else, each measured against the league average for that source and converted to wins at the league-wide rate."},
   market:{text:"Compares what each draft pick returned with what players at the same position and ADP rank return on average. Shows whether early reaches paid off, which positions and rounds are overpaid, and how waiver pickups perform by time of season."},
   construction:{text:"Describes each team-season by the share of started points from each position, labels it QB heavy, RB heavy, WR heavy, TE heavy or balanced, and shows how each type finished. Descriptive only: a high share can be a result of winning as much as a cause."},
@@ -1603,6 +1605,7 @@ function analyticsHubInit(app){
   syncLinked();
 }
 function polishPage(app){
+  app.classList.toggle('wrap-wide', currentPage==='Current Season');
   collapseSections(app); if(currentPage==='Analytics') analyticsHubInit(app); mobilizeTables(app); collapseWideTables(app); renderMobileChips(); animateNumbers(app); updateJumpNavOffset(); updateJumpNavSpy();
 }
 (function(){
