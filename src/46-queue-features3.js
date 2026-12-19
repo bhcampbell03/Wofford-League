@@ -83,33 +83,28 @@ function waterfallData(){
 // Band width is the size of each part. A part that cost wins is drawn red, and a block that mixes the two shows its net value in the label.
 const WF_COLORS = {'Even record':'#9ca3af','Luck of the schedule':'#7c6cc4','Draft picks':'hsl(210 55% 45%)','Moves':'#c27c2c','Waiver pickups':'hsl(140 50% 38%)','Trade acquisitions':'hsl(35 85% 50%)','Everything else':'#8a6e4b'};
 function waterfallSvg(d){
-  const W = 780, H = 400, T = 22, B = 14, GAP = 10, NW = 14, LX = 150, MX = 360, RX = 590;
+  const W = 800, H = 400, T = 22, B = 14, GAP = 10, NW = 14, LX = 140, MX = 380, RX = 590, SLOT = 20;
   const abs = Math.abs, sgn = x=>(x>=0?'+':'-')+abs(x).toFixed(1);
-  const cols2 = [{k:'Draft picks', v:d.draft}, {k:'Moves', v:d.trade+d.waiver, kids:[{k:'Trade acquisitions', v:d.trade},{k:'Waiver pickups', v:d.waiver}]}, {k:'Luck of the schedule', v:d.luck}, {k:'Everything else', v:d.other}, {k:'Even record', v:d.base, base:true}];
-  cols2.forEach(n=>{ n.w = n.kids ? n.kids.reduce((a,c)=>a+abs(c.v),0) : abs(n.v); });
-  const tot = cols2.reduce((a,n)=>a+n.w,0); if(tot<=0) return '<p class="note">Not enough games yet.</p>';
-  const sc = (H-T-B-(cols2.length-1)*GAP)/tot, hh = w=>Math.max(2,w*sc);
-  const SLOT = 20; let y = T; cols2.forEach(n=>{ n.h = hh(n.w); n.slot = Math.max(n.h, SLOT); n.y = y; y += n.slot + GAP; });
-  const used = y-GAP-T, root = {y:T+Math.max(0,(H-T-B-used))/2, h:tot*sc};
-  const shift = root.y-T; cols2.forEach(n=>{ n.y += shift; });
-  const colr = n=> n.v<0 && !n.kids ? '#b3402f' : (WF_COLORS[n.k]||'#999');
+  const leaves = [{k:'Draft picks', v:d.draft},{k:'Trade acquisitions', v:d.trade, mv:true},{k:'Waiver pickups', v:d.waiver, mv:true},{k:'Luck of the schedule', v:d.luck},{k:'Everything else', v:d.other},{k:'Even record', v:d.base, base:true}];
+  const tot = leaves.reduce((a,n)=>a+abs(n.v),0); if(tot<=0) return '<p class="note">Not enough games yet.</p>';
+  const sc = (H-T-B-(leaves.length-1)*GAP)/tot, hh = w=>Math.max(2,w*sc);
+  let y = T; leaves.forEach(n=>{ n.h = hh(abs(n.v)); n.slot = Math.max(n.h,SLOT); n.y = y+(n.slot-n.h)/2; y += n.slot+GAP; });
+  const colr = n=> n.v<0 ? '#b3402f' : (WF_COLORS[n.k]||'#999');
+  const rootH = leaves.reduce((a,n)=>a+n.h,0), root = {y:T+Math.max(0,(y-GAP-T-rootH))/2, h:rootH};
   const band = (x0,y0,x1,y1,h,col)=>{ const c = (x1-x0)*0.5; return `<path d="M${x0} ${y0} C${x0+c} ${y0} ${x1-c} ${y1} ${x1} ${y1} L${x1} ${y1+h} C${x1-c} ${y1+h} ${x0+c} ${y0+h} ${x0} ${y0+h} Z" fill="${col}" opacity="0.4"/>`; };
-  let oy = root.y, flows = '', nodes = '';
-  cols2.forEach(n=>{ flows += band(LX+NW, oy, MX, n.y+(n.slot-n.h)/2, n.h, colr(n)); oy += n.h; });
-  cols2.forEach(n=>{
-    nodes += `<rect x="${MX}" y="${n.y+(n.slot-n.h)/2}" width="${NW}" height="${n.h}" fill="${colr(n)}" rx="2"/>`;
-    const lab = n.kids ? sgn(n.v)+' net' : n.base ? n.v.toFixed(1) : sgn(n.v);
-    if(!n.kids) nodes += `<text x="${MX+NW+8}" y="${n.y+n.slot/2+4}" font-size="12" font-weight="600" fill="#1f2937">${n.k} <tspan font-weight="400" fill="#4b5563">${lab}</tspan></text>`;
-    else {
-      nodes += `<text x="${MX+NW+8}" y="${n.y+(n.slot-n.h)/2-4}" font-size="12" font-weight="600" fill="#1f2937">Moves <tspan font-weight="400" fill="#4b5563">${lab}</tspan></text>`;
-      const ny = n.y+(n.slot-n.h)/2; let cy = Math.min(ny, H-B-(n.kids.reduce((a,c)=>a+Math.max(hh(abs(c.v)),SLOT),0)+(n.kids.length-1)*GAP)), by = ny;
-      n.kids.forEach(c=>{ const ch = hh(abs(c.v)), col = c.v<0 ? '#b3402f' : WF_COLORS[c.k];
-        flows += band(MX+NW, by, RX, cy, ch, col); nodes += `<rect x="${RX}" y="${cy}" width="${NW}" height="${ch}" fill="${col}" rx="2"/><text x="${RX+NW+8}" y="${cy+ch/2+4}" font-size="12" font-weight="600" fill="#1f2937">${c.k} <tspan font-weight="400" fill="#4b5563">${sgn(c.v)}</tspan></text>`;
-        by += ch; cy += Math.max(ch,SLOT) + GAP; });
-    }
+  const tr = leaves[1], wv = leaves[2], mvH = tr.h+wv.h, mvY = tr.y, mvNet = tr.v+wv.v;
+  let flows = '', nodes = '', oy = root.y;
+  leaves.forEach(n=>{
+    if(n.mv){ if(n===tr){ flows += band(LX+NW, oy, MX, mvY, mvH, WF_COLORS.Moves); oy += mvH; } return; }
+    flows += band(LX+NW, oy, RX, n.y, n.h, colr(n)); oy += n.h;
   });
-  const rootNode = `<rect x="${LX}" y="${root.y}" width="${NW}" height="${root.h}" fill="#1f2937" rx="2"/><text x="${LX-8}" y="${root.y+root.h/2-2}" text-anchor="end" font-size="13" font-weight="700" fill="#1f2937">Wins</text><text x="${LX-8}" y="${root.y+root.h/2+14}" text-anchor="end" font-size="13" fill="#4b5563">${d.wins.toFixed(1)}</text>`;
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Sankey of where wins came from" style="max-width:${W}px">${flows}${rootNode}${nodes}</svg>`;
+  let my = mvY; [tr,wv].forEach(n=>{ flows += band(MX+NW, my, RX, n.y, n.h, colr(n)); my += n.h; });
+  leaves.forEach(n=>{
+    nodes += `<rect x="${RX}" y="${n.y}" width="${NW}" height="${n.h}" fill="${colr(n)}" rx="2"/><text x="${RX+NW+8}" y="${n.y+n.h/2+4}" font-size="12" font-weight="600" fill="#1f2937">${n.k} <tspan font-weight="400" fill="#4b5563">${n.base?n.v.toFixed(1):sgn(n.v)}</tspan></text>`;
+  });
+  nodes += `<rect x="${MX}" y="${mvY}" width="${NW}" height="${mvH}" fill="${WF_COLORS.Moves}" rx="2"/><text x="${MX+NW/2}" y="${mvY-6}" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">Moves <tspan font-weight="400" fill="#4b5563">${sgn(mvNet)} net</tspan></text>`;
+  nodes += `<rect x="${LX}" y="${root.y}" width="${NW}" height="${root.h}" fill="#1f2937" rx="2"/><text x="${LX-8}" y="${root.y+root.h/2-2}" text-anchor="end" font-size="13" font-weight="700" fill="#1f2937">Wins</text><text x="${LX-8}" y="${root.y+root.h/2+14}" text-anchor="end" font-size="13" fill="#4b5563">${d.wins.toFixed(1)}</text>`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Sankey of where wins came from" style="max-width:${W}px">${flows}${nodes}</svg>`;
 }
 let _wfOwner = null, _wfYear = 'career';
 function waterfallBodyHtml(){
@@ -130,7 +125,7 @@ function waterfallBodyHtml(){
 }
 function waterfallHtml(){
   return `<div id="jump-waterfall" class="section-title" style="margin-top:32px;">${iconSvg('timeline')}Where the Wins Came From <span class="sub">luck, draft, waivers, trades and everything else</span></div>
-  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Read left to right: all of the team's wins split into the draft, moves (which split again into trades and waivers), schedule luck, everything else and the even-record baseline. Band width is the size of each part; red parts cost wins. Draft, waivers and trades are measured by the points those players produced in the lineup, against what the average team got from the same source that season. Free agents who were never added through the waiver log, kickers and defenses picked up late, and lineup choices all land in everything else. Treat each part as a guide, not an exact accounting: a player drafted and later traded counts under the draft while on the drafting team and under trades afterward.</p><div id="wfBody">${waterfallBodyHtml()}</div></div>`;
+  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Read left to right: all of the team's wins flow to the right and split into the draft, moves (which split again into trades and waivers), schedule luck, everything else and the even-record baseline. Band width is the size of each part; red parts cost wins. Draft, waivers and trades are measured by the points those players produced in the lineup, against what the average team got from the same source that season. Free agents who were never added through the waiver log, kickers and defenses picked up late, and lineup choices all land in everything else. Treat each part as a guide, not an exact accounting: a player drafted and later traded counts under the draft while on the drafting team and under trades afterward.</p><div id="wfBody">${waterfallBodyHtml()}</div></div>`;
 }
 function wfSet(k,v){ if(k==='o') _wfOwner = v; else _wfYear = v; const el = document.getElementById('wfBody'); if(el) el.innerHTML = waterfallBodyHtml(); }
 

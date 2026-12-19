@@ -1331,7 +1331,7 @@ function pageLiveSeason(){
 
     ` : ''}
     ${matchupCenterHtml(year)}
-    <div class="pair-row"><div class="pair-col">${pointsMixHtml(year)}</div><div class="pair-col"><div id="jump-cs-positional" class="section-title" style="margin-top:24px;">${iconSvg('power')}Roster Strength <span class="info-i" data-tip="Average Site Model trade value of each team&#39;s best healthy lineup, by position, with an overall score that weights lineup slots and adds bench depth. IR players are excluded.">&#9432;</span></div>
+    <div class="pair-row pair-match"><div class="pair-col">${pointsMixHtml(year)}</div><div class="pair-col"><div id="jump-cs-positional" class="section-title" style="margin-top:24px;">${iconSvg('power')}Roster Strength <span class="info-i" data-tip="Average Site Model trade value of each team&#39;s best healthy lineup, by position, with an overall score that weights lineup slots and adds bench depth. IR players are excluded.">&#9432;</span></div>
     ${renderPositionalHeatmapHtml()}</div></div>
 
     <div class="pair-row"><div class="pair-col">
