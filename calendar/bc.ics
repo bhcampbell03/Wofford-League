@@ -1,0 +1,354 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Wofford League//Season Calendar//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Team Campbell 2026
+X-WR-TIMEZONE:America/New_York
+REFRESH-INTERVAL;VALUE=DURATION:PT12H
+BEGIN:VEVENT
+UID:2026-lock-1@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART:20260911T001500Z
+DTEND:20260911T004500Z
+SUMMARY:Week 1: lineups lock
+DESCRIPTION:Thursday Night Football kickoff. Set your lineup before this.
+URL:https://bhcampbell03.github.io/Wofford-League/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Week 1: lineups lock
+TRIGGER:-PT2H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-bc-wk1@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART;VALUE=DATE:20260910
+DTEND;VALUE=DATE:20260911
+SUMMARY:Week 1: vs Two-Phone Baby Him
+DESCRIPTION:Team Campbell against Two-Phone Baby Him.
+URL:https://bhcampbell03.github.io/Wofford-League/
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-lock-2@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART:20260918T001500Z
+DTEND:20260918T004500Z
+SUMMARY:Week 2: lineups lock
+DESCRIPTION:Thursday Night Football kickoff. Set your lineup before this.
+URL:https://bhcampbell03.github.io/Wofford-League/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Week 2: lineups lock
+TRIGGER:-PT2H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-bc-wk2@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART;VALUE=DATE:20260917
+DTEND;VALUE=DATE:20260918
+SUMMARY:Week 2: vs OJ Simpson Fanclub
+DESCRIPTION:Team Campbell against OJ Simpson Fanclub.
+URL:https://bhcampbell03.github.io/Wofford-League/
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-lock-3@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART:20260925T001500Z
+DTEND:20260925T004500Z
+SUMMARY:Week 3: lineups lock
+DESCRIPTION:Thursday Night Football kickoff. Set your lineup before this.
+URL:https://bhcampbell03.github.io/Wofford-League/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Week 3: lineups lock
+TRIGGER:-PT2H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-bc-wk3@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART;VALUE=DATE:20260924
+DTEND;VALUE=DATE:20260925
+SUMMARY:Week 3: vs #TeamBen
+DESCRIPTION:Team Campbell against #TeamBen.
+URL:https://bhcampbell03.github.io/Wofford-League/
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-lock-4@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART:20261002T001500Z
+DTEND:20261002T004500Z
+SUMMARY:Week 4: lineups lock
+DESCRIPTION:Thursday Night Football kickoff. Set your lineup before this.
+URL:https://bhcampbell03.github.io/Wofford-League/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Week 4: lineups lock
+TRIGGER:-PT2H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-bc-wk4@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART;VALUE=DATE:20261001
+DTEND;VALUE=DATE:20261002
+SUMMARY:Week 4: vs Bed Bath and Bijan
+DESCRIPTION:Team Campbell against Bed Bath and Bijan.
+URL:https://bhcampbell03.github.io/Wofford-League/
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-lock-5@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART:20261009T001500Z
+DTEND:20261009T004500Z
+SUMMARY:Week 5: lineups lock
+DESCRIPTION:Thursday Night Football kickoff. Set your lineup before this.
+URL:https://bhcampbell03.github.io/Wofford-League/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Week 5: lineups lock
+TRIGGER:-PT2H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-bc-wk5@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART;VALUE=DATE:20261008
+DTEND;VALUE=DATE:20261009
+SUMMARY:Week 5: vs Drunk Sentinel
+DESCRIPTION:Team Campbell against Drunk Sentinel.
+URL:https://bhcampbell03.github.io/Wofford-League/
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-lock-6@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART:20261016T001500Z
+DTEND:20261016T004500Z
+SUMMARY:Week 6: lineups lock
+DESCRIPTION:Thursday Night Football kickoff. Set your lineup before this.
+URL:https://bhcampbell03.github.io/Wofford-League/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Week 6: lineups lock
+TRIGGER:-PT2H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-bc-wk6@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART;VALUE=DATE:20261015
+DTEND;VALUE=DATE:20261016
+SUMMARY:Week 6: vs Bottom Dwellers
+DESCRIPTION:Team Campbell against Bottom Dwellers.
+URL:https://bhcampbell03.github.io/Wofford-League/
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-lock-7@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART:20261023T001500Z
+DTEND:20261023T004500Z
+SUMMARY:Week 7: lineups lock
+DESCRIPTION:Thursday Night Football kickoff. Set your lineup before this.
+URL:https://bhcampbell03.github.io/Wofford-League/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Week 7: lineups lock
+TRIGGER:-PT2H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-bc-wk7@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART;VALUE=DATE:20261022
+DTEND;VALUE=DATE:20261023
+SUMMARY:Week 7: vs Wide Receiver U
+DESCRIPTION:Team Campbell against Wide Receiver U.
+URL:https://bhcampbell03.github.io/Wofford-League/
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-lock-8@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART:20261030T001500Z
+DTEND:20261030T004500Z
+SUMMARY:Week 8: lineups lock
+DESCRIPTION:Thursday Night Football kickoff. Set your lineup before this.
+URL:https://bhcampbell03.github.io/Wofford-League/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Week 8: lineups lock
+TRIGGER:-PT2H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-bc-wk8@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART;VALUE=DATE:20261029
+DTEND;VALUE=DATE:20261030
+SUMMARY:Week 8: vs Azz n TDs
+DESCRIPTION:Team Campbell against Azz n TDs.
+URL:https://bhcampbell03.github.io/Wofford-League/
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-lock-9@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART:20261106T011500Z
+DTEND:20261106T014500Z
+SUMMARY:Week 9: lineups lock
+DESCRIPTION:Thursday Night Football kickoff. Set your lineup before this.
+URL:https://bhcampbell03.github.io/Wofford-League/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Week 9: lineups lock
+TRIGGER:-PT2H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-bc-wk9@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART;VALUE=DATE:20261105
+DTEND;VALUE=DATE:20261106
+SUMMARY:Week 9: vs Bottom Dwellers
+DESCRIPTION:Team Campbell against Bottom Dwellers.
+URL:https://bhcampbell03.github.io/Wofford-League/
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-lock-10@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART:20261113T011500Z
+DTEND:20261113T014500Z
+SUMMARY:Week 10: lineups lock
+DESCRIPTION:Thursday Night Football kickoff. Set your lineup before this.
+URL:https://bhcampbell03.github.io/Wofford-League/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Week 10: lineups lock
+TRIGGER:-PT2H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-bc-wk10@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART;VALUE=DATE:20261112
+DTEND;VALUE=DATE:20261113
+SUMMARY:Week 10: vs Team Tully
+DESCRIPTION:Team Campbell against Team Tully.
+URL:https://bhcampbell03.github.io/Wofford-League/
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-lock-11@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART:20261120T011500Z
+DTEND:20261120T014500Z
+SUMMARY:Week 11: lineups lock
+DESCRIPTION:Thursday Night Football kickoff. Set your lineup before this.
+URL:https://bhcampbell03.github.io/Wofford-League/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Week 11: lineups lock
+TRIGGER:-PT2H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-bc-wk11@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART;VALUE=DATE:20261119
+DTEND;VALUE=DATE:20261120
+SUMMARY:Week 11: vs Team Tully
+DESCRIPTION:Team Campbell against Team Tully.
+URL:https://bhcampbell03.github.io/Wofford-League/
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-lock-12@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART:20261127T011500Z
+DTEND:20261127T014500Z
+SUMMARY:Week 12: lineups lock
+DESCRIPTION:Thursday Night Football kickoff. Set your lineup before this.
+URL:https://bhcampbell03.github.io/Wofford-League/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Week 12: lineups lock
+TRIGGER:-PT2H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-bc-wk12@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART;VALUE=DATE:20261126
+DTEND;VALUE=DATE:20261127
+SUMMARY:Week 12: vs Bottom Dwellers
+DESCRIPTION:Team Campbell against Bottom Dwellers.
+URL:https://bhcampbell03.github.io/Wofford-League/
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-lock-13@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART:20261204T011500Z
+DTEND:20261204T014500Z
+SUMMARY:Week 13: lineups lock
+DESCRIPTION:Thursday Night Football kickoff. Set your lineup before this.
+URL:https://bhcampbell03.github.io/Wofford-League/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Week 13: lineups lock
+TRIGGER:-PT2H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-bc-wk13@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART;VALUE=DATE:20261203
+DTEND;VALUE=DATE:20261204
+SUMMARY:Week 13: vs OJ Simpson Fanclub
+DESCRIPTION:Team Campbell against OJ Simpson Fanclub.
+URL:https://bhcampbell03.github.io/Wofford-League/
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-lock-14@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART:20261211T011500Z
+DTEND:20261211T014500Z
+SUMMARY:Week 14: lineups lock
+DESCRIPTION:Thursday Night Football kickoff. Set your lineup before this.
+URL:https://bhcampbell03.github.io/Wofford-League/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Week 14: lineups lock
+TRIGGER:-PT2H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-bc-wk14@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART;VALUE=DATE:20261210
+DTEND;VALUE=DATE:20261211
+SUMMARY:Week 14: vs Wide Receiver U
+DESCRIPTION:Team Campbell against Wide Receiver U.
+URL:https://bhcampbell03.github.io/Wofford-League/
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-lock-15@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART:20261218T011500Z
+DTEND:20261218T014500Z
+SUMMARY:Playoff round 1: lineups lock
+DESCRIPTION:Thursday Night Football kickoff. Set your lineup before this.
+URL:https://bhcampbell03.github.io/Wofford-League/
+BEGIN:VALARM
+ACTION:DISPLAY
+DESCRIPTION:Playoff round 1: lineups lock
+TRIGGER:-PT2H
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:2026-bc-po15@wofford-league
+DTSTAMP:20261219T010532Z
+DTSTART;VALUE=DATE:20261217
+DTEND;VALUE=DATE:20261218
+SUMMARY:Playoff round 1: if you are in the field
+DESCRIPTION:Playoff matchups are set after the regular season ends.
+URL:https://bhcampbell03.github.io/Wofford-League/
+END:VEVENT
+END:VCALENDAR

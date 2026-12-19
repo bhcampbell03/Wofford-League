@@ -4,7 +4,7 @@
 //   node tools/refit_model.mjs [year]
 // Guards: nothing changes until 300 starter-weeks exist; a weight moves only when it gains at least 0.004
 // points; recentWeight (the 60/40 split you asked for) is never touched; grids are small, so a handful of weeks cannot swing it far.
-import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
 import { loadEngine } from './engine_node.mjs';
 import { extractRows, fitStack, loso, fitWin, brier } from './fit_model.mjs';
 
@@ -84,5 +84,13 @@ let stack = null, cv = null;
   run(`PROJ_CFG.stack=${JSON.stringify(stack)}; PROJ_CFG.winK=${win ? win.k : null}; PROJ_CFG.winW=${win ? win.w : 0}`);
 }
 const out = { fit: today, through: run('nflm().through'), n: fin.n, miss: +fin.miss.toFixed(4), params: { ...params, rho: run('PROJ_CFG.rho') }, off: [...off], stack, win: cv.win, cv, log: log.slice(-12) };
+// ---- regression gate: a refit may only replace the saved model if it is no worse than the one it replaces ----
+// 1) on the same weeks of data, the new settings must not miss more than the settings the refit started from;
+// 2) the held-out (one season left out at a time) Brier score must not be worse than the saved one by more than 0.004, when the held-out sets are about the same size.
+const gate = { checked: today, ok: true, reasons: [], start: +start.miss.toFixed(4), end: +fin.miss.toFixed(4), brier: cv.all.brier, prevBrier: old && old.cv && old.cv.all ? old.cv.all.brier : null };
+if (fin.miss > start.miss + 0.0005) { gate.ok = false; gate.reasons.push(`new settings miss ${fin.miss.toFixed(4)} against ${start.miss.toFixed(4)} for the saved ones on the same weeks`); }
+if (gate.prevBrier != null && old.cv.all.n && Math.abs(cv.all.n - old.cv.all.n) / old.cv.all.n <= 0.25 && cv.all.brier > gate.prevBrier + 0.004) { gate.ok = false; gate.reasons.push(`held-out Brier ${cv.all.brier} against ${gate.prevBrier} saved`); }
+mkdirSync('data', { recursive: true }); writeFileSync('data/model_gate.json', JSON.stringify(gate, null, 1) + '\n');
+if (!gate.ok) { console.log('::warning::Refit rolled back: ' + gate.reasons.join('; ')); console.log('Gate failed, model_params.js left as it was.'); process.exit(0); }
 writeFileSync('model_params.js', "// Written by tools/refit_model.mjs every week: the model's tuned weights and which inputs are on.\nconst MODEL_PARAMS = " + JSON.stringify(out) + ';\n');
 console.log('wrote model_params.js');

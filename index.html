@@ -65,6 +65,7 @@ document.write('<script src="player_ids.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="birthdates.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="pfr_stats.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="nfl_seasons.js?v='+Date.now()+'"><\/script>');
+document.write('<script src="reconcile.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="trades_inferred.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="activity_trades.js?v='+Date.now()+'"><\/script>');
 document.write('<script src="model_params.js?v='+Date.now()+'"><\/script>');document.write('<script src="nfl_model.js?v='+Date.now()+'"><\/script>');
@@ -1133,7 +1134,7 @@ if(typeof MATCHUPS==="undefined"){
 <nav class="mobile-tabbar" id="mobileTabbar"></nav>
 <div class="mobile-more-sheet" id="mobileMoreSheet"></div>
 
-<footer>Wofford League &middot; est. 2022 <span id="footerUpdated" class="footer-updated"></span></footer>
+<footer>Wofford League &middot; est. 2022 <span id="footerUpdated" class="footer-updated"></span> &middot; <a href="#" id="shareLink" onclick="return shareThisPage(event)">Copy share link</a></footer>
 
 <script>
 //@@ src/10-data.js
@@ -4673,6 +4674,7 @@ function pageHistory(){
     <div class="section-title" style="margin-top:32px">League Parity Over Time <span class="sub">how evenly matched the league was each year; lower means more balanced</span></div>
     <div class="chart-wrap" style="height:320px"><div class="chart-skeleton" id="skel-chartParity"></div><canvas id="chartParity"></canvas></div>
     ${chartSeasonYears().some(isProvisionalYear)?`<p class="note" style="margin:6px 0 0">*${chartSeasonYears().filter(isProvisionalYear).join(', ')} is the regular season only; the playoffs are still to come.</p>`:''}
+    ${parityReportHtml()}
 
     <div class="section-title" style="margin-top:32px">Playoff Bracket Heat Map <span class="sub">how far each team advanced, by year</span></div>
     ${renderBracketHeatmapHtml()}
@@ -6014,6 +6016,12 @@ function pageAnalytics(){
       {id:'jump-turning', label:'Turning-Point Games'},
       {id:'jump-draftstyles', label:'Draft Strategy Styles'},
       {id:'jump-draftforecast', label:'Draft-Day Forecast'},
+      {id:'jump-waterfall', label:'Where the Wins Came From'},
+      {id:'jump-market', label:'Market Inefficiency'},
+      {id:'jump-construction', label:'Roster Construction'},
+      {id:'jump-reconcile', label:'Source Reconciliation'},
+      {id:'jump-owners', label:'Owner Profiles'},
+      {id:'jump-replay', label:'Season Replay'},
       {id:'jump-condsearch', label:'Conditional Search'},
       {id:'jump-luckgames', label:'Worst Beats & Steals'},
       {id:'jump-playerfinder', label:'Player Finder'},
@@ -6223,6 +6231,12 @@ function pageAnalytics(){
     ${turningPointHtml()}
     ${draftStylesHtml()}
     ${draftForecastHtml()}
+    ${waterfallHtml()}
+    ${marketInefficiencyHtml()}
+    ${rosterConstructionHtml()}
+    ${reconcileHtml()}
+    ${ownerProfilesHtml()}
+    ${replayHtml()}
     ${condSearchHtml()}
     ${luckGamesHtml()}
     ${playerFinderHtml()}
@@ -9777,7 +9791,7 @@ function pageGlossary(){
   return `<div class="section-title" style="margin-top:6px">Glossary <span class="sub">${terms.length} terms</span></div>
   <input type="text" id="glossFilter" class="gloss-filter" placeholder="Filter terms..." autocomplete="off" oninput="filterGlossary(this.value)">
   <div class="gloss-letters">${letters.map(l=>`<a href="#" onclick="document.getElementById('gl-${l}').scrollIntoView({behavior:'smooth',block:'start'});return false;">${l}</a>`).join("")}</div>
-  <div class="card gloss-card">${terms.map(g=>{const L=g.term.replace(/[^A-Za-z]/g,"").charAt(0).toUpperCase();return `<div class="gloss-item" ${terms.find(x=>x.term.replace(/[^A-Za-z]/g,"").charAt(0).toUpperCase()===L)===g?`id="gl-${L}"`:""} data-t="${(g.term+" "+g.def).replace(/<[^>]*>/g,"").replace(/"/g,"").toLowerCase()}"><div class="gloss-term">${g.term}</div><div class="note gloss-def">${g.def}</div></div>`}).join("")}</div>`;
+  <div class="card gloss-card">${terms.map(g=>{const L=g.term.replace(/[^A-Za-z]/g,"").charAt(0).toUpperCase();return `<div class="gloss-item" data-slug="${g.term.replace(/<[^>]*>/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}" ${terms.find(x=>x.term.replace(/[^A-Za-z]/g,"").charAt(0).toUpperCase()===L)===g?`id="gl-${L}"`:""} data-t="${(g.term+" "+g.def).replace(/<[^>]*>/g,"").replace(/"/g,"").toLowerCase()}"><div class="gloss-term">${g.term}</div><div class="note gloss-def">${g.def}</div></div>`}).join("")}</div>`;
 }
 function filterGlossary(q){
   q = (q||"").trim().toLowerCase();
@@ -12110,13 +12124,27 @@ function seasonIcs(){
   lines.push('END:VCALENDAR'); return lines.join('\r\n');
 }
 function seasonDownloadIcs(){ const blob = new Blob([seasonIcs()], {type:'text/calendar'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'wofford-league-calendar.ics'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+const CAL_BASE = 'https://bhcampbell03.github.io/Wofford-League/calendar/';
+function calSubscribeToggle(){
+  const el = document.getElementById('calSub'); if(!el) return;
+  if(el.style.display==='block'){ el.style.display = 'none'; return; }
+  const owners = allOwnerIdsSorted().filter(o=>o!=='rm2');
+  el.innerHTML = `<p class="note" style="margin:0 0 6px">A feed keeps your calendar current: lineup locks every Thursday at 8:15 pm ET (with a two-hour reminder), plus your matchup each week if you pick a team. The file is rebuilt weekly, and calendar apps refresh it on their own, usually within a day.</p>
+    <label style="font-size:13px">Feed <select id="calSubSel" onchange="calSubShow()"><option value="league">League lineup locks only</option>${owners.map(o=>`<option value="${o}">${currentTeamName(o)}: locks and matchups</option>`).join('')}</select></label>
+    <div id="calSubOut" style="margin-top:6px"></div>`;
+  el.style.display = 'block'; calSubShow();
+}
+function calSubShow(){
+  const v = document.getElementById('calSubSel').value, url = CAL_BASE + v + '.ics';
+  document.getElementById('calSubOut').innerHTML = `<a class="toggle-btn" href="${url.replace('https://','webcal://')}">Subscribe (Apple Calendar, Outlook)</a> <a class="toggle-btn" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/r?cid=${encodeURIComponent(url.replace('https://','webcal://'))}">Add to Google Calendar</a><p class="note" style="margin:6px 0 0">Feed address: ${url}</p>`;
+}
 function draftRoomLive(){ const k = seasonPhase().key; return k==='offseason' || k==='preseason'; }
 function draftRoomOpen(){ return true; }
 function seasonBannerHtml(){
   let ph, ev; try{ ph = seasonPhase(); ev = seasonEvents(); }catch(e){ return ''; }
   const next = ev.slice(0,4);
   const act = ph.key==='regular' ? `<button type="button" class="toggle-btn" onclick="goToPage('Playoffs')">Season Simulator</button>` : (draftRoomOpen() ? `<button type="button" class="toggle-btn" onclick="_transactionsSubTab='Draft Room';currentPage='Transactions';renderNav();renderPage();window.scrollTo(0,0)">Draft Room</button>` : '');
-  return `<div class="card cal-card"><div class="cal-top"><span class="cal-phase">${ph.label}</span><span class="note">${ph.sentence}</span></div>${next.length?`<ul class="cal-list">${next.map(e=>`<li><b>${e.title}</b><span class="note"> ${e.text}</span></li>`).join('')}</ul>`:''}<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${act}<button type="button" class="toggle-btn" onclick="seasonDownloadIcs()">Add to calendar</button></div></div>`;
+  return `<div class="card cal-card"><div class="cal-top"><span class="cal-phase">${ph.label}</span><span class="note">${ph.sentence}</span></div>${next.length?`<ul class="cal-list">${next.map(e=>`<li><b>${e.title}</b><span class="note"> ${e.text}</span></li>`).join('')}</ul>`:''}<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${act}<button type="button" class="toggle-btn" onclick="seasonDownloadIcs()">Add to calendar</button><button type="button" class="toggle-btn" onclick="calSubscribeToggle()">Subscribe to a live feed</button></div><div id="calSub" style="display:none;margin-top:8px"></div></div>`;
 }
 
 // ---- Draft Room (static prep tools) ----
@@ -16250,6 +16278,15 @@ function applyGlossaryTips(root){
 }
 
 const GLOSSARY = [
+  {term:"Elo rating", def:"A running strength score for each owner. Every team starts at 1500; after each game it moves toward the result, by more when the win was unexpected, and the margin of victory adds a little. The All-Time Strength chart plots it week by week across every season."},
+  {term:"Noll-Scully ratio", def:"The spread of the league's win percentages divided by the spread that coin-flip results would produce over the same number of games. 1.00 means records look like pure chance; the higher it is, the more real talent gaps there are."},
+  {term:"Brier score", def:"A grade for win probabilities: the average squared gap between the probability given and what happened (1 for a win, 0 for a loss). Lower is better. Always calling 50% scores 0.250."},
+  {term:"Schedule Swing", def:"Wins gained or lost because of the opponents a team drew, set against the average opponent each week. It is separate from luck, which compares a team's own score with everyone else's."},
+  {term:"PPR (points per reception)", def:"The league's receiving scoring: one point for each catch on top of yardage and touchdown points. Every PPR figure on the site uses the league's weekly player points."},
+  {term:"Tough beat", def:"A loss as the model's favorite, or a loss with a score that would have won most other weeks."},
+  {term:"Reach", def:"How many picks early a player was taken compared with his ADP. A pick at 24 for a player with an ADP of 39 is a reach of 15; a negative reach is a value pick."},
+  {term:"Bench regret", def:"For each week, the points a better bench player at the same position would have added over the lowest-scoring starter, summed over QB, RB, WR and TE. It uses hindsight, so it overstates what a perfect lineup could have gained."},
+  {term:"Turning-point game", def:"A game whose result moved a team's playoff odds the most that season, found by replaying the remaining schedule 500 times with the game going each way."},
   {term:"ADP (Average Draft Position)", def:"The average pick number at which a player is taken across a large set of drafts, measured before the season. Here it is FantasyPros' preseason ADP for 2024\u20132026. A player taken after his ADP was a value; taken before it, a reach. The Draft page compares each pick in this league with it."},
   {term:"WAR (Wins Above Replacement)", def:"Wins a player added over a replacement-level starter at his position, summed over the weeks he started. Used in Player WAR, Season Awards and the Hall of Fame (career total WAR)."},
   {term:"Replacement level", def:"The scoring of the best freely available player at a position in a given week. Anything above it counts as value."},
@@ -19117,7 +19154,7 @@ function mountReportCharts(year, W){
 function mountReportCard(body){
   const y = modelYear(), weeks = modelPlayedWeeks(y).filter(w=>w>=3); if(!weeks.length){ body.innerHTML = '<p class="note">The report card starts after week 3.</p>'; return; }
   const W0 = weeks[weeks.length-1];
-  body.innerHTML = `<div class="chart-toolbar"><label style="font-size:13px">Week <select id="rcWeek">${weeks.slice().reverse().map(w=>`<option value="${w}">${w}</option>`).join('')}</select></label></div><div id="rcBody"></div>`;
+  body.innerHTML = `<div class="chart-toolbar"><label style="font-size:13px">Week <select id="rcWeek">${weeks.slice().reverse().map(w=>`<option value="${w}">${w}</option>`).join('')}</select></label></div><div id="rcBody"></div>${typeof modelMonitorHtml==='function'?modelMonitorHtml():''}`;
   const draw = W => { document.getElementById('rcBody').innerHTML = reportCardHtml(y, W); mountReportCharts(y, W); };
   document.getElementById('rcWeek').onchange = e=>draw(+e.target.value); draw(W0);
 }
@@ -19719,6 +19756,336 @@ function csRun(){
     : `<div class="table-wrap"><table><thead><tr><th>Season</th><th>Player</th><th>Position</th><th>Points started</th><th>Points per game started</th><th>Games started</th><th>Games rostered</th><th>Age</th><th>Team that started him most</th></tr></thead><tbody>${shown.map(r=>`<tr><td>${r.year}</td><td>${plLink(r.name,r.pos)}</td><td>${r.pos}</td><td>${f(r.pts)}</td><td>${f(r.ppg)}</td><td>${r.starts}</td><td>${r.games}</td><td>${r.age==null?'&mdash;':r.age.toFixed(1)}</td><td>${currentTeamName(r.owner)}</td></tr>`).join('')}</tbody></table></div>`);
   if(typeof sbAttachAll==='function') sbAttachAll(out);
 }
+//@@ src/46-queue-features3.js
+/* ============ ANALYTICS ADDITIONS (2): parity report, wins waterfall, market inefficiency, roster construction ============ */
+// Ryan Methot (rm2) is left out of every table. Everything here reads data already on the site.
+
+// Started points by owner, year and player: QF_PTS[year][owner][normalized name] = {name, pos, wk:{week: points}}; bench points kept apart for the bench-regret measure.
+let _qfPts = null;
+function qfPts(){
+  if(_qfPts) return _qfPts;
+  const out = {};
+  Object.keys(PLAYER_SCORES).map(Number).forEach(y=>{
+    const yo = out[y] = {};
+    Object.keys(PLAYER_SCORES[y]).forEach(w=>{ const teams = PLAYER_SCORES[y][w];
+      Object.keys(teams).forEach(t=>{ const o = ownerForTeam(y,t); if(!o || o==='rm2') return; const oo = yo[o] || (yo[o] = {});
+        (teams[t]||[]).forEach(p=>{ const k = _exNorm(p.name)+'|'+p.pos, r = oo[k] || (oo[k] = {name:p.name, pos:p.pos, wk:{}, bn:{}});
+          if(p.bench) r.bn[w] = (r.bn[w]||0) + (p.pts||0); else r.wk[w] = (r.wk[w]||0) + (p.pts||0); }); }); });
+  });
+  return _qfPts = out;
+}
+const qfStartedTotal = (y,o,key,fromWeek)=>{ const r = (qfPts()[y]||{})[o] && qfPts()[y][o][key]; if(!r) return 0; let t = 0; Object.keys(r.wk).forEach(w=>{ if(+w>=(fromWeek||0)) t += r.wk[w]; }); return t; };
+const qfKeyOf = (raw, posGuess)=>{ const m = String(raw).match(/\((?:[A-Z0-9]+)\s+([A-Z\/]+)\)\s*$/); return _exNorm(raw)+'|'+(m?m[1]:posGuess||''); };
+const qfSum = a=>a.reduce((t,x)=>t+x,0), qfMean = a=>a.length?qfSum(a)/a.length:0;
+const qfCorr = (xs,ys)=>{ const mx = qfMean(xs), my = qfMean(ys); let sxy = 0, sxx = 0, syy = 0; xs.forEach((x,i)=>{ sxy += (x-mx)*(ys[i]-my); sxx += (x-mx)**2; syy += (ys[i]-my)**2; }); return sxx&&syy ? sxy/Math.sqrt(sxx*syy) : 0; };
+
+// One row per owner-season: record, points and the all-play expectation.
+let _qfOY = null;
+function qfOwnerYears(){
+  if(_qfOY) return _qfOY;
+  const out = [];
+  qfYears().forEach(y=>{
+    const games = qfRegularGames(y), weeks = {};
+    (MATCHUPS[y]||[]).filter(wk=>!wk.playoff).forEach(wk=>{ const sc = {}; wk.g.forEach(([ta,sa,tb,sb])=>{ const a = ownerForTeam(y,ta), b = ownerForTeam(y,tb); if(a&&a!=='rm2'&&!(sa===0&&sb===0)) sc[a] = sa; if(b&&b!=='rm2'&&!(sa===0&&sb===0)) sc[b] = sb; }); weeks[wk.w] = sc; });
+    const rec = {};
+    games.forEach(g=>{ [[g.a,g.sa,g.sb],[g.b,g.sb,g.sa]].forEach(([o,pf,pa])=>{ const r = rec[o] || (rec[o] = {o, y, g:0, w:0, pf:0, pa:0, xw:0}); r.g++; r.pf += pf; r.pa += pa; if(pf>pa) r.w++; else if(pf===pa) r.w += 0.5; }); });
+    Object.values(weeks).forEach(sc=>{ const os = Object.keys(sc); os.forEach(o=>{ if(!rec[o]) return; const beat = os.filter(x=>x!==o && sc[x]<sc[o]).length + 0.5*os.filter(x=>x!==o && sc[x]===sc[o]).length; if(os.length>1) rec[o].xw += beat/(os.length-1); }); });
+    Object.values(rec).forEach(r=>out.push(r));
+  });
+  return _qfOY = out;
+}
+
+/* ---------- parity and competitive balance report ---------- */
+function parityReportHtml(){
+  const rows = qfYears().map(y=>{
+    const rs = qfOwnerYears().filter(r=>r.y===y); if(rs.length<6) return null;
+    const G = qfMean(rs.map(r=>r.g)), pct = rs.map(r=>r.w/r.g), obs = Math.sqrt(qfMean(pct.map(p=>(p-qfMean(pct))**2)));
+    const ideal = Math.sqrt(0.25/G), skill = Math.sqrt(Math.max(0, obs*obs-ideal*ideal));
+    const ap = rs.map(r=>r.xw/r.g), apSd = Math.sqrt(qfMean(ap.map(p=>(p-qfMean(ap))**2)));
+    const ppg = rs.map(r=>r.pf/r.g), ppgSd = Math.sqrt(qfMean(ppg.map(p=>(p-qfMean(ppg))**2)));
+    const near = rs.filter(r=>Math.abs(r.w-r.g/2)<=1.5).length, sorted = pct.slice().sort((a,b)=>b-a);
+    const luckSwing = Math.max(...rs.map(r=>Math.abs(r.w-r.xw)));
+    return {y, n:rs.length, obs, ideal, ratio:obs/ideal, skill, share:obs?skill*skill/(obs*obs):0, apSd, ppgSd, near, gap:sorted[0]-sorted[sorted.length-1], luckSwing, prov:isProvisionalYear(y)};
+  }).filter(Boolean);
+  if(!rows.length) return '';
+  const f2 = x=>x.toFixed(3), f1 = x=>x.toFixed(1);
+  return `<div class="card" style="padding:12px 16px;margin-top:8px">
+    <p class="note" style="margin:0 0 8px">Parity splits the spread of win percentages into what pure luck would produce and what is left. With ${rows[0].n} teams and a season of coin flips, win percentage would still vary by about ${f2(rows[0].ideal)} (the luck-only column). The ratio of the real spread to that figure is the Noll-Scully ratio: 1.00 means results look like coin flips, higher means real skill gaps. Skill share is the part of the variance beyond luck. The all-play spread uses only points scored, so it shows how far apart the teams are without any schedule luck. Teams near .500 are those within a game and a half of an even record.</p>
+    <div class="table-wrap"><table><thead><tr><th>Season</th><th>Win % spread</th><th>Luck-only spread</th><th>Noll-Scully ratio</th><th>Skill share of the spread</th><th>All-play spread (points only)</th><th>Points per game spread</th><th>Teams near .500</th><th>Best minus worst win %</th><th>Biggest luck swing (wins)</th></tr></thead><tbody>
+    ${rows.map(r=>`<tr><td>${r.y}${r.prov?'*':''}</td><td>${f2(r.obs)}</td><td>${f2(r.ideal)}</td><td>${r.ratio.toFixed(2)}</td><td>${Math.round(r.share*100)}%</td><td>${f2(r.apSd)}</td><td>${f1(r.ppgSd)}</td><td>${r.near} of ${r.n}</td><td>${(r.gap*100).toFixed(0)} points</td><td>${f1(r.luckSwing)}</td></tr>`).join('')}
+    </tbody></table></div></div>`;
+}
+
+/* ---------- wins waterfall: what a team's wins above .500 came from ---------- */
+// Strength wins (all-play wins above .500) are split into the points scored by drafted players, waiver pickups and trade acquisitions, each against the league average
+// for that source in that season, converted to wins at the league-wide rate of all-play wins per point. Luck is actual wins minus all-play wins. What is left is "everything else".
+let _qfWF = null;
+function waterfallData(){
+  if(_qfWF) return _qfWF;
+  const oy = qfOwnerYears(), P = qfPts(), adds = waiverValueData().adds || [];
+  const rows = oy.map(r=>({...r, draft:0, waiver:0, trade:0}));
+  const idx = {}; rows.forEach(r=>{ idx[r.o+'|'+r.y] = r; });
+  Object.keys(DRAFTS).map(Number).forEach(y=>{ const d = DRAFTS[y]; if(!d||!d.picks) return;
+    d.picks.forEach(p=>{ const r = idx[p.teamOwner+'|'+y]; if(!r) return; r.draft += qfStartedTotal(y,p.teamOwner,_exNorm(p.player)+'|'+p.position,0); }); });
+  adds.forEach(a=>{ const r = idx[a.owner+'|'+a.year]; if(r) r.waiver += a.pts||0; });
+  TRADES.forEach(t=>{ if(!PLAYER_SCORES[t.year]) return; const sw = tradeStartWeek(t); if(sw==null) return;
+    [[t.teamB,t.sentA],[t.teamA,t.sentB]].forEach(([recv,assets])=>{ const r = idx[recv+'|'+t.year]; if(!r) return; (assets||[]).forEach(raw=>{ if(!/\(/.test(raw)) return; r.trade += qfStartedTotal(t.year,recv,qfKeyOf(raw),sw); }); }); });
+  const byYear = {}; rows.forEach(r=>{ (byYear[r.y] = byYear[r.y]||[]).push(r); });
+  rows.forEach(r=>{ const ys = byYear[r.y], m = k=>qfMean(ys.map(x=>x[k])); r.dPF = r.pf - m('pf'); r.dDraft = r.draft - m('draft'); r.dWaiver = r.waiver - m('waiver'); r.dTrade = r.trade - m('trade'); });
+  // wins per point: least squares through the origin of (all-play wins above .500) on points above the season average
+  let sxy = 0, sxx = 0; rows.forEach(r=>{ sxy += r.dPF*(r.xw-r.g/2); sxx += r.dPF*r.dPF; });
+  const b = sxx ? sxy/sxx : 0;
+  rows.forEach(r=>{ r.strength = r.xw-r.g/2; r.luck = r.w-r.xw; r.cDraft = b*r.dDraft; r.cWaiver = b*r.dWaiver; r.cTrade = b*r.dTrade; r.cOther = r.strength-r.cDraft-r.cWaiver-r.cTrade; r.total = r.w-r.g/2; });
+  return _qfWF = {rows, b};
+}
+function waterfallSvg(parts){
+  const W = 640, H = 300, L = 54, R = 16, T = 24, B = 54, steps = parts.slice(), total = qfSum(steps.map(s=>s.v));
+  let run = 0; const bars = steps.map(s=>{ const a = run, b2 = run+s.v; run = b2; return {...s, a, b:b2}; });
+  bars.push({k:'Wins above .500', v:total, a:0, b:total, total:true});
+  const vals = bars.flatMap(x=>[x.a,x.b,0]), lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi-lo)*0.12||1, y0 = lo-pad, y1 = hi+pad;
+  const X = i=>L+(i+0.5)*(W-L-R)/bars.length, bw = (W-L-R)/bars.length*0.6, Y = v=>T+(y1-v)*(H-T-B)/(y1-y0);
+  const grid = []; for(let v = Math.ceil(y0); v<=y1; v++) grid.push(v);
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Waterfall of wins above .500" style="max-width:${W}px">
+    ${grid.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===0?'#6b7280':'#e5e7eb'}" stroke-width="${v===0?1.2:1}"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="#6b7280">${v}</text>`).join('')}
+    ${bars.map((x,i)=>{ const top = Math.min(Y(x.a),Y(x.b)), h = Math.max(1.5,Math.abs(Y(x.a)-Y(x.b))), col = x.total?'#1f2937':(x.v>=0?'#2f7d4f':'#b3402f');
+      return `<rect x="${X(i)-bw/2}" y="${top}" width="${bw}" height="${h}" fill="${col}" rx="2"/>
+      <text x="${X(i)}" y="${(x.v>=0?top:top+h)+(x.v>=0?-5:13)}" text-anchor="middle" font-size="11" font-weight="600" fill="#111827">${x.v>=0?'+':''}${x.v.toFixed(1)}</text>
+      <text x="${X(i)}" y="${H-30}" text-anchor="middle" font-size="11" fill="#374151">${x.k.split(' ').slice(0,2).join(' ')}</text><text x="${X(i)}" y="${H-17}" text-anchor="middle" font-size="11" fill="#374151">${x.k.split(' ').slice(2).join(' ')}</text>`; }).join('')}
+  </svg>`;
+}
+let _wfOwner = null, _wfYear = 'career';
+function waterfallBodyHtml(){
+  const {rows, b} = waterfallData(), owners = QF_OWNERS().filter(o=>rows.some(r=>r.o===o));
+  if(!_wfOwner || !owners.includes(_wfOwner)) _wfOwner = owners[0];
+  const mine = rows.filter(r=>r.o===_wfOwner && (_wfYear==='career' || r.y===+_wfYear));
+  const sum = k=>qfSum(mine.map(r=>r[k]));
+  const parts = [{k:'Luck of the schedule', v:sum('luck')},{k:'Draft picks', v:sum('cDraft')},{k:'Waiver pickups', v:sum('cWaiver')},{k:'Trade acquisitions', v:sum('cTrade')},{k:'Everything else', v:sum('cOther')}];
+  const yrs = [...new Set(rows.filter(r=>r.o===_wfOwner).map(r=>r.y))].sort();
+  return `<div class="chart-toolbar" style="margin-bottom:8px"><label>Team <select onchange="wfSet('o',this.value)">${owners.map(o=>`<option value="${o}" ${o===_wfOwner?'selected':''}>${currentTeamName(o)}</option>`).join('')}</select></label>
+    <label>Season <select onchange="wfSet('y',this.value)"><option value="career" ${_wfYear==='career'?'selected':''}>All seasons</option>${yrs.map(y=>`<option value="${y}" ${String(y)===String(_wfYear)?'selected':''}>${y}</option>`).join('')}</select></label></div>
+    ${waterfallSvg(parts)}
+    <p class="note" style="margin:6px 0 8px">${currentTeamName(_wfOwner)}, ${_wfYear==='career'?'all seasons':_wfYear}: ${mine.reduce((t,r)=>t+r.w,0).toFixed(1)} wins in ${mine.reduce((t,r)=>t+r.g,0)} games, which is ${sum('total')>=0?'+':''}${sum('total').toFixed(1)} against an even record. Schedule luck is actual wins minus the wins the team's weekly scores would have earned against everyone. The rest is strength, split by where the points came from. One point of started production is worth ${(b*100).toFixed(2)} wins per 100 points across the league.</p>
+    <div class="table-wrap"><table><thead><tr><th>Team</th><th>Games</th><th>Wins</th><th>Luck</th><th>Draft picks</th><th>Waiver pickups</th><th>Trade acquisitions</th><th>Everything else</th></tr></thead><tbody>
+    ${owners.map(o=>{ const m = rows.filter(r=>r.o===o && (_wfYear==='career' || r.y===+_wfYear)); if(!m.length) return ''; const s = k=>qfSum(m.map(r=>r[k])), f = x=>(x>=0?'+':'')+x.toFixed(1);
+      return `<tr><td>${currentTeamName(o)}</td><td>${s('g')}</td><td>${s('w').toFixed(1)}</td><td>${f(s('luck'))}</td><td>${f(s('cDraft'))}</td><td>${f(s('cWaiver'))}</td><td>${f(s('cTrade'))}</td><td>${f(s('cOther'))}</td></tr>`; }).join('')}
+    </tbody></table></div>`;
+}
+function waterfallHtml(){
+  return `<div id="jump-waterfall" class="section-title" style="margin-top:32px;">${iconSvg('timeline')}Where the Wins Came From <span class="sub">luck, draft, waivers, trades and everything else</span></div>
+  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Each bar adds to the one before it, ending at wins above an even record. Draft, waivers and trades are measured by the points those players produced in the lineup, against what the average team got from the same source that season. Free agents who were never added through the waiver log, kickers and defenses picked up late, and lineup choices all land in everything else. Treat each part as a guide, not an exact accounting: a player drafted and later traded counts under the draft while on the drafting team and under trades afterward.</p><div id="wfBody">${waterfallBodyHtml()}</div></div>`;
+}
+function wfSet(k,v){ if(k==='o') _wfOwner = v; else _wfYear = v; const el = document.getElementById('wfBody'); if(el) el.innerHTML = waterfallBodyHtml(); }
+
+/* ---------- market inefficiency ---------- */
+function marketInefficiencyHtml(){
+  const curve = draftForecastCurve(), rows = [];
+  Object.keys(ADP_FP||{}).map(Number).sort().forEach(y=>{ const rs = adpValueRows(y); if(!rs) return;
+    rs.forEach(r=>{ if(!r.g) return; const e = curve(r.pos)(r.posAdp); if(e==null) return; rows.push({...r, y, round:Math.ceil(r.overall/12), ppg:r.pts/r.g, sur:r.pts/r.g-e}); }); });
+  if(rows.length<60) return '';
+  const grp = (keyFn,order)=>{ const m = {}; rows.forEach(r=>{ const k = keyFn(r); (m[k] = m[k]||[]).push(r); }); return (order||Object.keys(m).sort()).filter(k=>m[k]).map(k=>({k, n:m[k].length, reach:qfMean(m[k].map(r=>r.reach)), sur:qfMean(m[k].map(r=>r.sur)), hit:m[k].filter(r=>r.sur>0).length/m[k].length})); };
+  const bin = r=> r.reach>=15 ? 'Reached 15 or more spots early' : r.reach>=5 ? 'Reached 5 to 15 spots early' : r.reach>-5 ? 'Taken at ADP (within 5)' : 'Value pick (5 or more spots after ADP)';
+  const f = x=>(x>=0?'+':'')+x.toFixed(1);
+  const tbl = (head,data)=>`<div class="table-wrap"><table><thead><tr><th>${head}</th><th>Picks</th><th>Average reach (spots)</th><th>Points per game vs. expected</th><th>Beat expectation</th></tr></thead><tbody>${data.map(d=>`<tr><td>${d.k}</td><td>${d.n}</td><td>${f(d.reach)}</td><td>${f(d.sur)}</td><td>${Math.round(d.hit*100)}%</td></tr>`).join('')}</tbody></table></div>`;
+  // waiver timing
+  const adds = waiverValueData().adds || [], bucket = a=> a.week<=3?'Weeks 1 to 3':a.week<=6?'Weeks 4 to 6':a.week<=9?'Weeks 7 to 9':'Week 10 and later', order = ['Weeks 1 to 3','Weeks 4 to 6','Weeks 7 to 9','Week 10 and later'];
+  const wm = {}; adds.forEach(a=>{ if(a.pos==='K'||a.pos==='D/ST') return; (wm[bucket(a)] = wm[bucket(a)]||[]).push(a); });
+  return `<div id="jump-market" class="section-title" style="margin-top:32px;">${iconSvg('target')}Market Inefficiency <span class="sub">where the league's drafts and pickups systematically miss</span></div>
+  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Expected points per game for a pick come from the average of players at the same position and ADP rank across all ${[...new Set(rows.map(r=>r.y))].length} drafts. A pick that beats expectation is a good price; a group that falls short is overpaid. Reach is the ADP minus the pick number: positive means the owner took him earlier than the market did. ${rows.length} picks with an ADP and a season of games are included; kickers and defenses are left out. Because the curve is built from these same drafts, the overall average sits near zero and only the differences between groups mean something.</p>
+    <h3 style="margin:6px 0">By reach</h3>${tbl('Pick type',grp(bin,['Reached 15 or more spots early','Reached 5 to 15 spots early','Taken at ADP (within 5)','Value pick (5 or more spots after ADP)']))}
+    <h3 style="margin:12px 0 6px">By position</h3>${tbl('Position',grp(r=>r.pos,['QB','RB','WR','TE']))}
+    <h3 style="margin:12px 0 6px">By round</h3>${tbl('Round',grp(r=>'Round '+r.round,[...new Set(rows.map(r=>r.round))].sort((a,b)=>a-b).slice(0,12).map(n=>'Round '+n)))}
+    <h3 style="margin:12px 0 6px">Waiver pickups by time of season</h3>
+    <div class="table-wrap"><table><thead><tr><th>When</th><th>Pickups</th><th>Average points in the lineup per pickup</th><th>Share that started at least once</th></tr></thead><tbody>${order.filter(k=>wm[k]).map(k=>`<tr><td>${k}</td><td>${wm[k].length}</td><td>${qfMean(wm[k].map(a=>a.pts||0)).toFixed(1)}</td><td>${Math.round(wm[k].filter(a=>a.starts>0).length/wm[k].length*100)}%</td></tr>`).join('')}</tbody></table></div>
+  </div>`;
+}
+
+/* ---------- roster construction explorer ---------- */
+const QF_POS = ['QB','RB','WR','TE','K','D/ST'];
+function rosterConstructionRows(){
+  const P = qfPts(), oy = qfOwnerYears(), out = [];
+  oy.forEach(r=>{ const mine = (P[r.y]||{})[r.o]; if(!mine) return;
+    const tot = {}, players = []; QF_POS.forEach(p=>{ tot[p] = 0; });
+    Object.values(mine).forEach(p=>{ const s = qfSum(Object.values(p.wk)); if(s<=0) return; if(tot[p.pos]!=null) tot[p.pos] += s; players.push(s); });
+    const all = qfSum(Object.values(tot)); if(!all) return; players.sort((a,b)=>b-a);
+    out.push({o:r.o, y:r.y, pct:r.w/r.g, pf:r.pf/r.g, share:Object.fromEntries(QF_POS.map(p=>[p,tot[p]/all*100])), top3:qfSum(players.slice(0,3))/all*100, prov:isProvisionalYear(r.y)}); });
+  return out;
+}
+function rosterConstructionHtml(){
+  const rows = rosterConstructionRows(); if(rows.length<20) return '';
+  const mean = {}; QF_POS.forEach(p=>{ mean[p] = qfMean(rows.map(r=>r.share[p])); });
+  const label = r=>{ const d = {QB:r.share.QB-mean.QB, RB:r.share.RB-mean.RB, WR:r.share.WR-mean.WR, TE:r.share.TE-mean.TE}, need = {QB:2.5, RB:4, WR:4, TE:1.5};
+    const hit = Object.keys(d).filter(k=>d[k]>=need[k]).sort((a,b)=>d[b]/need[b]-d[a]/need[a])[0]; return hit ? hit+' heavy' : 'Balanced'; };
+  rows.forEach(r=>{ r.label = label(r); });
+  const labels = ['QB heavy','RB heavy','WR heavy','TE heavy','Balanced'];
+  const sum = labels.map(l=>{ const a = rows.filter(r=>r.label===l); if(!a.length) return null; const fin = a.filter(r=>!r.prov);
+    return {l, n:a.length, win:qfMean(a.map(r=>r.pct)), pf:qfMean(a.map(r=>r.pf)), po:fin.length?fin.filter(r=>(PLAYOFF_QUALIFIERS[r.y]||[]).includes(r.o)).length/fin.length:null, ti:fin.filter(r=>SEASONS[r.y] && SEASONS[r.y].some(t=>t.owner===r.o&&t.rank===1)).length}; }).filter(Boolean);
+  const cors = QF_POS.map(p=>({p, c:qfCorr(rows.map(r=>r.share[p]), rows.map(r=>r.pct)), m:mean[p]}));
+  const t3 = qfCorr(rows.map(r=>r.top3), rows.map(r=>r.pct));
+  return `<div id="jump-construction" class="section-title" style="margin-top:32px;">${iconSvg('target')}Roster Construction Explorer <span class="sub">which mixes of positions have won in this league</span></div>
+  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Each team-season is described by the share of its started points that came from each position. A team is labeled heavy at a position when its share is well above the league norm (QB 2.5 points, RB and WR 4, TE 1.5), and balanced otherwise. The correlation column asks whether a bigger share at a position went with a better record across all ${rows.length} team-seasons; positive means yes. Top-three share is the part of a team's points from its three best players.</p>
+    <div class="table-wrap"><table><thead><tr><th>Construction</th><th>Team-seasons</th><th>Win %</th><th>Points per game</th><th>Made playoffs</th><th>Titles</th></tr></thead><tbody>${sum.map(s=>`<tr><td>${s.l}</td><td>${s.n}</td><td>${(s.win*100).toFixed(1)}%</td><td>${s.pf.toFixed(1)}</td><td>${s.po==null?'&mdash;':Math.round(s.po*100)+'%'}</td><td>${s.ti}</td></tr>`).join('')}</tbody></table></div>
+    <div class="table-wrap" style="margin-top:10px"><table><thead><tr><th>Position</th><th>League average share of points</th><th>Correlation of share with win %</th></tr></thead><tbody>${cors.map(c=>`<tr><td>${c.p}</td><td>${c.m.toFixed(1)}%</td><td>${c.c>=0?'+':''}${c.c.toFixed(2)}</td></tr>`).join('')}<tr><td>Top three players</td><td>${qfMean(rows.map(r=>r.top3)).toFixed(1)}%</td><td>${t3>=0?'+':''}${t3.toFixed(2)}</td></tr></tbody></table></div>
+    <p class="note" style="margin:8px 0 0">Share of points is partly an outcome: a team that wins with a hot running back will show a high RB share. Read it as a description of how winners were built, not a drafting rule.</p></div>`;
+}
+//@@ src/46-queue-features4.js
+/* ============ ANALYTICS ADDITIONS (3): owner profiles, season replay, similar seasons ============ */
+
+/* ---------- owner personality profiles ---------- */
+function ownerProfileData(){
+  const owners = QF_OWNERS(), styles = draftStyleRows(), wv = waiverValueData(), P = qfPts(), out = {};
+  const years = qfYears();
+  owners.forEach(o=>{
+    const ys = years.filter(y=>qfOwnerYears().some(r=>r.o===o&&r.y===y)); if(!ys.length) return;
+    const mine = styles.filter(s=>s.owner===o), counts = {}; mine.forEach(s=>{ counts[s.style] = (counts[s.style]||0)+1; });
+    const topStyle = Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0] || null;
+    const adds = (wv.adds||[]).filter(a=>a.owner===o && a.pos!=='K' && a.pos!=='D/ST');
+    const trades = TRADES.filter(t=>t.teamA===o||t.teamB===o), partners = {};
+    trades.forEach(t=>{ const q = t.teamA===o?t.teamB:t.teamA; partners[q] = (partners[q]||0)+1; });
+    const topPartner = Object.keys(partners).sort((a,b)=>partners[b]-partners[a])[0] || null;
+    // weekly scores, volatility and bench regret
+    const weekly = []; let regret = 0, regretWeeks = 0;
+    ys.forEach(y=>{ (MATCHUPS[y]||[]).filter(wk=>!wk.playoff).forEach(wk=>wk.g.forEach(([ta,sa,tb,sb])=>{ if(sa===0&&sb===0) return; if(ownerForTeam(y,ta)===o) weekly.push(sa); else if(ownerForTeam(y,tb)===o) weekly.push(sb); }));
+      const teamId = Object.keys((PLAYER_SCORES[y]&&PLAYER_SCORES[y][1])||{}).find(t=>ownerForTeam(y,t)===o);
+      Object.keys(PLAYER_SCORES[y]||{}).forEach(w=>{ const t = Object.keys(PLAYER_SCORES[y][w]).find(t=>ownerForTeam(y,t)===o); if(!t) return; const rows = PLAYER_SCORES[y][w][t]||[]; let wr = 0;
+        ['QB','RB','WR','TE'].forEach(pos=>{ const st = rows.filter(r=>!r.bench&&r.pos===pos&&r.slotId!==21&&r.pts!=null).map(r=>r.pts), bn = rows.filter(r=>r.bench&&r.pos===pos&&r.slotId!==21&&r.pts!=null).map(r=>r.pts);
+          if(st.length&&bn.length){ const d = Math.max(...bn)-Math.min(...st); if(d>0) wr += d; } });
+        regret += wr; regretWeeks++; }); });
+    const m = qfMean(weekly), sd = Math.sqrt(qfMean(weekly.map(x=>(x-m)**2)));
+    out[o] = {o, seasons:ys.length, topStyle, styleCount:topStyle?counts[topStyle]:0, drafts:mine.length, reach:qfMean(adpReachFor(o)),
+      addsPer:adds.length/ys.length, faShare:adds.length?adds.filter(a=>a.type==='Free agent').length/adds.length:0, addWeek:adds.length?qfMean(adds.map(a=>a.week)):null, addPts:adds.length?qfMean(adds.map(a=>a.pts||0)):null,
+      tradesPer:trades.length/ys.length, partners:Object.keys(partners).length, topPartner, topPartnerN:topPartner?partners[topPartner]:0, cv:m?sd/m:0, sd, regret:regretWeeks?regret/regretWeeks:0};
+  });
+  return out;
+}
+function adpReachFor(o){ const r = []; Object.keys(ADP_FP||{}).map(Number).forEach(y=>{ (adpValueRows(y)||[]).forEach(x=>{ if(x.owner===o) r.push(x.reach); }); }); return r; }
+function ownerProfilesHtml(){
+  const d = ownerProfileData(), os = Object.keys(d); if(!os.length) return '';
+  const med = k=>{ const a = os.map(o=>d[o][k]).filter(x=>x!=null).sort((x,y)=>x-y); return a.length?a[Math.floor(a.length/2)]:0; };
+  const mTr = med('tradesPer'), mAd = med('addsPer'), mCv = med('cv'), mRg = med('regret'), mRe = med('reach');
+  const tag = o=>{ const x = d[o], t = []; if(x.tradesPer>=mTr*1.3 && x.tradesPer>=1) t.push('active trader'); else if(x.tradesPer<=mTr*0.5) t.push('rarely trades');
+    if(x.addsPer>=mAd*1.3) t.push('works the wire'); else if(x.addsPer<=mAd*0.7) t.push('stands pat on waivers');
+    if(x.cv>=mCv*1.1) t.push('boom and bust'); else if(x.cv<=mCv*0.9) t.push('steady scorer');
+    if(x.reach>=mRe+3) t.push('reaches in drafts'); else if(x.reach<=mRe-3) t.push('waits for value');
+    if(x.regret>=mRg*1.2) t.push('leaves points on the bench'); return t.length?t.join(', '):'close to the league norm'; };
+  const f1 = x=>x==null?'&mdash;':x.toFixed(1);
+  return `<div id="jump-owners" class="section-title" style="margin-top:32px;">${iconSvg('target')}Owner Personality Profiles <span class="sub">how each owner drafts, shops the wire, trades and sets a lineup</span></div>
+  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Every figure is counted from the league's own records. Draft style is the owner's most common label (see Draft Strategy Styles) and reach is how many spots ahead of ADP the owner takes players on average. Waiver numbers skip kickers and defenses. Spread is the standard deviation of weekly points, and the boom-bust measure divides it by the average score, so a higher number is a streakier team. Bench regret is the weekly total, over QB, RB, WR and TE, of the best bench player's score minus the lowest starter's at that position, when the bench player scored more; it overstates what a perfect lineup could have gained, because it is only knowable after the games. The description column flags figures well away from the league median.</p>
+    <div class="table-wrap"><table><thead><tr><th>Team</th><th>Seasons</th><th>Usual draft style</th><th>Average reach (spots)</th><th>Waiver pickups per season</th><th>Share from free agency</th><th>Average week of a pickup</th><th>Trades per season</th><th>Trade partners</th><th>Most frequent partner</th><th>Weekly points spread</th><th>Boom-bust</th><th>Bench regret per week</th><th>In short</th></tr></thead><tbody>
+    ${os.sort((a,b)=>currentTeamName(a).localeCompare(currentTeamName(b))).map(o=>{ const x = d[o]; return `<tr><td>${currentTeamName(o)}</td><td>${x.seasons}</td><td>${x.topStyle?x.topStyle+' ('+x.styleCount+' of '+x.drafts+')':'&mdash;'}</td><td>${x.drafts?(x.reach>=0?'+':'')+x.reach.toFixed(1):'&mdash;'}</td><td>${f1(x.addsPer)}</td><td>${Math.round(x.faShare*100)}%</td><td>${f1(x.addWeek)}</td><td>${f1(x.tradesPer)}</td><td>${x.partners}</td><td>${x.topPartner?currentTeamName(x.topPartner)+' ('+x.topPartnerN+')':'&mdash;'}</td><td>${f1(x.sd)}</td><td>${x.cv.toFixed(2)}</td><td>${f1(x.regret)}</td><td>${tag(o)}</td></tr>`; }).join('')}
+    </tbody></table></div></div>`;
+}
+
+/* ---------- season replay ---------- */
+let _rpYear = null, _rpMode = 'flip', _rpPick = '';
+function replayYears(){ return qfYears().filter(y=>PLAYER_SCORES[y]); }
+// every regular-season game of a year with owners: [{w, a, b, sa, sb}] in file order
+function replayOptions(y, mode){
+  if(mode==='flip') return qfRegularGames(y).map((g,i)=>({v:String(i), t:`Week ${g.w}: ${currentTeamName(g.a)} ${g.sa.toFixed(1)} vs ${currentTeamName(g.b)} ${g.sb.toFixed(1)}`}));
+  if(mode==='add') return (waiverValueData().adds||[]).filter(a=>a.year===y && (a.pts||0)>0).sort((a,b)=>b.pts-a.pts).slice(0,40).map(a=>({v:String((waiverValueData().adds).indexOf(a)), t:`${currentTeamName(a.owner)} added ${a.name} in week ${a.week} (${a.pts.toFixed(1)} points in the lineup)`}));
+  return TRADES.filter(t=>t.year===y && gradeTrade(t)).map(t=>({v:String(TRADES.indexOf(t)), t:`${currentTeamName(t.teamA)} sent ${(t.sentA||[]).join(', ')} to ${currentTeamName(t.teamB)} for ${(t.sentB||[]).join(', ')||'nothing'}`}));
+}
+function replayRun(y, mode, pick){
+  const games = qfRegularGames(y).map(g=>({...g})), base = games.map(g=>({...g})), notes = [];
+  const dock = (o, key, from, sign, to)=>{ // change owner o's weekly scores by the started points of one player from week `from`
+    const r = (qfPts()[y]||{})[o] && qfPts()[y][o][key]; if(!r) return 0; let tot = 0;
+    Object.keys(r.wk).forEach(w=>{ if(+w<from) return; const v = r.wk[w]*sign; tot += v; games.forEach(g=>{ if(g.w!==+w) return; if(g.a===o) g.sa += v; else if(g.b===o) g.sb += v; }); }); return tot; };
+  if(mode==='flip'){ const g = games[+pick]; if(g){ const t = g.sa; g.sa = g.sb; g.sb = t; notes.push(`Week ${g.w} reversed: ${currentTeamName(g.a)} now scores ${g.sa.toFixed(1)} and ${currentTeamName(g.b)} ${g.sb.toFixed(1)}.`); } }
+  else if(mode==='add'){ const a = waiverValueData().adds[+pick]; if(a){ const lost = dock(a.owner, _exNorm(a.name)+'|'+a.pos, a.week, -1); notes.push(`${currentTeamName(a.owner)} never adds ${a.name}: ${lost.toFixed(1)} points leave its scores from week ${a.week} on, and nobody replaces them in the lineup.`); } }
+  else { const t = TRADES[+pick]; if(t){ const sw = tradeStartWeek(t) || 1;
+    // players that went to B come off B and score for A as they did for B, and the reverse
+    [[t.teamA,t.teamB,t.sentA],[t.teamB,t.teamA,t.sentB]].forEach(([from,to,assets])=>{ (assets||[]).forEach(raw=>{ if(!/\(/.test(raw)) return; const key = qfKeyOf(raw), r = (qfPts()[y]||{})[to] && qfPts()[y][to][key]; if(!r) return;
+        Object.keys(r.wk).forEach(w=>{ if(+w<sw) return; games.forEach(g=>{ if(g.w!==+w) return; if(g.a===to) g.sa -= r.wk[w]; else if(g.b===to) g.sb -= r.wk[w]; if(g.a===from) g.sa += r.wk[w]; else if(g.b===from) g.sb += r.wk[w]; }); }); }); });
+    notes.push(`The trade never happens. Each player's points after week ${sw} move back to the team that traded him away, and come off the team that received him, with no lineup changes beyond that.`); } }
+  const table = gs=>{ const rec = {}; gs.forEach(g=>{ [[g.a,g.sa,g.sb],[g.b,g.sb,g.sa]].forEach(([o,f,a])=>{ const r = rec[o] || (rec[o] = {o, w:0, l:0, pf:0}); r.pf += f; if(f>a) r.w++; else if(f<a) r.l++; else { r.w += 0.5; r.l += 0.5; } }); });
+    const spots = (PLAYOFF_QUALIFIERS[y]||[]).length || CURRENT_SEASON_PLAYOFF_SPOTS, ord = Object.values(rec).sort((a,b)=>(b.w-a.w)||(b.pf-a.pf)); ord.forEach((r,i)=>{ r.rank = i+1; r.in = i<spots; }); return {ord, spots}; };
+  return {before:table(base), after:table(games), notes, changed:games.map((g,i)=>[g,base[i]]).filter(([g,b])=>(g.sa>g.sb)!==(b.sa>b.sb))};
+}
+function replayBodyHtml(){
+  const ys = replayYears(); if(!ys.length) return '';
+  if(!_rpYear || !ys.includes(_rpYear)) _rpYear = ys[ys.length-1];
+  const opts = replayOptions(_rpYear, _rpMode); if(!opts.some(o=>o.v===_rpPick)) _rpPick = opts.length?opts[0].v:'';
+  return `<div class="chart-toolbar" style="margin-bottom:8px"><label>Season <select onchange="rpSet('y',this.value)">${ys.map(y=>`<option ${y===_rpYear?'selected':''}>${y}</option>`).join('')}</select></label>
+    <label>Change <select onchange="rpSet('m',this.value)"><option value="flip" ${_rpMode==='flip'?'selected':''}>Reverse one game's result</option><option value="add" ${_rpMode==='add'?'selected':''}>Undo a waiver pickup</option><option value="trade" ${_rpMode==='trade'?'selected':''}>Undo a trade</option></select></label></div>
+    <div class="chart-toolbar" style="margin-bottom:8px"><select style="max-width:100%" onchange="rpSet('p',this.value)">${opts.map(o=>`<option value="${o.v}" ${o.v===_rpPick?'selected':''}>${o.t.replace(/</g,'&lt;')}</option>`).join('')||'<option>Nothing to change in this season</option>'}</select> <button type="button" class="toggle-btn" onclick="rpGo()">Replay the season</button></div><div id="rpOut"></div>`;
+}
+function replayHtml(){
+  if(!replayYears().length) return '';
+  return `<div id="jump-replay" class="section-title" style="margin-top:32px;">${iconSvg('timeline')}Season Replay <span class="sub">change one thing and replay the standings</span></div>
+  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Pick a season and one change. Every regular-season game is rescored with that change and the standings are rebuilt, so the result is exact for the regular season given the change. Undoing a waiver pickup removes the points he scored in the lineup from then on with no replacement. Undoing a trade moves each player's points back to the team that sent him. The playoffs are not replayed; the table shows whether the playoff field changes if the same number of teams qualified by wins, then points scored.</p><div id="rpBody">${replayBodyHtml()}</div></div>`;
+}
+function rpSet(k,v){ if(k==='y') _rpYear = +v; else if(k==='m') _rpMode = v; else _rpPick = v; if(k!=='p'){ _rpPick = ''; const el = document.getElementById('rpBody'); if(el) el.innerHTML = replayBodyHtml(); } }
+function rpGo(){
+  const out = document.getElementById('rpOut'); if(!out || _rpPick==='') return;
+  const r = replayRun(_rpYear, _rpMode, _rpPick), a = {}; r.after.ord.forEach(x=>{ a[x.o] = x; });
+  const rec = x=>x.w%1?`${x.w-0.5}-${x.l-0.5}-1`:`${x.w}-${x.l}`, fld = x=>x.in?'in':'out';
+  const moved = r.before.ord.filter(b=>a[b.o].in!==b.in);
+  out.innerHTML = `<p class="note" style="margin:6px 0">${r.notes.join(' ')} ${r.changed.length?`${r.changed.length} game result${r.changed.length===1?'':'s'} changed: ${r.changed.map(([g])=>`week ${g.w}, ${currentTeamName(g.a)} vs ${currentTeamName(g.b)}`).join('; ')}.`:'No game result changes, so the standings do not move.'} ${moved.length?`<b>The playoff field changes:</b> ${moved.map(b=>`${currentTeamName(b.o)} ${a[b.o].in?'gets in':'drops out'}`).join(', ')}.`:'The playoff field stays the same.'}</p>
+    <div class="table-wrap"><table class="no-sort"><thead><tr><th>Team</th><th>Record before</th><th>Place before</th><th>Record after</th><th>Place after</th><th>Change</th><th>Playoffs after</th></tr></thead><tbody>${r.before.ord.map(b=>{ const x = a[b.o], d = b.rank-x.rank; return `<tr${x.in!==b.in?' style="font-weight:600"':''}><td>${currentTeamName(b.o)}</td><td>${rec(b)}</td><td>${b.rank}</td><td>${rec(x)}</td><td>${x.rank}</td><td>${d===0?'&mdash;':(d>0?'+':'')+d}</td><td>${fld(x)}${x.in!==b.in?' (was '+fld(b)+')':''}</td></tr>`; }).join('')}</tbody></table></div>`;
+}
+
+/* ---------- similar seasons for a player ---------- */
+const QF_SIM_FEATURES = {
+  QB:['age','ppg','patt','pyds','ptd','int','ratt','ryds'], RB:['age','ppg','ratt','ryds','rtd','tgt','rec','recyds'],
+  WR:['age','ppg','tgt','rec','recyds','rectd','ratt'], TE:['age','ppg','tgt','rec','recyds','rectd']
+};
+let _qfSimPool = {};
+function simPool(pos){
+  if(_qfSimPool[pos]) return _qfSimPool[pos];
+  const feats = QF_SIM_FEATURES[pos]; if(!feats) return null;
+  const keys = new Set([...Object.keys(typeof NFL_SEASONS!=='undefined'?NFL_SEASONS:{}), ...Object.keys(PFR_STATS)].filter(k=>k.endsWith('|'+pos))), rows = [];
+  keys.forEach(k=>{ const name = k.split('|')[0]; pfrRows(name,pos).forEach(r=>{ if(r.g>=6 && r.age) { const v = {}; feats.forEach(f=>{ v[f] = f==='age'?r.age : f==='ppg'?r.ppr/r.g : (r[f]||0)/r.g; }); rows.push({k, name, y:r.y, g:r.g, tm:r.tm, v, ppg:r.ppr/r.g}); } }); });
+  const mean = {}, sd = {}; feats.forEach(f=>{ const a = rows.map(r=>r.v[f]); mean[f] = qfMean(a); sd[f] = Math.sqrt(qfMean(a.map(x=>(x-mean[f])**2)))||1; });
+  const next = {}; rows.forEach(r=>{ next[r.k+'|'+r.y] = r; });
+  rows.forEach(r=>{ r.z = feats.map(f=>(r.v[f]-mean[f])/sd[f]); r.nx = next[r.k+'|'+(r.y+1)] || null; });
+  return _qfSimPool[pos] = {rows, feats};
+}
+function similarSeasonsHtml(name,pos){
+  const pool = simPool(pos); if(!pool) return '';
+  const mine = pool.rows.filter(r=>r.k===name+'|'+pos).sort((a,b)=>b.y-a.y)[0]; if(!mine) return '';
+  const d = r=>Math.sqrt(r.z.reduce((t,z,i)=>t+(z-mine.z[i])**2,0)), best = pool.rows.filter(r=>r.k!==mine.k).map(r=>({r, d:d(r)})).sort((a,b)=>a.d-b.d).slice(0,5);
+  const withNext = best.filter(x=>x.r.nx);
+  const dd = x=>(x>=0?'+':'')+x.toFixed(1);
+  return `<div class="section-title minor" style="margin-top:22px">Most similar seasons</div><p class="note" style="margin:0 0 8px">The five past seasons at ${pos} closest to ${name}'s ${mine.y} (${mine.ppg.toFixed(1)} points per game at age ${mine.v.age}) on age, scoring rate and usage per game, among every ${pos} on file with at least six games. The last column is what that player did the next year.${withNext.length?` Those with a next season averaged ${qfMean(withNext.map(x=>x.r.nx.ppg)).toFixed(1)} points per game the year after, ${dd(qfMean(withNext.map(x=>x.r.nx.ppg-x.r.ppg)))} against their similar season.`:''}</p>
+    <div class="table-wrap"><table class="table-compact no-sort"><thead><tr><th>Player</th><th>Season</th><th class="num-cell">Age</th><th class="num-cell">PPR points per game</th><th class="num-cell">Match (100 is identical)</th><th class="num-cell">Next season, points per game</th></tr></thead><tbody>
+    ${best.map(x=>`<tr><td>${plLink(x.r.name,pos)}</td><td>${x.r.y}</td><td class="num-cell">${x.r.v.age}</td><td class="num-cell">${x.r.ppg.toFixed(1)}</td><td class="num-cell">${Math.max(0,Math.round(100-x.d*12))}</td><td class="num-cell">${x.r.nx?x.r.nx.ppg.toFixed(1)+' ('+dd(x.r.nx.ppg-x.r.ppg)+')':'&mdash;'}</td></tr>`).join('')}</tbody></table></div>`;
+}
+
+/* ---------- model monitor: this week's projection error against the model's own history ---------- */
+function modelMonitorRun(el){
+  const y = modelYear(), years = Object.keys(MATCHUPS).map(Number).filter(v=>modelPlayedWeeks(v).some(w=>w>=3)).sort((a,b)=>a-b), rows = [];
+  years.forEach(v=>{ const ws = modelPlayedWeeks(v).filter(w=>w>=3); if(!ws.length) return; let d; try{ d = reportCardData(v, ws[ws.length-1]); }catch(e){ return; } d.perWeek.forEach(p=>{ if(p.mae!=null) rows.push({y:v, w:p.w, mae:p.mae, brier:p.brier, right:p.n?p.right/p.n:null}); }); });
+  const cur = rows.filter(r=>r.y===y).sort((a,b)=>a.w-b.w), hist = rows.filter(r=>r.y!==y);
+  if(cur.length<1 || hist.length<8){ el.innerHTML = '<p class="note">Not enough weeks yet to compare.</p>'; return; }
+  const stat = k=>{ const a = hist.map(r=>r[k]), m = qfMean(a), sd = Math.sqrt(qfMean(a.map(x=>(x-m)**2))); return {m, sd}; };
+  const sm = stat('mae'), sb = stat('brier'), last = cur[cur.length-1], z = (x,s)=>s.sd?(x-s.m)/s.sd:0;
+  const flag = (x,s)=>{ const v = z(x,s); return v>=1.5?'<b>worse than usual</b>':v<=-1.5?'better than usual':'normal range'; };
+  const trail = cur.slice(-4);
+  el.innerHTML = `<p class="note" style="margin:6px 0">Week ${last.w} of ${y} against ${hist.length} weeks from earlier seasons. Typical points missed per team score is ${sm.m.toFixed(2)} (spread ${sm.sd.toFixed(2)}); typical Brier score ${sb.m.toFixed(3)} (lower is better). A week is flagged when it sits 1.5 spreads or more away from the usual.</p>
+    <div class="table-wrap"><table class="no-sort"><thead><tr><th>Week</th><th>Points missed per team score</th><th>Versus usual</th><th>Brier score</th><th>Versus usual</th><th>Winners called</th></tr></thead><tbody>${trail.map(r=>`<tr><td>${r.w}</td><td>${r.mae.toFixed(2)}</td><td>${flag(r.mae,sm)}</td><td>${r.brier==null?'&mdash;':r.brier.toFixed(3)}</td><td>${r.brier==null?'&mdash;':flag(r.brier,sb)}</td><td>${r.right==null?'&mdash;':Math.round(r.right*100)+'%'}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note" style="margin:6px 0 0">${trail.some(r=>z(r.mae,sm)>=1.5)?'At least one recent week missed by more than the model\'s history suggests; a likely cause is an injury cluster, weather, or a lineup-slot change that the inputs did not see.':'The last few weeks are inside the model\'s normal error range.'}</p>`;
+}
+function modelMonitorHtml(){ return `<h3 style="margin:18px 0 6px">Model monitor</h3><div id="mmBody"><button type="button" class="toggle-btn" onclick="modelMonitorRun(document.getElementById('mmBody'))">Check this week against the model's history</button></div>`; }
+
+/* ---------- source reconciliation report ---------- */
+function reconcileHtml(){
+  if(typeof RECONCILE==='undefined' || !RECONCILE.years) return '';
+  const R = RECONCILE, ys = Object.keys(R.years), f2 = x=>x.toFixed(2), dst = R.dst || {};
+  return `<div id="jump-reconcile" class="section-title" style="margin-top:32px;">${iconSvg('target')}Source Reconciliation <span class="sub">league scoring checked against the public NFL stats</span></div>
+  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Every QB, RB, WR and TE line in the league's weekly files is compared with the same player and week in the public nflverse stats, scored as standard PPR. A line counts as matching when it is within one point. Defense/special teams are checked separately by rebuilding each score from the team's game stats under the league's rules. Updated ${R.generated}.</p>
+    <div class="table-wrap"><table class="no-sort"><thead><tr><th>Season</th><th>Player lines</th><th>Matched to NFL stats</th><th>Within 1 point</th><th>Average gap (points)</th><th>Scoring points with no match</th><th>D/ST games checked</th><th>D/ST exact</th><th>D/ST within 1 point</th></tr></thead><tbody>${ys.map(y=>{ const s = R.years[y], d = dst[y]; return `<tr><td>${y}</td><td>${s.n}</td><td>${s.matched}</td><td>${s.matched?Math.round(s.within1/s.matched*1000)/10+'%':'&mdash;'}</td><td>${f2(s.meanAbs)}</td><td>${s.missing}</td><td>${d?d.games:'&mdash;'}</td><td>${d?Math.round(d.exact/d.games*100)+'%':'&mdash;'}</td><td>${d?Math.round(d.withinOne/d.games*100)+'%':'&mdash;'}</td></tr>`; }).join('')}</tbody></table></div>
+    <div class="table-wrap" style="margin-top:10px"><table class="no-sort"><thead><tr><th>Position</th><th>Lines compared</th><th>Average difference (league minus NFL)</th><th>Average gap</th></tr></thead><tbody>${['QB','RB','WR','TE'].filter(p=>R.pos[p]).map(p=>`<tr><td>${p}</td><td>${R.pos[p].n}</td><td>${R.pos[p].bias>=0?'+':''}${f2(R.pos[p].bias)}</td><td>${f2(R.pos[p].meanAbs)}</td></tr>`).join('')}</tbody></table></div>
+    <p class="note" style="margin:8px 0 6px">${R.total?`${R.total} line${R.total===1?'':'s'} differ by 3 points or more${R.rows.length<R.total?' (the largest '+R.rows.length+' are listed)':''}. Stat corrections after the games and a changed player name are the usual causes.`:'No line differs by 3 points or more.'}</p>
+    ${R.rows.length?`<div class="table-wrap"><table class="no-sort"><thead><tr><th>Season</th><th>Week</th><th>Player</th><th>Position</th><th>League points</th><th>NFL stats PPR</th><th>Difference</th></tr></thead><tbody>${R.rows.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td>${(r[4]-r[5]>=0?'+':'')+(r[4]-r[5]).toFixed(1)}</td></tr>`).join('')}</tbody></table></div>`:''}</div>`;
+}
+
+/* ---------- share link: the preview-card stub for the page being viewed ---------- */
+function shareThisPage(ev){
+  const base = 'https://bhcampbell03.github.io/Wofford-League/share/', h = (location.hash||'#/home').replace(/^#\//,'').split('/'), page = h[0];
+  const slug = page==='franchise' && h[1] ? 'team-'+h[1] : ({home:'home','current-season':'standings',dashboard:'standings',games:'matchups',analytics:'analytics',history:'history',rivalries:'rivalries',transactions:h[1]==='trades'?'trades':'home','hall-of-fame':'hall-of-fame'})[page] || 'home';
+  const url = base+slug+'.html', a = ev && ev.target; const done = ()=>{ if(a){ const t = a.textContent; a.textContent = 'Copied'; setTimeout(()=>{ a.textContent = t; }, 1600); } };
+  if(navigator.clipboard) navigator.clipboard.writeText(url).then(done, ()=>{ prompt('Share link', url); }); else prompt('Share link', url);
+  return false;
+}
 //@@ src/46-season-recap.js
 /* ============ SEASON RECAP: one page per season, built from the data ============ */
 let _recapYear = null;
@@ -20311,7 +20678,7 @@ function playerPageHtml(pl){
   const charts = `<div class="section-title minor" style="margin-top:22px">Week by week</div><p class="note" style="margin:0 0 8px">Green bars are weeks he started for a league owner, gray bars are weeks on a bench. A dash is a week on no roster. Hover a bar for the owner.</p>${seasons.slice().reverse().map(r=>`<div class="plp-chart"><div class="plp-chart-h"><b>${r.y}${r.y===live?'*':''}</b> <span class="note">${r.pts.toFixed(0)} points in ${r.g} games</span></div>${plBars(r,max)}</div>`).join('')}`;
   const games = seasons.flatMap(r=>r.weeks.map(x=>({...x,y:r.y}))).sort((a,b)=>b.pts-a.pts).slice(0,6);
   const bestHtml = `<div class="section-title minor" style="margin-top:22px">Best games</div><div class="table-wrap"><table class="table-compact"><thead><tr><th>Game</th><th class="num-cell">Points</th><th>Owner</th><th>Lineup spot</th></tr></thead><tbody>${games.map(g=>`<tr><td>${g.y} week ${g.w}</td><td class="num-cell">${g.pts.toFixed(1)}</td><td>${g.owner?currentTeamName(g.owner):''}</td><td>${g.started?'Started':'Bench'}</td></tr>`).join('')}</tbody></table></div>`;
-  return `${back}${head}${cab}${table}${pfrSeasonsHtml(name,pos,seasons)}${charts}${bestHtml}`;
+  return `${back}${head}${cab}${table}${pfrSeasonsHtml(name,pos,seasons)}${(typeof similarSeasonsHtml==='function'?similarSeasonsHtml(name,pos):'')}${charts}${bestHtml}`;
 }
 function HOF_WAR_SEASONS(hof){ const o = {}; if(hof) Object.keys(hof.seasons).forEach(y=>{ o[y] = hof.seasons[y].war; }); return o; }
 //@@ src/47-season-cards-health.js
@@ -21765,6 +22132,15 @@ function goToPage(pageName, anchorId, subTab){
 }
 
 const FEATURE_INDEX = [
+  {label:"Where the Wins Came From (waterfall)", page:"Analytics", keywords:["waterfall","luck","draft","waivers","trades","wins above .500","strength of schedule"]},
+  {label:"Market Inefficiency", page:"Analytics", keywords:["reach","value picks","adp","overpaid","waiver timing","draft rounds"]},
+  {label:"Roster Construction", page:"Analytics", keywords:["roster construction","rb heavy","qb heavy","zero rb","balanced","position share"]},
+  {label:"Owner Personality Profiles", page:"Analytics", keywords:["owner profile","personality","trade appetite","bench regret","boom bust"]},
+  {label:"Season Replay", page:"Analytics", keywords:["replay","what if","undo trade","undo waiver","reverse game"]},
+  {label:"Source Reconciliation", page:"Analytics", keywords:["reconciliation","nflverse","espn","scoring check","data accuracy"]},
+  {label:"Parity and Competitive Balance", page:"Analytics", keywords:["parity","noll scully","competitive balance","luck vs skill"]},
+  {label:"Close Games", page:"Analytics", keywords:["close games","one score","clutch"]},
+  {label:"Draft Strategy Styles", page:"Analytics", keywords:["draft styles","early qb","zero rb","draft strategy"]},
   {label:"Draft Room", page:"Transactions", subTab:"Draft Room", keywords:["draft room","mock draft","draft prep","cheat sheet"]},
   {label:"Season Calendar", page:"Home", keywords:["calendar","deadlines","lineup lock","schedule dates"]},
   {label:"Player Finder", page:"Analytics", keywords:["player finder","week range","points over weeks"]},
@@ -22166,6 +22542,12 @@ const AH_FEATURES = [
   {key:'turning', icon:'timeline', title:'Turning-Point Games', blurb:'The games that moved a team\'s playoff odds the most in each season, with the odds before and after for both sides.', years:false, secs:[['jump-turning','Turning-Point Games']]},
   {key:'dstyle',  icon:'draft',    title:'Draft Styles & Forecast', blurb:'Each draft labeled by strategy (early QB, Zero RB, RB heavy and so on) with its results, plus how well the draft-day forecast predicted the standings.', years:false, secs:[['jump-draftstyles','Draft Strategy Styles'],['jump-draftforecast','Draft-Day Forecast']]},
   {key:'csearch', icon:'target',   title:'Conditional Search', blurb:'Build conditions on team-seasons (points per game, finish, playoffs, grade) or player-seasons (position, points, starts, age) and list everything that matches.', years:false, secs:[['jump-condsearch','Conditional Search']]},
+  {key:'waterfall', icon:'timeline', title:'Where the Wins Came From', blurb:'Pick a team and season and see its wins above .500 split into schedule luck, draft, waivers, trades and everything else.', years:false, secs:[['jump-waterfall','Where the Wins Came From']]},
+  {key:'market', icon:'target', title:'Market Inefficiency', blurb:'Where the league overpays or gets a bargain: early reaches, positions, rounds and the best weeks to pick up players.', years:false, secs:[['jump-market','Market Inefficiency']]},
+  {key:'construction', icon:'target', title:'Roster Construction', blurb:'Which position mixes (QB heavy, RB heavy, balanced and so on) have actually won in this league.', years:false, secs:[['jump-construction','Roster Construction']]},
+  {key:'owners', icon:'target', title:'Owner Personality Profiles', blurb:'How each owner drafts, shops the wire, trades and sets a lineup, with a one-line read on each.', years:false, secs:[['jump-owners','Owner Profiles']]},
+  {key:'replay', icon:'timeline', title:'Season Replay', blurb:'Reverse a game, undo a waiver pickup or a trade, and see how the standings and playoff field change.', years:false, secs:[['jump-replay','Season Replay']]},
+  {key:'reconcile', icon:'target', title:'Source Reconciliation', blurb:'Does the league scoring agree with the public NFL stats? Every player-week and every defense, checked.', years:false, secs:[['jump-reconcile','Source Reconciliation']]},
   {key:'halves',  icon:'timeline', title:'First Half vs Second Half', blurb:'Which owners surge after the midpoint and which fade, by win percentage and points per game across every season.', years:false, secs:[['jump-halves','First Half vs Second Half']]},
   {key:'war',     icon:'power',    title:'WAR',               blurb:'Wins above replacement for every starter and every roster, on a baseball-style scale, with team totals built up week by week.', years:false, secs:[['jump-war','Player WAR'],['jump-warteam','Team WAR']]},
   {key:'health',  icon:'standings',title:'League Health',     blurb:'Whether the league is getting more even: parity, how closely records follow scoring, year-to-year carryover, margins and activity, season by season.', years:false, secs:[['jump-health','League Health']]},
@@ -22176,10 +22558,10 @@ const AH_FEATURES = [
 ];
 // Hub tiles are shown under these headings (lab and finder stay hidden). Order here is the display order.
 const AH_GROUPS = [
-  {name:'Scoring & Results', keys:['charts','scoring','boards','halves','close','milestones','injury','health','csearch']},
+  {name:'Scoring & Results', keys:['charts','scoring','boards','halves','close','waterfall','construction','owners','replay','reconcile','milestones','injury','health','csearch']},
   {name:'Luck & Schedule',   keys:['luck','swing','strength','beats','turning','luckgames','whatif','odds']},
   {name:'Players & Sources', keys:['war','pfinder','pointsfrom','agecurve','stacks','missed']},
-  {name:'Draft & Waivers',   keys:['draft','slotcurve','dstyle','waiver']},
+  {name:'Draft & Waivers',   keys:['draft','slotcurve','dstyle','market','waiver']},
   {name:'Projections',       keys:['model','proj','ros']}
 ];
 { const rank = k=>{ const i = AH_GROUPS.findIndex(g=>g.keys.includes(k)); return i<0 ? 99 : i*100+AH_GROUPS[i].keys.indexOf(k); };
@@ -22208,6 +22590,12 @@ const AH_ABOUT = {
   turning:{text:"After each week of a season, the rest of the real schedule is played out 1,200 times with every team scoring at its points per game so far, pulled toward the league average. A game's swing is how far its result moved the odds, measured against the same simulation with that one result reversed. The three largest swings of each season are listed."},
   dstyle:{text:"Labels each draft from its first rounds (early QB, early TE, Zero RB, RB heavy, WR heavy, balanced) and shows how each style finished. The forecast section values every pick at what players of his position and ADP rank have averaged per game, adds a lineup's worth for each team, and compares the resulting order to the final standings."},
   csearch:{text:"A condition builder for two lists: every team-season and every player-season on file. Add conditions such as points per game of 125 or more and finish of 4 or better, and all rows that meet every condition come back with links to the team or player page."},
+  waterfall:{text:"Splits a team's wins above .500 into luck (actual wins minus the wins its weekly scores would earn against every team) and strength. Strength is divided by where the points came from: drafted players, waiver pickups, trade acquisitions, and everything else, each measured against the league average for that source and converted to wins at the league-wide rate."},
+  market:{text:"Compares what each draft pick returned with what players at the same position and ADP rank return on average. Shows whether early reaches paid off, which positions and rounds are overpaid, and how waiver pickups perform by time of season."},
+  construction:{text:"Describes each team-season by the share of started points from each position, labels it QB heavy, RB heavy, WR heavy, TE heavy or balanced, and shows how each type finished. Descriptive only: a high share can be a result of winning as much as a cause."},
+  owners:{text:"One row per owner: usual draft style, reach versus ADP, waiver volume and timing, trade appetite and partners, weekly scoring spread and bench regret, with a short description of where each sits against the league median."},
+  replay:{text:"Reverse one game, undo a waiver pickup or undo a trade, and the regular season is rescored and the standings rebuilt. Shows who moves and whether the playoff field changes."},
+  reconcile:{text:"Compares the league's weekly player points with the public nflverse stats scored as standard PPR, and rebuilds each defense score from team game stats. Shows how many lines match, the average gap by position and every line more than 3 points apart."},
   halves:{text:"Splits every finished regular season at its midpoint and compares each owner's first half to the second. A Surger gains ten points or more of win percentage after the break, a Fader loses that much. It covers every completed season, so the season picker does not change it. Below it, the biggest single-season climbs and collapses compare the standings spot after week 6 with the final regular-season spot."},
   pointsfrom:{text:"Splits every started point by how the owner got the player: drafted by that team that year, added off waivers or free agency, or acquired in a trade. Benched points don't count. Regular season matches PF on the All-Time Results table."},
   health:{text:"Measures the league itself rather than any team. The parity index compares the spread of win percentages with what coin-flip games would produce; the skill link shows how closely records follow points scored; carryover shows how much last year's record predicts this year's. Regular season only."},
@@ -22261,7 +22649,7 @@ function analyticsHubInit(app){
   const hub = document.createElement('div'); hub.className='ah-hub';
   hub.innerHTML = `<div class="section-title">${iconSvg('chart')}Analytics <span class="sub">pick a feature to open it</span></div>
     ${AH_GROUPS.map(g=>`<div class="ah-group"><h3 class="ah-gh">${g.name}</h3><div class="ah-grid">${g.keys.map(k=>AH_FEATURES.find(x=>x.key===k)).filter(Boolean).map(f=>`<button type="button" class="ah-tile" data-ah="${f.key}">
-      <span class="ah-ic">${iconSvg(f.icon,22)}</span><span class="ah-t">${f.title}</span><span class="ah-b">${f.blurb}</span>${f.secs.length>1?`<span class="ah-n">${f.secs.length} views</span>`:''}</button>`).join('')}</div></div>`).join('')}`;
+      <span class="ah-ic">${iconSvg(f.icon,22)}</span><span class="ah-t">${f.title}</span><span class="ah-b">${f.q?`<b>${f.q}</b><br>`:''}${f.blurb}</span>${(()=>{ let x = ''; try{ x = AH_EXAMPLES[f.key] ? AH_EXAMPLES[f.key]() : ''; }catch(e){ x = ''; } return x?`<span class="ah-ex">${x}</span>`:''; })()}${f.secs.length>1?`<span class="ah-n">${f.secs.length} tabs</span>`:''}</button>`).join('')}</div></div>`).join('')}`;
   const bar = document.createElement('div'); bar.className='ah-bar'; bar.hidden = true;
   const firstWrap = wraps[startIds[0]];
   firstWrap.parentNode.insertBefore(hub, firstWrap);
@@ -22274,10 +22662,11 @@ function analyticsHubInit(app){
     if(titleEl) titleEl.classList.add('ah-off');
     pickers.forEach(p=>{ p.classList.remove('ah-off'); });
     const hint = hintEl;
+    const fSub = f && ((sub && f.secs.some(x=>x[0]===sub)) ? sub : f.secs[0][0]), fYears = f ? (f.secYears ? !!f.secYears[fSub] : f.years) : false;
     if(hint){
       const lbl = yearLabel();
       hint.textContent = !f ? `Every feature opens on ${lbl}. Change the season here, or pick a From and To year for a range, and it carries into the features below. Choose Career for every season combined.`
-        : f.years ? `Showing ${lbl}. Change the season or pick a range here.`
+        : fYears ? `Showing ${lbl}. Change the season or pick a range here.`
         : (f.key==='finder' ? `The Finder starts on ${lbl}. Change the season or range here, or clear its Years boxes to search all of history.` : `${f.title} covers every season on record, so the season picker doesn't change it.`);
     }
     if(foot) foot.classList.toggle('ah-off', !f);
@@ -22290,7 +22679,7 @@ function analyticsHubInit(app){
       + (f.secs.length>1 ? `<div class="chip-row ah-subs">${f.secs.map(x=>`<span class="filter-chip chip-sm${x[0]===subId?' active':''}" data-sub="${x[0]}">${x[1]}</span>`).join('')}</div>` : '');
     f.secs.forEach(x=>{ const w = wraps[x[0]]; if(w) w.hidden = (x[0]!==subId); });
     { const ab = AH_ABOUT[f.key], sa = f.secs.length>1 ? AH_SUB_ABOUT[subId] : null;
-      aboutEl.innerHTML = (ab ? `<p>${ab.text}</p>` : '') + (sa ? `<p class="ah-subnote"><b>${(f.secs.find(x=>x[0]===subId)||[,''])[1]}:</b> ${sa}</p>` : '');
+      aboutEl.innerHTML = (ab ? `<details class="ah-howto" open><summary>How to read this</summary><p>${ab.text}</p>${sa&&f.secs.length>1?`<p class="ah-subnote"><b>${(f.secs.find(x=>x[0]===subId)||[,''])[1]}:</b> ${sa}</p>`:''}</details>` : (sa ? `<p class="ah-subnote"><b>${(f.secs.find(x=>x[0]===subId)||[,''])[1]}:</b> ${sa}</p>` : ''));
       aboutEl.hidden = !aboutEl.innerHTML; }
     const t = document.getElementById(subId);
     if(t && t.classList.contains('sec-toggle')){
@@ -22334,7 +22723,7 @@ function analyticsHubInit(app){
       fire(A, ['input','change']); fire(B, ['input','change']);
     });
     const open = window.AH && window.AH.open, f = AH_FEATURES.find(x=>x.key===open);
-    if(!f || f.years || f.key==='finder') show(open, window.AH.sub);
+    if(!f || f.key==='finder' || (f.secYears ? f.secYears[window.AH.sub] : f.years)) show(open, window.AH.sub);
   }
   ['analyticsYearSingle','analyticsYearFrom','analyticsYearTo'].forEach(id=>{ const el = document.getElementById(id); if(el) el.addEventListener('change', syncLinked); });
   window.analyticsHubFor = id=>{ const f = AH_FEATURES.find(x=>x.secs.some(y=>y[0]===id)); if(f) show(f.key, id); };
@@ -22412,6 +22801,87 @@ function condenseNotes(root){
   let t = null;
   new MutationObserver(()=>{ clearTimeout(t); t = setTimeout(()=>{ try{ applyGlossaryTips(app); }catch(e){} }, 150); }).observe(app, {childList:true, subtree:true});
 })();
+//@@ src/49-hub-cleanup.js
+/* ============ ANALYTICS HUB CLEANUP: merged tiles with tabs, question blurbs with a live example, "How to read this" boxes, glossary links ============ */
+// The hub registry (AH_FEATURES in 48-interactions-boot.js) lists every section as its own tile. This pass folds related ones into one tile whose sections become tabs.
+// Section ids (jump-...) do not change, so jump links, the mobile chips and analyticsHubFor() keep working.
+const AH_MERGES = [
+  {key:'scoring', title:'Scoring & Results', icon:'standings', order:['charts','scoring','boards','halves','close'], q:'Who scored, who won and how close was it?',
+   how:'Charts and Scoring & Luck follow the season picker; the other tabs cover every season at once. Win % and points per game are the base measures; Luck compares a team\'s record with the wins its weekly scores earned against everyone (<a class="gloss-link" data-g="luck-xw-xl">xW</a>). Pick a tab to see what its columns mean.'},
+  {key:'health', title:'League Health', icon:'standings', order:['health'], q:'Is the league getting more even?',
+   how:'Parity asks whether talent gaps are real or just luck. The <a class="gloss-link" data-g="noll-scully-ratio">Noll-Scully ratio</a> compares the real spread of win percentages with coin-flip results (1.00 is pure chance). The table under the Parity chart gives it for every season, along with how much of the spread is skill.'},
+  {key:'strength', title:'Strength & Milestones', icon:'timeline', order:['strength','milestones'], q:'Who has been the best team over time, and what record is about to fall?',
+   how:'Each owner\'s line is an <a class="gloss-link" data-g="elo-rating">Elo rating</a>: it starts at 1500, rises with wins over strong teams and falls with losses to weak ones. Milestones lists round-number marks owners are close to and records this season is chasing.'},
+  {key:'owners', title:'Owners & Rosters', icon:'target', order:['owners','construction'], q:'How does each owner play the game, and what roster mix wins?',
+   how:'Profiles count what each owner has done: draft style, waiver volume, trades, scoring spread and <a class="gloss-link" data-g="bench-regret">bench regret</a>. Roster Construction shows the share of started points by position and how each mix finished. Both describe the past; they do not prescribe a strategy.'},
+  {key:'luck', title:'Luck & Close Calls', icon:'target', order:['luck','waterfall','swing','luckgames','beats','turning'], q:'Who got robbed, and who got help?',
+   how:'Negative luck means fewer wins than the weekly scores earned. <a class="gloss-link" data-g="schedule-swing">Schedule Swing</a> measures the opponents drawn, a separate effect. The waterfall splits a team\'s wins above .500 into luck, draft, waivers, trades and everything else, and the turning-point tab lists the games that moved playoff odds most.'},
+  {key:'whatif', title:'What-If Tools', icon:'trade', order:['whatif','replay','odds'], q:'What if one thing had gone the other way?',
+   how:'Schedule What-If replays a season on another team\'s schedule. Season Replay reverses a game or undoes a waiver pickup or a trade and rebuilds the standings. Playoff Odds by Start counts how often teams with a given start reached the playoffs.'},
+  {key:'pfinder', title:'Search Tools', icon:'target', order:['pfinder','csearch'], q:'Which players or seasons match what I am looking for?',
+   how:'Player Finder totals one player over any stretch of weeks. Conditional Search lists every team-season or player-season that meets conditions you set, such as 120 points per game and a missed playoff. Results are the matching rows, nothing is projected.'},
+  {key:'war', title:'Players', icon:'power', order:['war','pointsfrom','agecurve','stacks'], q:'Which players actually moved the standings?',
+   how:'<a class="gloss-link" data-g="war-wins-above-replacement">WAR</a> counts the wins a starter added over a free replacement at his position. Where the Points Come From credits started points to draft, waivers or trades. Age Curves and Team Stacks show how production changes with age and with same-team pairings.'},
+  {key:'injury', title:'Injuries & Games Missed', icon:'bench', order:['injury','missed'], q:'What did injuries and missed games cost?',
+   how:'Both tabs count points lost to starters who did not play. Injury Impact is by team and season; Games Missed Cost lists the individual starters.'},
+  {key:'draft', title:'Draft Value', icon:'draft', order:['draft','slotcurve','dstyle'], q:'Who drafts well, and does the pick number matter?',
+   how:'Value compares a player\'s season with where he went. <a class="gloss-link" data-g="adp-average-draft-position">ADP</a> is the market\'s expected pick. The slot curve shows how finishes vary by draft position, and Draft Styles labels each draft (early QB, Zero RB and so on) with its results.'},
+  {key:'waiver', title:'Waivers & Market', icon:'trade', order:['waiver','market'], q:'Are waiver pickups and early reaches worth it?',
+   how:'Waiver Value counts started points after each add against the player dropped. Market Inefficiency compares each pick with the average player at the same position and ADP rank, so a positive number means a <a class="gloss-link" data-g="reach">reach</a> paid off or a value pick delivered.'},
+  {key:'model', title:'Model & Projections', icon:'chart', order:['model','proj'], q:'How good are the projections?',
+   how:'The report card grades the model week by week: points missed per team score and the <a class="gloss-link" data-g="brier-score">Brier score</a> of its win probabilities (lower is better; 0.250 is a coin flip). The Model monitor compares the latest week with the model\'s own history. The projection tab compares lineups with ESPN\'s numbers.'},
+  {key:'ros', title:'Rest of Season', icon:'timeline', order:['ros'], q:'What does the rest of the schedule look like?',
+   how:'Every player on a roster with byes and opponents through week 18, the betting line, and the fantasy playoff weeks marked.'},
+  {key:'reconcile', title:'Data Checks', icon:'target', order:['reconcile'], q:'Do the league\'s numbers agree with the NFL\'s?',
+   how:'Compares every league QB, RB, WR and TE line with the public nflverse stats, scored as <a class="gloss-link" data-g="ppr-points-per-reception">PPR</a>, and rebuilds each defense score. Lines more than 3 points apart are listed.'}
+];
+const AH_GROUPS_NEW = [
+  {name:'Scoring & Results', keys:['scoring','health','strength','owners']},
+  {name:'Luck & What-If',    keys:['luck','whatif']},
+  {name:'Players & Data',    keys:['war','injury','pfinder','reconcile']},
+  {name:'Draft & Waivers',   keys:['draft','waiver']},
+  {name:'Projections',       keys:['model','ros']}
+];
+// A live line for each tile, computed when the hub opens. Anything that fails or has no data just shows no line.
+const AH_EXAMPLES = {
+  scoring(){ const y = qfYears().slice(-1)[0], r = qfOwnerYears().filter(x=>x.y===y).sort((a,b)=>b.pf-a.pf)[0]; return r ? `${currentTeamName(r.o)} leads ${y} in points scored with ${r.pf.toFixed(0)}.` : ''; },
+  health(){ const ys = qfYears().filter(y=>!isProvisionalYear(y)), y = ys.slice(-1)[0], rs = qfOwnerYears().filter(r=>r.y===y); if(!rs.length) return ''; const pc = rs.map(r=>r.w/r.g), m = qfMean(pc), obs = Math.sqrt(qfMean(pc.map(p=>(p-m)**2))), G = qfMean(rs.map(r=>r.g)); return `In ${y} the Noll-Scully ratio was ${(obs/Math.sqrt(0.25/G)).toFixed(2)} (1.00 is pure chance).`; },
+  strength(){ const m = {}; Object.keys(SEASONS).forEach(y=>(SEASONS[y]||[]).forEach(t=>{ if(t.owner==='rm2') return; const o = m[t.owner] || (m[t.owner] = {w:0,l:0,n:0}); o.w += t.w||0; o.l += t.l||0; o.n++; })); const top = Object.entries(m).filter(([,o])=>o.n>=2).sort((a,b)=>b[1].w/(b[1].w+b[1].l)-a[1].w/(a[1].w+a[1].l))[0]; return top ? `${currentTeamName(top[0])} has the best career record at ${top[1].w}-${top[1].l}.` : ''; },
+  owners(){ const d = ownerProfileData(), top = Object.values(d).sort((a,b)=>b.tradesPer-a.tradesPer)[0]; return top ? `${currentTeamName(top.o)} makes the most trades: ${top.tradesPer.toFixed(1)} a season.` : ''; },
+  luck(){ const {rows} = waterfallData(), m = {}; rows.forEach(r=>{ m[r.o] = (m[r.o]||0)+r.luck; }); const low = Object.entries(m).sort((a,b)=>a[1]-b[1])[0]; return low ? `${currentTeamName(low[0])} has lost ${Math.abs(low[1]).toFixed(1)} wins to schedule luck over its career.` : ''; },
+  whatif(){ const adds = (waiverValueData().adds||[]).length; return `${TRADES.length} trades and ${adds} waiver claims in the record can be undone and the season replayed.`; },
+  pfinder(){ return `${plNameMap().size} players are searchable.`; },
+  war(){ const y = qfYears().filter(v=>!isProvisionalYear(v)).slice(-1)[0], P = (qfPts()[y]||{}); let best = null; Object.keys(P).forEach(o=>Object.values(P[o]).forEach(p=>{ const s = qfSum(Object.values(p.wk)); if(!best || s>best.s) best = {s, p, o}; })); return best ? `${best.p.name} gave ${currentTeamName(best.o)} the most started points of ${y}: ${best.s.toFixed(0)}.` : ''; },
+  injury(){ return ''; },
+  draft(){ const rows = draftStyleRows(), c = {}; rows.forEach(r=>{ c[r.style] = (c[r.style]||0)+1; }); const top = Object.entries(c).sort((a,b)=>b[1]-a[1])[0]; return top ? `${top[1]} of ${rows.length} team drafts were "${top[0]}", the most common style.` : ''; },
+  waiver(){ const a = (waiverValueData().adds||[]); return a.length ? `${a.length} claims on record; ${Math.round(a.filter(x=>x.starts>0).length/a.length*100)}% started at least once.` : ''; },
+  model(){ try{ const c = MODEL_PARAMS.cv.all; return `Held-out games: the model picked ${Math.round(c.right/c.n*100)}% of winners.`; }catch(e){ return ''; } },
+  ros(){ return ''; },
+  reconcile(){ try{ const ys = Object.values(RECONCILE.years), m = qfSum(ys.map(y=>y.matched)), w = qfSum(ys.map(y=>y.within1)); return `${(w/m*100).toFixed(1)}% of ${m.toLocaleString()} player lines match the NFL stats within a point.`; }catch(e){ return ''; } }
+};
+(function mergeAnalyticsHub(){
+  const byKey = k=>AH_FEATURES.find(f=>f.key===k);
+  AH_MERGES.forEach(m=>{
+    const target = byKey(m.key); if(!target) return;
+    const parts = m.order.map(byKey).filter(Boolean), secs = [], secYears = {};
+    parts.forEach(f=>{
+      const about = AH_ABOUT[f.key] && AH_ABOUT[f.key].text;
+      f.secs.forEach((s,i)=>{ secs.push(f.secs.length===1 ? [s[0], f.title===m.title?s[1]:f.title] : s); secYears[s[0]] = !!f.years; if(about && i===0 && !AH_SUB_ABOUT[s[0]]) AH_SUB_ABOUT[s[0]] = about; });
+    });
+    parts.forEach(f=>{ if(f!==target){ const i = AH_FEATURES.indexOf(f); if(i>=0) AH_FEATURES.splice(i,1); } });
+    target.secs = secs; target.secYears = secYears; target.years = secs.some(s=>secYears[s[0]]);
+    target.title = m.title; target.icon = m.icon; target.q = m.q; target.blurb = secs.length>6 ? secs.slice(0,5).map(s=>s[1]).join(', ')+` and ${secs.length-5} more` : secs.length>1 ? secs.map(s=>s[1]).join(', ') : (m.key==='reconcile' ? '' : target.blurb);
+    AH_ABOUT[m.key] = {text:m.how, merged:true};
+  });
+  AH_GROUPS.length = 0; AH_GROUPS_NEW.forEach(g=>AH_GROUPS.push(g));
+  AH_FEATURES.sort((a,b)=>{ const r = k=>{ const i = AH_GROUPS.findIndex(g=>g.keys.includes(k)); return i<0?99:i*100+AH_GROUPS[i].keys.indexOf(k); }; return r(a.key)-r(b.key); });
+})();
+// Terms in the "How to read this" boxes link to the glossary entry.
+document.addEventListener('click', e=>{
+  const a = e.target.closest && e.target.closest('.gloss-link'); if(!a) return; e.preventDefault();
+  const slug = a.dataset.g; goToPage('Glossary');
+  setTimeout(()=>{ const el = document.querySelector(`.gloss-item[data-slug="${slug}"]`); if(el){ el.scrollIntoView({behavior:'smooth', block:'center'}); el.style.transition = 'background .6s'; el.style.background = 'rgba(184,137,43,.25)'; setTimeout(()=>{ el.style.background = ''; }, 2200); } }, 120);
+});
 <!--@@ src/80-theme.html -->
 </script>
 <style id="site-theme">
@@ -22838,7 +23308,12 @@ function condenseNotes(root){
 .ah-group .ah-grid{margin-top:8px}
 @media(min-width:901px){.ah-hub .ah-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 .ah-hub .ah-tile{padding:10px 14px;gap:3px;justify-content:flex-start}
-.ah-hub .ah-b{font-size:12px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ah-hub .ah-ex{display:block;margin-top:6px;font-size:12px;line-height:1.35;font-style:italic;opacity:.85}
+.ah-howto{border:1px solid var(--border,#d8d2c4);border-radius:8px;padding:8px 12px;margin:0 0 12px}
+.ah-howto summary{cursor:pointer;font-weight:700;font-size:13px}
+.ah-howto p{margin:6px 0 0;font-size:13px;line-height:1.5}
+.gloss-link{text-decoration:underline dotted;cursor:pointer;color:inherit}
+.ah-hub .ah-b{font-size:12px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
 .ah-hub .ah-n{margin-top:auto}}
 
 .am-badge{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:9px;background:#8a5a00;color:#fff;font-size:10.5px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;vertical-align:1px}

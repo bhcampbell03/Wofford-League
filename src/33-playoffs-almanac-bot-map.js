@@ -677,13 +677,27 @@ function seasonIcs(){
   lines.push('END:VCALENDAR'); return lines.join('\r\n');
 }
 function seasonDownloadIcs(){ const blob = new Blob([seasonIcs()], {type:'text/calendar'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'wofford-league-calendar.ics'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); }, 500); }
+const CAL_BASE = 'https://bhcampbell03.github.io/Wofford-League/calendar/';
+function calSubscribeToggle(){
+  const el = document.getElementById('calSub'); if(!el) return;
+  if(el.style.display==='block'){ el.style.display = 'none'; return; }
+  const owners = allOwnerIdsSorted().filter(o=>o!=='rm2');
+  el.innerHTML = `<p class="note" style="margin:0 0 6px">A feed keeps your calendar current: lineup locks every Thursday at 8:15 pm ET (with a two-hour reminder), plus your matchup each week if you pick a team. The file is rebuilt weekly, and calendar apps refresh it on their own, usually within a day.</p>
+    <label style="font-size:13px">Feed <select id="calSubSel" onchange="calSubShow()"><option value="league">League lineup locks only</option>${owners.map(o=>`<option value="${o}">${currentTeamName(o)}: locks and matchups</option>`).join('')}</select></label>
+    <div id="calSubOut" style="margin-top:6px"></div>`;
+  el.style.display = 'block'; calSubShow();
+}
+function calSubShow(){
+  const v = document.getElementById('calSubSel').value, url = CAL_BASE + v + '.ics';
+  document.getElementById('calSubOut').innerHTML = `<a class="toggle-btn" href="${url.replace('https://','webcal://')}">Subscribe (Apple Calendar, Outlook)</a> <a class="toggle-btn" target="_blank" rel="noopener" href="https://calendar.google.com/calendar/r?cid=${encodeURIComponent(url.replace('https://','webcal://'))}">Add to Google Calendar</a><p class="note" style="margin:6px 0 0">Feed address: ${url}</p>`;
+}
 function draftRoomLive(){ const k = seasonPhase().key; return k==='offseason' || k==='preseason'; }
 function draftRoomOpen(){ return true; }
 function seasonBannerHtml(){
   let ph, ev; try{ ph = seasonPhase(); ev = seasonEvents(); }catch(e){ return ''; }
   const next = ev.slice(0,4);
   const act = ph.key==='regular' ? `<button type="button" class="toggle-btn" onclick="goToPage('Playoffs')">Season Simulator</button>` : (draftRoomOpen() ? `<button type="button" class="toggle-btn" onclick="_transactionsSubTab='Draft Room';currentPage='Transactions';renderNav();renderPage();window.scrollTo(0,0)">Draft Room</button>` : '');
-  return `<div class="card cal-card"><div class="cal-top"><span class="cal-phase">${ph.label}</span><span class="note">${ph.sentence}</span></div>${next.length?`<ul class="cal-list">${next.map(e=>`<li><b>${e.title}</b><span class="note"> ${e.text}</span></li>`).join('')}</ul>`:''}<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${act}<button type="button" class="toggle-btn" onclick="seasonDownloadIcs()">Add to calendar</button></div></div>`;
+  return `<div class="card cal-card"><div class="cal-top"><span class="cal-phase">${ph.label}</span><span class="note">${ph.sentence}</span></div>${next.length?`<ul class="cal-list">${next.map(e=>`<li><b>${e.title}</b><span class="note"> ${e.text}</span></li>`).join('')}</ul>`:''}<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${act}<button type="button" class="toggle-btn" onclick="seasonDownloadIcs()">Add to calendar</button><button type="button" class="toggle-btn" onclick="calSubscribeToggle()">Subscribe to a live feed</button></div><div id="calSub" style="display:none;margin-top:8px"></div></div>`;
 }
 
 // ---- Draft Room (static prep tools) ----

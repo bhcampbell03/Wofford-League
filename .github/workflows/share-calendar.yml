@@ -1,0 +1,36 @@
+name: Share cards and calendar feeds
+
+# Rebuilds the link preview pages (share/*.html and images) and the calendar feeds (calendar/*.ics). Mondays at 6:00 ET and on demand.
+on:
+  schedule:
+    - { cron: '0 6 * 1,9-12 1', timezone: 'America/New_York' }
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: data-refresh
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm install --no-save @resvg/resvg-js
+      - run: node tools/build_share.mjs
+      - run: node tools/build_calendar.mjs
+      - name: Commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add share calendar
+          if git diff --cached --quiet; then echo "No change."; exit 0; fi
+          git commit -m "Share cards and calendar feeds"
+          git pull --rebase origin "${GITHUB_REF_NAME}"
+          git push

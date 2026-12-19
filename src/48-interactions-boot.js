@@ -1004,6 +1004,15 @@ function goToPage(pageName, anchorId, subTab){
 }
 
 const FEATURE_INDEX = [
+  {label:"Where the Wins Came From (waterfall)", page:"Analytics", keywords:["waterfall","luck","draft","waivers","trades","wins above .500","strength of schedule"]},
+  {label:"Market Inefficiency", page:"Analytics", keywords:["reach","value picks","adp","overpaid","waiver timing","draft rounds"]},
+  {label:"Roster Construction", page:"Analytics", keywords:["roster construction","rb heavy","qb heavy","zero rb","balanced","position share"]},
+  {label:"Owner Personality Profiles", page:"Analytics", keywords:["owner profile","personality","trade appetite","bench regret","boom bust"]},
+  {label:"Season Replay", page:"Analytics", keywords:["replay","what if","undo trade","undo waiver","reverse game"]},
+  {label:"Source Reconciliation", page:"Analytics", keywords:["reconciliation","nflverse","espn","scoring check","data accuracy"]},
+  {label:"Parity and Competitive Balance", page:"Analytics", keywords:["parity","noll scully","competitive balance","luck vs skill"]},
+  {label:"Close Games", page:"Analytics", keywords:["close games","one score","clutch"]},
+  {label:"Draft Strategy Styles", page:"Analytics", keywords:["draft styles","early qb","zero rb","draft strategy"]},
   {label:"Draft Room", page:"Transactions", subTab:"Draft Room", keywords:["draft room","mock draft","draft prep","cheat sheet"]},
   {label:"Season Calendar", page:"Home", keywords:["calendar","deadlines","lineup lock","schedule dates"]},
   {label:"Player Finder", page:"Analytics", keywords:["player finder","week range","points over weeks"]},
@@ -1405,6 +1414,12 @@ const AH_FEATURES = [
   {key:'turning', icon:'timeline', title:'Turning-Point Games', blurb:'The games that moved a team\'s playoff odds the most in each season, with the odds before and after for both sides.', years:false, secs:[['jump-turning','Turning-Point Games']]},
   {key:'dstyle',  icon:'draft',    title:'Draft Styles & Forecast', blurb:'Each draft labeled by strategy (early QB, Zero RB, RB heavy and so on) with its results, plus how well the draft-day forecast predicted the standings.', years:false, secs:[['jump-draftstyles','Draft Strategy Styles'],['jump-draftforecast','Draft-Day Forecast']]},
   {key:'csearch', icon:'target',   title:'Conditional Search', blurb:'Build conditions on team-seasons (points per game, finish, playoffs, grade) or player-seasons (position, points, starts, age) and list everything that matches.', years:false, secs:[['jump-condsearch','Conditional Search']]},
+  {key:'waterfall', icon:'timeline', title:'Where the Wins Came From', blurb:'Pick a team and season and see its wins above .500 split into schedule luck, draft, waivers, trades and everything else.', years:false, secs:[['jump-waterfall','Where the Wins Came From']]},
+  {key:'market', icon:'target', title:'Market Inefficiency', blurb:'Where the league overpays or gets a bargain: early reaches, positions, rounds and the best weeks to pick up players.', years:false, secs:[['jump-market','Market Inefficiency']]},
+  {key:'construction', icon:'target', title:'Roster Construction', blurb:'Which position mixes (QB heavy, RB heavy, balanced and so on) have actually won in this league.', years:false, secs:[['jump-construction','Roster Construction']]},
+  {key:'owners', icon:'target', title:'Owner Personality Profiles', blurb:'How each owner drafts, shops the wire, trades and sets a lineup, with a one-line read on each.', years:false, secs:[['jump-owners','Owner Profiles']]},
+  {key:'replay', icon:'timeline', title:'Season Replay', blurb:'Reverse a game, undo a waiver pickup or a trade, and see how the standings and playoff field change.', years:false, secs:[['jump-replay','Season Replay']]},
+  {key:'reconcile', icon:'target', title:'Source Reconciliation', blurb:'Does the league scoring agree with the public NFL stats? Every player-week and every defense, checked.', years:false, secs:[['jump-reconcile','Source Reconciliation']]},
   {key:'halves',  icon:'timeline', title:'First Half vs Second Half', blurb:'Which owners surge after the midpoint and which fade, by win percentage and points per game across every season.', years:false, secs:[['jump-halves','First Half vs Second Half']]},
   {key:'war',     icon:'power',    title:'WAR',               blurb:'Wins above replacement for every starter and every roster, on a baseball-style scale, with team totals built up week by week.', years:false, secs:[['jump-war','Player WAR'],['jump-warteam','Team WAR']]},
   {key:'health',  icon:'standings',title:'League Health',     blurb:'Whether the league is getting more even: parity, how closely records follow scoring, year-to-year carryover, margins and activity, season by season.', years:false, secs:[['jump-health','League Health']]},
@@ -1415,10 +1430,10 @@ const AH_FEATURES = [
 ];
 // Hub tiles are shown under these headings (lab and finder stay hidden). Order here is the display order.
 const AH_GROUPS = [
-  {name:'Scoring & Results', keys:['charts','scoring','boards','halves','close','milestones','injury','health','csearch']},
+  {name:'Scoring & Results', keys:['charts','scoring','boards','halves','close','waterfall','construction','owners','replay','reconcile','milestones','injury','health','csearch']},
   {name:'Luck & Schedule',   keys:['luck','swing','strength','beats','turning','luckgames','whatif','odds']},
   {name:'Players & Sources', keys:['war','pfinder','pointsfrom','agecurve','stacks','missed']},
-  {name:'Draft & Waivers',   keys:['draft','slotcurve','dstyle','waiver']},
+  {name:'Draft & Waivers',   keys:['draft','slotcurve','dstyle','market','waiver']},
   {name:'Projections',       keys:['model','proj','ros']}
 ];
 { const rank = k=>{ const i = AH_GROUPS.findIndex(g=>g.keys.includes(k)); return i<0 ? 99 : i*100+AH_GROUPS[i].keys.indexOf(k); };
@@ -1447,6 +1462,12 @@ const AH_ABOUT = {
   turning:{text:"After each week of a season, the rest of the real schedule is played out 1,200 times with every team scoring at its points per game so far, pulled toward the league average. A game's swing is how far its result moved the odds, measured against the same simulation with that one result reversed. The three largest swings of each season are listed."},
   dstyle:{text:"Labels each draft from its first rounds (early QB, early TE, Zero RB, RB heavy, WR heavy, balanced) and shows how each style finished. The forecast section values every pick at what players of his position and ADP rank have averaged per game, adds a lineup's worth for each team, and compares the resulting order to the final standings."},
   csearch:{text:"A condition builder for two lists: every team-season and every player-season on file. Add conditions such as points per game of 125 or more and finish of 4 or better, and all rows that meet every condition come back with links to the team or player page."},
+  waterfall:{text:"Splits a team's wins above .500 into luck (actual wins minus the wins its weekly scores would earn against every team) and strength. Strength is divided by where the points came from: drafted players, waiver pickups, trade acquisitions, and everything else, each measured against the league average for that source and converted to wins at the league-wide rate."},
+  market:{text:"Compares what each draft pick returned with what players at the same position and ADP rank return on average. Shows whether early reaches paid off, which positions and rounds are overpaid, and how waiver pickups perform by time of season."},
+  construction:{text:"Describes each team-season by the share of started points from each position, labels it QB heavy, RB heavy, WR heavy, TE heavy or balanced, and shows how each type finished. Descriptive only: a high share can be a result of winning as much as a cause."},
+  owners:{text:"One row per owner: usual draft style, reach versus ADP, waiver volume and timing, trade appetite and partners, weekly scoring spread and bench regret, with a short description of where each sits against the league median."},
+  replay:{text:"Reverse one game, undo a waiver pickup or undo a trade, and the regular season is rescored and the standings rebuilt. Shows who moves and whether the playoff field changes."},
+  reconcile:{text:"Compares the league's weekly player points with the public nflverse stats scored as standard PPR, and rebuilds each defense score from team game stats. Shows how many lines match, the average gap by position and every line more than 3 points apart."},
   halves:{text:"Splits every finished regular season at its midpoint and compares each owner's first half to the second. A Surger gains ten points or more of win percentage after the break, a Fader loses that much. It covers every completed season, so the season picker does not change it. Below it, the biggest single-season climbs and collapses compare the standings spot after week 6 with the final regular-season spot."},
   pointsfrom:{text:"Splits every started point by how the owner got the player: drafted by that team that year, added off waivers or free agency, or acquired in a trade. Benched points don't count. Regular season matches PF on the All-Time Results table."},
   health:{text:"Measures the league itself rather than any team. The parity index compares the spread of win percentages with what coin-flip games would produce; the skill link shows how closely records follow points scored; carryover shows how much last year's record predicts this year's. Regular season only."},
@@ -1500,7 +1521,7 @@ function analyticsHubInit(app){
   const hub = document.createElement('div'); hub.className='ah-hub';
   hub.innerHTML = `<div class="section-title">${iconSvg('chart')}Analytics <span class="sub">pick a feature to open it</span></div>
     ${AH_GROUPS.map(g=>`<div class="ah-group"><h3 class="ah-gh">${g.name}</h3><div class="ah-grid">${g.keys.map(k=>AH_FEATURES.find(x=>x.key===k)).filter(Boolean).map(f=>`<button type="button" class="ah-tile" data-ah="${f.key}">
-      <span class="ah-ic">${iconSvg(f.icon,22)}</span><span class="ah-t">${f.title}</span><span class="ah-b">${f.blurb}</span>${f.secs.length>1?`<span class="ah-n">${f.secs.length} views</span>`:''}</button>`).join('')}</div></div>`).join('')}`;
+      <span class="ah-ic">${iconSvg(f.icon,22)}</span><span class="ah-t">${f.title}</span><span class="ah-b">${f.q?`<b>${f.q}</b><br>`:''}${f.blurb}</span>${(()=>{ let x = ''; try{ x = AH_EXAMPLES[f.key] ? AH_EXAMPLES[f.key]() : ''; }catch(e){ x = ''; } return x?`<span class="ah-ex">${x}</span>`:''; })()}${f.secs.length>1?`<span class="ah-n">${f.secs.length} tabs</span>`:''}</button>`).join('')}</div></div>`).join('')}`;
   const bar = document.createElement('div'); bar.className='ah-bar'; bar.hidden = true;
   const firstWrap = wraps[startIds[0]];
   firstWrap.parentNode.insertBefore(hub, firstWrap);
@@ -1513,10 +1534,11 @@ function analyticsHubInit(app){
     if(titleEl) titleEl.classList.add('ah-off');
     pickers.forEach(p=>{ p.classList.remove('ah-off'); });
     const hint = hintEl;
+    const fSub = f && ((sub && f.secs.some(x=>x[0]===sub)) ? sub : f.secs[0][0]), fYears = f ? (f.secYears ? !!f.secYears[fSub] : f.years) : false;
     if(hint){
       const lbl = yearLabel();
       hint.textContent = !f ? `Every feature opens on ${lbl}. Change the season here, or pick a From and To year for a range, and it carries into the features below. Choose Career for every season combined.`
-        : f.years ? `Showing ${lbl}. Change the season or pick a range here.`
+        : fYears ? `Showing ${lbl}. Change the season or pick a range here.`
         : (f.key==='finder' ? `The Finder starts on ${lbl}. Change the season or range here, or clear its Years boxes to search all of history.` : `${f.title} covers every season on record, so the season picker doesn't change it.`);
     }
     if(foot) foot.classList.toggle('ah-off', !f);
@@ -1529,7 +1551,7 @@ function analyticsHubInit(app){
       + (f.secs.length>1 ? `<div class="chip-row ah-subs">${f.secs.map(x=>`<span class="filter-chip chip-sm${x[0]===subId?' active':''}" data-sub="${x[0]}">${x[1]}</span>`).join('')}</div>` : '');
     f.secs.forEach(x=>{ const w = wraps[x[0]]; if(w) w.hidden = (x[0]!==subId); });
     { const ab = AH_ABOUT[f.key], sa = f.secs.length>1 ? AH_SUB_ABOUT[subId] : null;
-      aboutEl.innerHTML = (ab ? `<p>${ab.text}</p>` : '') + (sa ? `<p class="ah-subnote"><b>${(f.secs.find(x=>x[0]===subId)||[,''])[1]}:</b> ${sa}</p>` : '');
+      aboutEl.innerHTML = (ab ? `<details class="ah-howto" open><summary>How to read this</summary><p>${ab.text}</p>${sa&&f.secs.length>1?`<p class="ah-subnote"><b>${(f.secs.find(x=>x[0]===subId)||[,''])[1]}:</b> ${sa}</p>`:''}</details>` : (sa ? `<p class="ah-subnote"><b>${(f.secs.find(x=>x[0]===subId)||[,''])[1]}:</b> ${sa}</p>` : ''));
       aboutEl.hidden = !aboutEl.innerHTML; }
     const t = document.getElementById(subId);
     if(t && t.classList.contains('sec-toggle')){
@@ -1573,7 +1595,7 @@ function analyticsHubInit(app){
       fire(A, ['input','change']); fire(B, ['input','change']);
     });
     const open = window.AH && window.AH.open, f = AH_FEATURES.find(x=>x.key===open);
-    if(!f || f.years || f.key==='finder') show(open, window.AH.sub);
+    if(!f || f.key==='finder' || (f.secYears ? f.secYears[window.AH.sub] : f.years)) show(open, window.AH.sub);
   }
   ['analyticsYearSingle','analyticsYearFrom','analyticsYearTo'].forEach(id=>{ const el = document.getElementById(id); if(el) el.addEventListener('change', syncLinked); });
   window.analyticsHubFor = id=>{ const f = AH_FEATURES.find(x=>x.secs.some(y=>y[0]===id)); if(f) show(f.key, id); };

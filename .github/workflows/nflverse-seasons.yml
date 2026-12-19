@@ -26,12 +26,14 @@ jobs:
       - run: node tools/nflverse_player_seasons.mjs
       - run: node tools/nflverse_team.mjs
       - run: node tools/verify_special_teams.mjs
+      - run: node tools/reconcile_sources.mjs
+      - run: node --check reconcile.js
       - name: Commit
         run: |
           node --check nfl_seasons.js
           git config user.name 'github-actions[bot]'
           git config user.email 'github-actions[bot]@users.noreply.github.com'
-          git add nfl_seasons.js data/nfl data/verify_special_teams.json
+          git add nfl_seasons.js reconcile.js data/nfl data/verify_special_teams.json
           if git diff --cached --quiet; then echo 'nothing new'; exit 0; fi
           git commit -m "NFL seasons from nflverse $(date -u +%F)"
           git pull --rebase

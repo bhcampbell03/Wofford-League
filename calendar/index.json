@@ -1,0 +1,54 @@
+{
+ "year": 2026,
+ "league": "https://bhcampbell03.github.io/Wofford-League/calendar/league.ics",
+ "owners": {
+  "bc": {
+   "team": "Team Campbell",
+   "url": "https://bhcampbell03.github.io/Wofford-League/calendar/bc.ics"
+  },
+  "sk": {
+   "team": "Team Keim",
+   "url": "https://bhcampbell03.github.io/Wofford-League/calendar/sk.ics"
+  },
+  "mm": {
+   "team": "Team Moore",
+   "url": "https://bhcampbell03.github.io/Wofford-League/calendar/mm.ics"
+  },
+  "jt": {
+   "team": "Team Tully",
+   "url": "https://bhcampbell03.github.io/Wofford-League/calendar/jt.ics"
+  },
+  "wg": {
+   "team": "Wide Receiver U",
+   "url": "https://bhcampbell03.github.io/Wofford-League/calendar/wg.ics"
+  },
+  "of": {
+   "team": "#TeamBen",
+   "url": "https://bhcampbell03.github.io/Wofford-League/calendar/of.ics"
+  },
+  "mh": {
+   "team": "Bottom Dwellers",
+   "url": "https://bhcampbell03.github.io/Wofford-League/calendar/mh.ics"
+  },
+  "ew": {
+   "team": "Drunk Sentinel",
+   "url": "https://bhcampbell03.github.io/Wofford-League/calendar/ew.ics"
+  },
+  "fa": {
+   "team": "Two-Phone Baby Him",
+   "url": "https://bhcampbell03.github.io/Wofford-League/calendar/fa.ics"
+  },
+  "fm": {
+   "team": "Bed Bath and Bijan",
+   "url": "https://bhcampbell03.github.io/Wofford-League/calendar/fm.ics"
+  },
+  "wy": {
+   "team": "Azz n TDs",
+   "url": "https://bhcampbell03.github.io/Wofford-League/calendar/wy.ics"
+  },
+  "rm": {
+   "team": "OJ Simpson Fanclub",
+   "url": "https://bhcampbell03.github.io/Wofford-League/calendar/rm.ics"
+  }
+ }
+}

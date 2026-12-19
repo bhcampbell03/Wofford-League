@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Page not found | Wofford League</title><meta name="robots" content="noindex">
+<style>body{font-family:Georgia,'Times New Roman',serif;background:#1f2a44;color:#fff;margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
+main{max-width:520px}h1{font-size:44px;margin:0 0 8px}p{font-size:18px;line-height:1.5;color:#cdd5e6;margin:8px 0}a{display:inline-block;margin-top:14px;background:#b8892b;color:#1f2a44;font-weight:700;text-decoration:none;padding:10px 18px;border-radius:6px}small{display:block;margin-top:22px;color:#9aa6c0}</style></head>
+<body><main><h1>Flag on the play</h1><p>There is no page at <b id="p"></b>. A link may be old, or the address may have a typo.</p><a id="home" href="./">Back to the league</a><small>Wofford League &middot; 12 teams, est. 2022</small></main>
+<script>
+// On GitHub Pages this file answers every unknown address. A path like /Wofford-League/standings has no page, so the site's own route for that word is tried first.
+(function(){var path=location.pathname.replace(/\/+$/,'').split('/').filter(Boolean),proj=/github\.io$/.test(location.hostname),base=proj?'/'+(path[0]||'')+'/':'/';document.getElementById('p').textContent=location.pathname;
+var slug=path[path.length-1]||'',routes=['home','dashboard','current-season','analytics','history','rivalries','transactions','franchise','bylaws','glossary','playoffs','hall-of-fame','odds','games'];
+var map={standings:'current-season','current-season':'current-season',matchups:'games',analytics:'analytics',history:'history/timeline',trades:'transactions/trades',draft:'transactions/draft',rules:'bylaws',constitution:'bylaws',hof:'hall-of-fame'};
+var r=map[slug]||(routes.indexOf(slug)>=0?slug:null);document.getElementById('home').href=base;
+if(r&&path.length>(proj?1:0)){location.replace(base+'#/'+r);}})();
+</script></body></html>

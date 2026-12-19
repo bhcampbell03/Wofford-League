@@ -81,6 +81,6 @@ function playerPageHtml(pl){
   const charts = `<div class="section-title minor" style="margin-top:22px">Week by week</div><p class="note" style="margin:0 0 8px">Green bars are weeks he started for a league owner, gray bars are weeks on a bench. A dash is a week on no roster. Hover a bar for the owner.</p>${seasons.slice().reverse().map(r=>`<div class="plp-chart"><div class="plp-chart-h"><b>${r.y}${r.y===live?'*':''}</b> <span class="note">${r.pts.toFixed(0)} points in ${r.g} games</span></div>${plBars(r,max)}</div>`).join('')}`;
   const games = seasons.flatMap(r=>r.weeks.map(x=>({...x,y:r.y}))).sort((a,b)=>b.pts-a.pts).slice(0,6);
   const bestHtml = `<div class="section-title minor" style="margin-top:22px">Best games</div><div class="table-wrap"><table class="table-compact"><thead><tr><th>Game</th><th class="num-cell">Points</th><th>Owner</th><th>Lineup spot</th></tr></thead><tbody>${games.map(g=>`<tr><td>${g.y} week ${g.w}</td><td class="num-cell">${g.pts.toFixed(1)}</td><td>${g.owner?currentTeamName(g.owner):''}</td><td>${g.started?'Started':'Bench'}</td></tr>`).join('')}</tbody></table></div>`;
-  return `${back}${head}${cab}${table}${pfrSeasonsHtml(name,pos,seasons)}${charts}${bestHtml}`;
+  return `${back}${head}${cab}${table}${pfrSeasonsHtml(name,pos,seasons)}${(typeof similarSeasonsHtml==='function'?similarSeasonsHtml(name,pos):'')}${charts}${bestHtml}`;
 }
 function HOF_WAR_SEASONS(hof){ const o = {}; if(hof) Object.keys(hof.seasons).forEach(y=>{ o[y] = hof.seasons[y].war; }); return o; }

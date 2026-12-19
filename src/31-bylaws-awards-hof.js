@@ -5,7 +5,7 @@ function pageGlossary(){
   return `<div class="section-title" style="margin-top:6px">Glossary <span class="sub">${terms.length} terms</span></div>
   <input type="text" id="glossFilter" class="gloss-filter" placeholder="Filter terms..." autocomplete="off" oninput="filterGlossary(this.value)">
   <div class="gloss-letters">${letters.map(l=>`<a href="#" onclick="document.getElementById('gl-${l}').scrollIntoView({behavior:'smooth',block:'start'});return false;">${l}</a>`).join("")}</div>
-  <div class="card gloss-card">${terms.map(g=>{const L=g.term.replace(/[^A-Za-z]/g,"").charAt(0).toUpperCase();return `<div class="gloss-item" ${terms.find(x=>x.term.replace(/[^A-Za-z]/g,"").charAt(0).toUpperCase()===L)===g?`id="gl-${L}"`:""} data-t="${(g.term+" "+g.def).replace(/<[^>]*>/g,"").replace(/"/g,"").toLowerCase()}"><div class="gloss-term">${g.term}</div><div class="note gloss-def">${g.def}</div></div>`}).join("")}</div>`;
+  <div class="card gloss-card">${terms.map(g=>{const L=g.term.replace(/[^A-Za-z]/g,"").charAt(0).toUpperCase();return `<div class="gloss-item" data-slug="${g.term.replace(/<[^>]*>/g,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")}" ${terms.find(x=>x.term.replace(/[^A-Za-z]/g,"").charAt(0).toUpperCase()===L)===g?`id="gl-${L}"`:""} data-t="${(g.term+" "+g.def).replace(/<[^>]*>/g,"").replace(/"/g,"").toLowerCase()}"><div class="gloss-term">${g.term}</div><div class="note gloss-def">${g.def}</div></div>`}).join("")}</div>`;
 }
 function filterGlossary(q){
   q = (q||"").trim().toLowerCase();

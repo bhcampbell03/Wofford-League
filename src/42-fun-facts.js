@@ -1689,6 +1689,15 @@ function applyGlossaryTips(root){
 }
 
 const GLOSSARY = [
+  {term:"Elo rating", def:"A running strength score for each owner. Every team starts at 1500; after each game it moves toward the result, by more when the win was unexpected, and the margin of victory adds a little. The All-Time Strength chart plots it week by week across every season."},
+  {term:"Noll-Scully ratio", def:"The spread of the league's win percentages divided by the spread that coin-flip results would produce over the same number of games. 1.00 means records look like pure chance; the higher it is, the more real talent gaps there are."},
+  {term:"Brier score", def:"A grade for win probabilities: the average squared gap between the probability given and what happened (1 for a win, 0 for a loss). Lower is better. Always calling 50% scores 0.250."},
+  {term:"Schedule Swing", def:"Wins gained or lost because of the opponents a team drew, set against the average opponent each week. It is separate from luck, which compares a team's own score with everyone else's."},
+  {term:"PPR (points per reception)", def:"The league's receiving scoring: one point for each catch on top of yardage and touchdown points. Every PPR figure on the site uses the league's weekly player points."},
+  {term:"Tough beat", def:"A loss as the model's favorite, or a loss with a score that would have won most other weeks."},
+  {term:"Reach", def:"How many picks early a player was taken compared with his ADP. A pick at 24 for a player with an ADP of 39 is a reach of 15; a negative reach is a value pick."},
+  {term:"Bench regret", def:"For each week, the points a better bench player at the same position would have added over the lowest-scoring starter, summed over QB, RB, WR and TE. It uses hindsight, so it overstates what a perfect lineup could have gained."},
+  {term:"Turning-point game", def:"A game whose result moved a team's playoff odds the most that season, found by replaying the remaining schedule 500 times with the game going each way."},
   {term:"ADP (Average Draft Position)", def:"The average pick number at which a player is taken across a large set of drafts, measured before the season. Here it is FantasyPros' preseason ADP for 2024\u20132026. A player taken after his ADP was a value; taken before it, a reach. The Draft page compares each pick in this league with it."},
   {term:"WAR (Wins Above Replacement)", def:"Wins a player added over a replacement-level starter at his position, summed over the weeks he started. Used in Player WAR, Season Awards and the Hall of Fame (career total WAR)."},
   {term:"Replacement level", def:"The scoring of the best freely available player at a position in a given week. Anything above it counts as value."},

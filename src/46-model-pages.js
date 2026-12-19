@@ -256,7 +256,7 @@ function mountReportCharts(year, W){
 function mountReportCard(body){
   const y = modelYear(), weeks = modelPlayedWeeks(y).filter(w=>w>=3); if(!weeks.length){ body.innerHTML = '<p class="note">The report card starts after week 3.</p>'; return; }
   const W0 = weeks[weeks.length-1];
-  body.innerHTML = `<div class="chart-toolbar"><label style="font-size:13px">Week <select id="rcWeek">${weeks.slice().reverse().map(w=>`<option value="${w}">${w}</option>`).join('')}</select></label></div><div id="rcBody"></div>`;
+  body.innerHTML = `<div class="chart-toolbar"><label style="font-size:13px">Week <select id="rcWeek">${weeks.slice().reverse().map(w=>`<option value="${w}">${w}</option>`).join('')}</select></label></div><div id="rcBody"></div>${typeof modelMonitorHtml==='function'?modelMonitorHtml():''}`;
   const draw = W => { document.getElementById('rcBody').innerHTML = reportCardHtml(y, W); mountReportCharts(y, W); };
   document.getElementById('rcWeek').onchange = e=>draw(+e.target.value); draw(W0);
 }

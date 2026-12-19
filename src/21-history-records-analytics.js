@@ -364,6 +364,7 @@ function pageHistory(){
     <div class="section-title" style="margin-top:32px">League Parity Over Time <span class="sub">how evenly matched the league was each year; lower means more balanced</span></div>
     <div class="chart-wrap" style="height:320px"><div class="chart-skeleton" id="skel-chartParity"></div><canvas id="chartParity"></canvas></div>
     ${chartSeasonYears().some(isProvisionalYear)?`<p class="note" style="margin:6px 0 0">*${chartSeasonYears().filter(isProvisionalYear).join(', ')} is the regular season only; the playoffs are still to come.</p>`:''}
+    ${parityReportHtml()}
 
     <div class="section-title" style="margin-top:32px">Playoff Bracket Heat Map <span class="sub">how far each team advanced, by year</span></div>
     ${renderBracketHeatmapHtml()}
@@ -1705,6 +1706,12 @@ function pageAnalytics(){
       {id:'jump-turning', label:'Turning-Point Games'},
       {id:'jump-draftstyles', label:'Draft Strategy Styles'},
       {id:'jump-draftforecast', label:'Draft-Day Forecast'},
+      {id:'jump-waterfall', label:'Where the Wins Came From'},
+      {id:'jump-market', label:'Market Inefficiency'},
+      {id:'jump-construction', label:'Roster Construction'},
+      {id:'jump-reconcile', label:'Source Reconciliation'},
+      {id:'jump-owners', label:'Owner Profiles'},
+      {id:'jump-replay', label:'Season Replay'},
       {id:'jump-condsearch', label:'Conditional Search'},
       {id:'jump-luckgames', label:'Worst Beats & Steals'},
       {id:'jump-playerfinder', label:'Player Finder'},
@@ -1914,6 +1921,12 @@ function pageAnalytics(){
     ${turningPointHtml()}
     ${draftStylesHtml()}
     ${draftForecastHtml()}
+    ${waterfallHtml()}
+    ${marketInefficiencyHtml()}
+    ${rosterConstructionHtml()}
+    ${reconcileHtml()}
+    ${ownerProfilesHtml()}
+    ${replayHtml()}
     ${condSearchHtml()}
     ${luckGamesHtml()}
     ${playerFinderHtml()}
