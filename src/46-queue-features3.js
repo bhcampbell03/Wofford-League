@@ -98,11 +98,11 @@ function waterfallSvg(d){
   const G = {d:Object.assign(grp('d'),{k:'Draft picks',c:'hsl(210 55% 45%)'}), m:Object.assign(grp('m'),{k:'Moves',c:WF_COLORS.Moves})};
   let flows = '', nodes = '', oy = root.y, done = {};
   leaves.forEach(n=>{
-    if(n.grp){ if(!done[n.grp]){ done[n.grp] = 1; const g = G[n.grp]; flows += band(LX+NW, oy, MX, g.y, g.h, g.c); oy += g.h; } return; }
+    if(n.grp){ if(!done[n.grp]){ done[n.grp] = 1; const g = G[n.grp]; g.ny = (oy+g.y)/2; flows += band(LX+NW, oy, MX, g.ny, g.h, g.c); oy += g.h; } return; }
     flows += band(LX+NW, oy, RX, n.y, n.h, n.c); oy += n.h;
   });
-  ['d','m'].forEach(k=>{ const g = G[k]; let my = g.y; g.m.forEach(n=>{ flows += band(MX+NW, my, RX, n.y, n.h, n.c); my += n.h; });
-    nodes += `<rect x="${MX}" y="${g.y}" width="${NW}" height="${g.h}" fill="${g.c}" rx="2"/><text x="${MX+NW/2}" y="${g.y-6}" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">${g.k} <tspan font-weight="400" fill="#4b5563">${g.v.toFixed(1)}</tspan></text>`; });
+  ['d','m'].forEach(k=>{ const g = G[k]; let my = g.ny; g.m.forEach(n=>{ flows += band(MX+NW, my, RX, n.y, n.h, n.c); my += n.h; });
+    nodes += `<rect x="${MX}" y="${g.ny}" width="${NW}" height="${g.h}" fill="${g.c}" rx="2"/><text x="${MX+NW/2}" y="${g.ny-6}" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">${g.k} <tspan font-weight="400" fill="#4b5563">${g.v.toFixed(1)}</tspan></text>`; });
   leaves.forEach(n=>{ nodes += `<rect x="${RX}" y="${n.y}" width="${NW}" height="${n.h}" fill="${n.c}" rx="2"/><text x="${RX+NW+8}" y="${n.y+n.h/2+4}" font-size="12" font-weight="600" fill="#1f2937">${n.k} <tspan font-weight="400" fill="#4b5563">${n.v.toFixed(1)}</tspan></text>`; });
   nodes += `<rect x="${LX}" y="${root.y}" width="${NW}" height="${root.h}" fill="#1f2937" rx="2"/><text x="${LX-8}" y="${root.y+root.h/2-2}" text-anchor="end" font-size="13" font-weight="700" fill="#1f2937">Wins</text><text x="${LX-8}" y="${root.y+root.h/2+14}" text-anchor="end" font-size="13" fill="#4b5563">${d.wins.toFixed(1)}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Sankey of where wins came from" style="max-width:${W}px">${flows}${nodes}</svg>`;
