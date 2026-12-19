@@ -19973,14 +19973,15 @@ function waterfallData(){
 }
 // Sankey: all of a team's wins on the left, split to the right by where the production came from: the draft, moves (which split again into trades and waivers) and everything else.
 // Each team-season's wins are shared out in proportion to the started points each source produced.
-const WF_COLORS = {'Even record':'#9ca3af','Luck of the schedule':'#7c6cc4','Draft picks':'hsl(210 55% 45%)','Moves':'#c27c2c','Waiver pickups':'hsl(140 50% 38%)','Trade acquisitions':'hsl(35 85% 50%)','Unaccounted for':'#8a6e4b'};
-const WF_RC = WF_ROUNDS.map((_,i)=>`hsl(210 ${65-i*2}% ${30+i*4.6}%)`);
+const WF_COLORS = {'Even record':'#9ca3af','Luck of the schedule':'#7c6cc4','Draft picks':'hsl(210 55% 45%)','Moves':'#c27c2c','Waiver pickups':'hsl(140 50% 38%)','Trade acquisitions':'hsl(35 85% 50%)','Unaccounted for':'#4b5563'};
+const WF_RC = ['#08306b','#2455a4','#3f7fd9','#5fa8f5','#8ecbff','#1b9aaa','#4b3fa0','#7a6fd0','#0d5d8c','#9fb4e6','#b8d8f0'];
 function waterfallSvg(d){
-  const W = 800, H = 520, T = 22, B = 14, GAP = 10, NW = 14, LX = 140, MX = 380, RX = 590, SLOT = 20;
+  let H = 500; const W = 800, T = 22, B = 14, GAP = 10, NW = 14, LX = 140, MX = 380, RX = 590, SLOT = 20;
   const leaves = [...WF_ROUNDS.map((k,i)=>({k, v:d.rounds[i], grp:'d', c:WF_RC[i]})), {k:'Trade acquisitions', v:d.trade, grp:'m', c:WF_COLORS['Trade acquisitions']}, {k:'Waiver pickups', v:d.waiver, grp:'m', c:WF_COLORS['Waiver pickups']}, {k:'Unaccounted for', v:d.other, c:WF_COLORS['Unaccounted for']}];
   const tot = leaves.reduce((a,n)=>a+n.v,0); if(tot<=0) return '<p class="note">Not enough games yet.</p>';
   const sc = (H-T-B-(leaves.length-1)*GAP)/tot, hh = w=>Math.max(2,w*sc);
   let y = T; leaves.forEach(n=>{ n.h = hh(n.v); n.slot = Math.max(n.h,SLOT); n.y = y+(n.slot-n.h)/2; y += n.slot+GAP; });
+  H = y-GAP+B;
   const rootH = leaves.reduce((a,n)=>a+n.h,0), root = {y:T+Math.max(0,(y-GAP-T-rootH))/2, h:rootH};
   const band = (x0,y0,x1,y1,h,col)=>{ const c = (x1-x0)*0.5; return `<path d="M${x0} ${y0} C${x0+c} ${y0} ${x1-c} ${y1} ${x1} ${y1} L${x1} ${y1+h} C${x1-c} ${y1+h} ${x0+c} ${y0+h} ${x0} ${y0+h} Z" fill="${col}" opacity="0.4"/>`; };
   const grp = g=>{ const m = leaves.filter(n=>n.grp===g); return {m, y:m[0].y, h:m.reduce((a,n)=>a+n.h,0), v:m.reduce((a,n)=>a+n.v,0)}; };
