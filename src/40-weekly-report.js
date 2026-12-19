@@ -1284,15 +1284,33 @@ function teamPositionStarterAvgValue(ownerId, pos){
 // chart uses) so a weak or stacked spot jumps out visually without having
 // to open each team's Positional Surplus report one at a time.
 const POSITIONAL_HEATMAP_POS = ["QB","RB","WR","TE"];
+// Roster strength v2. Each position cell is the average Site Model value of that position's healthy starters
+// (FLEX counts at his own position). Two additions over a plain starter average: an Overall score that weights
+// the lineup slots (QB, RB, WR 1.0; TE and FLEX 0.8, since a tight end or flex swings fewer points) and blends in
+// bench depth at 15%, and a Depth column, the average value of the best three healthy players left on the bench
+// (an empty bench slot counts as zero). Depth is what covers a bye week or an injury.
+const RS_SLOT_WEIGHT = {QB:1, RB:1, WR:1, TE:0.8, FLEX:0.8}, RS_DEPTH_SHARE = 0.15, RS_DEPTH_N = 3;
+function rosterBenchValues(ownerId, lineup){
+  const year = Math.max(...Object.keys(PLAYER_SCORES).map(Number));
+  const r = currentRosterByOwner(year).find(x=>x.owner===ownerId); if(!r) return [];
+  const used = new Set(lineup.map(p=>p.name));
+  return [...r.starters, ...r.bench].filter(p=>ROSTER_VALUE_LINEUP[p.pos]!=null && p.slotId!==21 && !used.has(p.name))
+    .map(p=>tradeCalcSiteValue(p.name,p.pos)).sort((a,b)=>b-a);
+}
 function positionalStrengthMatrix(){
   const owners = allOwnerIdsSorted().filter(id=>id!=="rm2");
   const matrix = owners.map(owner=>{
-    const row = {owner};
+    const lineup = healthyLineupForOwner(owner), row = {owner};
     POSITIONAL_HEATMAP_POS.forEach(pos=>{ row[pos] = teamPositionStarterAvgValue(owner, pos); });
+    const wts = lineup.map(p=>p.flex ? RS_SLOT_WEIGHT.FLEX : (RS_SLOT_WEIGHT[p.pos]||1)), wSum = wts.reduce((a,b)=>a+b,0);
+    const core = wSum ? lineup.reduce((a,p,i)=>a+wts[i]*p.value,0)/wSum : null;
+    const bench = rosterBenchValues(owner, lineup).slice(0, RS_DEPTH_N);
+    row.depth = lineup.length ? bench.reduce((a,b)=>a+b,0)/RS_DEPTH_N : null;
+    row.overall = core==null ? null : (1-RS_DEPTH_SHARE)*core + RS_DEPTH_SHARE*(row.depth||0);
     return row;
   });
   const percentileByPos = {};
-  POSITIONAL_HEATMAP_POS.forEach(pos=>{
+  [...POSITIONAL_HEATMAP_POS, 'depth', 'overall'].forEach(pos=>{
     const vals = matrix.map(r=>({owner:r.owner, v:r[pos]})).filter(r=>r.v!=null).sort((a,b)=>a.v-b.v);
     percentileByPos[pos] = {};
     vals.forEach((r,i)=>{ percentileByPos[pos][r.owner] = vals.length>1 ? (i/(vals.length-1))*100 : 50; });
@@ -1301,27 +1319,27 @@ function positionalStrengthMatrix(){
 }
 function renderPositionalHeatmapHtml(){
   const {matrix, percentileByPos} = positionalStrengthMatrix();
-  const sorted = [...matrix].sort((a,b)=>{
-    const avg = r => POSITIONAL_HEATMAP_POS.reduce((s,p)=>s+(r[p]||0),0)/POSITIONAL_HEATMAP_POS.length;
-    return avg(b)-avg(a);
-  });
+  const sorted = [...matrix].sort((a,b)=>(b.overall||0)-(a.overall||0));
+  const cols = [['overall','Overall','Lineup value with slot weights (QB, RB, WR 1.0; TE and FLEX 0.8), 85%, plus bench depth, 15%.'],...POSITIONAL_HEATMAP_POS.map(p=>[p,p,p+' starters, average Site Model value.']),['depth','Depth','Average value of the best three healthy players left on the bench.']];
   return `
     <div class="table-wrap">
       <table class="table-compact">
-        <thead><tr><th>Team</th>${POSITIONAL_HEATMAP_POS.map(p=>`<th class="num-cell">${p}</th>`).join("")}</tr></thead>
+        <thead><tr><th>#</th><th>Team</th>${cols.map(([k,l,t])=>`<th class="num-cell" data-tip="${t}">${l}</th>`).join("")}</tr></thead>
         <tbody>
-          ${sorted.map(r=>`<tr>
+          ${sorted.map((r,i)=>`<tr>
+            <td class="num-cell">${i+1}</td>
             <td class="team-name">${currentTeamName(r.owner)}</td>
-            ${POSITIONAL_HEATMAP_POS.map(pos=>{
-              const v = r[pos];
+            ${cols.map(([k])=>{
+              const v = r[k];
               if(v==null) return `<td class="num-cell">&mdash;</td>`;
-              const pct = percentileByPos[pos][r.owner];
-              return `<td class="num-cell" style="background:${percentileColor(pct)};color:#1a1a1a;font-weight:700" title="${pos} starters avg value: ${v.toFixed(1)}">${v.toFixed(0)}</td>`;
+              const pct = percentileByPos[k][r.owner];
+              return `<td class="num-cell" style="background:${percentileColor(pct)};color:#1a1a1a;font-weight:${k==='overall'?800:700}" title="${k}: ${v.toFixed(1)}">${v.toFixed(0)}</td>`;
             }).join("")}
           </tr>`).join("")}
         </tbody>
       </table>
     </div>
+    <p class="note" style="margin:6px 0 0">Site Model value, higher is stronger. Colors rank each column within the league. Injured-reserve players are left out.</p>
   `;
 }
 // Power Score (v3): 40% actual win%, 25% last-3 average PF, 20% Pythagorean win%,

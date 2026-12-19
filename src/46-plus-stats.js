@@ -49,3 +49,6 @@ function plusForYears(owner, years){
 }
 const plusTh = '<th class="num-cell" data-tip="'+PLUS_TIP_PF+'">PF+</th><th class="num-cell" data-tip="'+PLUS_TIP_PA+'">PA+</th>';
 const plusTd = r => `<td class="num-cell ${plusCls(r.pfp)}">${r.pfp==null?'&mdash;':r.pfp.toFixed(0)}</td><td class="num-cell ${plusCls(r.pap)}">${r.pap==null?'&mdash;':r.pap.toFixed(0)}</td>`;
+
+// PF (PF+) and PA (PA+) in one cell: the plus figure sits in parentheses after the points, same font size. Single quotes so it can live inside a data attribute.
+const plusSub = (v, tip) => v==null ? '' : ` <span class='pl-sub ${plusCls(v)}' title='${tip}'>(${v.toFixed(0)})</span>`;

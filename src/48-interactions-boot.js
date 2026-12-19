@@ -1004,7 +1004,7 @@ function goToPage(pageName, anchorId, subTab){
 }
 
 const FEATURE_INDEX = [
-  {label:"Where the Wins Came From (waterfall)", page:"Analytics", keywords:["waterfall","luck","draft","waivers","trades","wins above .500","strength of schedule"]},
+  {label:"Where the Wins Came From (Sankey)", page:"Analytics", keywords:["waterfall","sankey","luck","draft","waivers","trades","wins above .500","strength of schedule"]},
   {label:"Market Inefficiency", page:"Analytics", keywords:["reach","value picks","adp","overpaid","waiver timing","draft rounds"]},
   {label:"Roster Construction", page:"Analytics", keywords:["roster construction","rb heavy","qb heavy","zero rb","balanced","position share"]},
   {label:"Owner Personality Profiles", page:"Analytics", keywords:["owner profile","personality","trade appetite","bench regret","boom bust"]},

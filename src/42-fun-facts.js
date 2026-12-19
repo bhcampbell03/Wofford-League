@@ -487,12 +487,12 @@ function pageDashboard(){
     const sn = buildSeasonSnapshotParts(year), pn = buildDashboardPanelParts(year);
     if(!sn || !pn) return `<div class="section-title">Dashboard</div><p class="note">Not enough data yet.</p>`;
     const ko = asOfLatest ? nextKickoffInfo(year, sel) : null;
-    const bar = `<div class="dash-asof">
+    const topBar = ko ? `<div class="dash-asof"><div class="dash-asof-clock" id="dashCountdown" data-info='${JSON.stringify(ko)}'>${dashCountdownText(ko)}</div></div>` : '';
+    const bar = `<div class="dash-asof" style="border-bottom:0;border-top:1px solid var(--line);margin-top:14px">
       <div class="dash-asof-stamp">As of Week ${sel}${asOfLatest?"":" <span class=\"dash-asof-old\">(past view)</span>"}</div>
-      ${ko?`<div class="dash-asof-clock" id="dashCountdown" data-info='${JSON.stringify(ko)}'>${dashCountdownText(ko)}</div>`:""}
       <label class="dash-asof-pick">Week <select onchange="dashSetWeek(this.value)">${allWeeks.map(w=>`<option value="${w}" ${w===sel?"selected":""}>${w}${w===latest?" (latest)":""}</option>`).join("")}</select></label>
     </div>`;
-    html = `${bar}
+    html = `${topBar}
     <div class="dash-wide"><div class="dash-grid" id="jump-dash-kpis">
       <div class="dg d12 kpi-swipe">${renderLeagueKPIsHtml(computeLeagueKPIs())}</div>
       <div class="dg d8">${sn.spark}</div>
@@ -525,7 +525,7 @@ function pageDashboard(){
         <div id="jump-dash-awards" class="section-title minor" style="margin-bottom:8px">${iconSvg('star')}Weekly Awards <span class="sub">Week ${sel}</span></div>
         ${renderWeeklyAwardsHtml(year, sel)}
       </div></div>
-    </div></div>`;
+    </div></div>${bar}`;
     // the two simulation panels fill in a moment later; compute them now while the week filter is on
     const raceA = (()=>{ try{ return renderPlayoffRaceStripHtml(year); }catch(e){ return '<p class="note">Playoff race unavailable.</p>'; } })();
     const raceB = (()=>{ try{ return renderLastPlaceRaceHtml(year); }catch(e){ return '<p class="note">Last-place race unavailable.</p>'; } })();
@@ -1212,7 +1212,7 @@ function pageLiveSeason(){
     ${renderJumpNav([
       {id:'jump-cs-standings',label:'Standings'},
       ...(playoffRaceLive(year) ? [{id:'jump-cs-scenarios',label:'Scenarios'},{id:'jump-cs-milestones',label:'Milestones'},...lgxJump(year),{id:'jump-cs-tiers',label:'Contender Tiers'}] : []),
-      {id:'jump-matchups',label:'Matchups'},{id:'jump-cs-mix',label:'Points Mix'},{id:'jump-cs-power',label:'Power Rankings'},{id:'jump-cs-positional',label:'Positional Strength'},
+      {id:'jump-matchups',label:'Matchups'},{id:'jump-cs-mix',label:'Points Mix'},{id:'jump-cs-power',label:'Power Rankings'},{id:'jump-cs-positional',label:'Roster Strength'},
       {id:'jump-cup',label:"Commissioner's Cup"},{id:'jump-cs-schedule',label:'Schedule'},
       {id:'jump-cs-bench',label:'Bench'},{id:'jump-cs-rosters',label:'Rosters'}
     ])}
@@ -1331,7 +1331,8 @@ function pageLiveSeason(){
 
     ` : ''}
     ${matchupCenterHtml(year)}
-    ${pointsMixHtml(year)}
+    <div class="pair-row"><div class="pair-col">${pointsMixHtml(year)}</div><div class="pair-col"><div id="jump-cs-positional" class="section-title" style="margin-top:24px;">${iconSvg('power')}Roster Strength <span class="info-i" data-tip="Average Site Model trade value of each team&#39;s best healthy lineup, by position, with an overall score that weights lineup slots and adds bench depth. IR players are excluded.">&#9432;</span></div>
+    ${renderPositionalHeatmapHtml()}</div></div>
 
     <div class="pair-row"><div class="pair-col">
     <div id="jump-cs-power" class="section-title" style="margin-top:24px;">${iconSvg('power')}Power Rankings</div>
@@ -1365,12 +1366,6 @@ function pageLiveSeason(){
     </div><div class="pair-col">
     ${renderCommissionersCupHtml(year)}
     </div></div>
-
-    <div id="jump-cs-positional" class="section-title" style="margin-top:24px;">${iconSvg('power')}Positional Strength <span class="info-i" data-tip="Average Site Model trade value of each team&#39;s best healthy lineup at each position (QB, RB, WR, TE, FLEX). IR players are excluded.">&#9432;</span></div>
-    
-    ${renderPositionalHeatmapHtml()}
-
-
 
     <div id="jump-cs-schedule" class="section-title" style="margin-top:24px;">${iconSvg('schedule')}Season Schedule <span class="sub">every game, with rivalry flags</span></div>
     <details class="th-collapse"><summary>Show schedule</summary>${renderSeasonScheduleHtml(year)}</details>

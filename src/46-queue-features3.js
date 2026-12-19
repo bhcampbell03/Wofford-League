@@ -1,4 +1,4 @@
-/* ============ ANALYTICS ADDITIONS (2): parity report, wins waterfall, market inefficiency, roster construction ============ */
+/* ============ ANALYTICS ADDITIONS (2): parity report, wins Sankey, market inefficiency, roster construction ============ */
 // Ryan Methot (rm2) is left out of every table. Everything here reads data already on the site.
 
 // Started points by owner, year and player: QF_PTS[year][owner][normalized name] = {name, pos, wk:{week: points}}; bench points kept apart for the bench-regret measure.
@@ -57,7 +57,7 @@ function parityReportHtml(){
     </tbody></table></div></div>`;
 }
 
-/* ---------- wins waterfall: what a team's wins above .500 came from ---------- */
+/* ---------- wins sankey: what a team's wins above .500 came from ---------- */
 // Strength wins (all-play wins above .500) are split into the points scored by drafted players, waiver pickups and trade acquisitions, each against the league average
 // for that source in that season, converted to wins at the league-wide rate of all-play wins per point. Luck is actual wins minus all-play wins. What is left is "everything else".
 let _qfWF = null;
@@ -79,19 +79,28 @@ function waterfallData(){
   rows.forEach(r=>{ r.strength = r.xw-r.g/2; r.luck = r.w-r.xw; r.cDraft = b*r.dDraft; r.cWaiver = b*r.dWaiver; r.cTrade = b*r.dTrade; r.cOther = r.strength-r.cDraft-r.cWaiver-r.cTrade; r.total = r.w-r.g/2; });
   return _qfWF = {rows, b};
 }
-function waterfallSvg(parts){
-  const W = 640, H = 300, L = 54, R = 16, T = 24, B = 54, steps = parts.slice(), total = qfSum(steps.map(s=>s.v));
-  let run = 0; const bars = steps.map(s=>{ const a = run, b2 = run+s.v; run = b2; return {...s, a, b:b2}; });
-  bars.push({k:'Wins above .500', v:total, a:0, b:total, total:true});
-  const vals = bars.flatMap(x=>[x.a,x.b,0]), lo = Math.min(...vals), hi = Math.max(...vals), pad = (hi-lo)*0.12||1, y0 = lo-pad, y1 = hi+pad;
-  const X = i=>L+(i+0.5)*(W-L-R)/bars.length, bw = (W-L-R)/bars.length*0.6, Y = v=>T+(y1-v)*(H-T-B)/(y1-y0);
-  const grid = []; for(let v = Math.ceil(y0); v<=y1; v++) grid.push(v);
-  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Waterfall of wins above .500" style="max-width:${W}px">
-    ${grid.map(v=>`<line x1="${L}" x2="${W-R}" y1="${Y(v)}" y2="${Y(v)}" stroke="${v===0?'#6b7280':'#e5e7eb'}" stroke-width="${v===0?1.2:1}"/><text x="${L-6}" y="${Y(v)+4}" text-anchor="end" font-size="11" fill="#6b7280">${v}</text>`).join('')}
-    ${bars.map((x,i)=>{ const top = Math.min(Y(x.a),Y(x.b)), h = Math.max(1.5,Math.abs(Y(x.a)-Y(x.b))), col = x.total?'#1f2937':(x.v>=0?'#2f7d4f':'#b3402f');
-      return `<rect x="${X(i)-bw/2}" y="${top}" width="${bw}" height="${h}" fill="${col}" rx="2"/>
-      <text x="${X(i)}" y="${(x.v>=0?top:top+h)+(x.v>=0?-5:13)}" text-anchor="middle" font-size="11" font-weight="600" fill="#111827">${x.v>=0?'+':''}${x.v.toFixed(1)}</text>
-      <text x="${X(i)}" y="${H-30}" text-anchor="middle" font-size="11" fill="#374151">${x.k.split(' ').slice(0,2).join(' ')}</text><text x="${X(i)}" y="${H-17}" text-anchor="middle" font-size="11" fill="#374151">${x.k.split(' ').slice(2).join(' ')}</text>`; }).join('')}
+// Sankey: the even-record baseline plus every positive source flow into one block; negative parts leave it as red flows, and what remains is actual wins.
+const WF_COLORS = {'Even record':'#9ca3af','Luck of the schedule':'#7c6cc4','Draft picks':'hsl(210 55% 45%)','Waiver pickups':'hsl(140 50% 38%)','Trade acquisitions':'hsl(35 85% 50%)','Everything else':'#8a6e4b'};
+function waterfallSvg(parts, base, wins){
+  const W = 780, H = 360, T = 18, B = 14, GAP = 12;
+  const left = [{k:'Even record', v:base}, ...parts.filter(p=>p.v>0.0001)], neg = parts.filter(p=>p.v<-0.0001).map(p=>({...p, v:-p.v}));
+  const right = [{k:'Actual wins', v:wins, win:true}, ...neg];
+  const P = left.reduce((a,x)=>a+x.v,0); if(P<=0) return '<p class="note">Not enough games yet.</p>';
+  const gaps = Math.max(left.length, right.length)-1, sc = (H-T-B-gaps*GAP)/P;
+  const LX = 168, MX = 388, RX = 608, NW = 14;
+  const stack = (arr, tot)=>{ let y = T + ((H-T-B) - (tot*sc + (arr.length-1)*GAP))/2; return arr.map(x=>{ const o = {...x, y, h:Math.max(2,x.v*sc)}; y += o.h + GAP; return o; }); };
+  const L = stack(left, P), R = stack(right, right.reduce((a,x)=>a+x.v,0)), mid = {y:T+(H-T-B-P*sc)/2, h:P*sc};
+  const band = (x0,y0,x1,y1,h,col)=>{ const c = (x1-x0)*0.5; return `<path d="M${x0} ${y0} C${x0+c} ${y0} ${x1-c} ${y1} ${x1} ${y1} L${x1} ${y1+h} C${x1-c} ${y1+h} ${x0+c} ${y0+h} ${x0} ${y0+h} Z" fill="${col}" opacity="0.38"/>`; };
+  let my = mid.y; const inFlows = L.map(n=>{ const out = band(LX+NW, n.y, MX, my, n.h, WF_COLORS[n.k]||'#999'); my += n.h; return out; }).join('');
+  my = mid.y; const outFlows = R.map(n=>{ const out = band(MX+NW, my, RX, n.y, n.h, n.win?'#2f7d4f':'#b3402f'); my += n.h; return out; }).join('');
+  const f = x=>x.toFixed(1);
+  const lNodes = L.map(n=>`<rect x="${LX}" y="${n.y}" width="${NW}" height="${n.h}" fill="${WF_COLORS[n.k]||'#999'}" rx="2"/><text x="${LX-8}" y="${n.y+n.h/2-2}" text-anchor="end" font-size="12" font-weight="600" fill="#1f2937">${n.k}</text><text x="${LX-8}" y="${n.y+n.h/2+12}" text-anchor="end" font-size="12" fill="#4b5563">${n.k==='Even record'?f(n.v):'+'+f(n.v)}</text>`).join('');
+  const rNodes = R.map(n=>`<rect x="${RX}" y="${n.y}" width="${NW}" height="${n.h}" fill="${n.win?'#2f7d4f':'#b3402f'}" rx="2"/><text x="${RX+NW+8}" y="${n.y+n.h/2-2}" font-size="12" font-weight="600" fill="#1f2937">${n.win?'Actual wins':n.k}</text><text x="${RX+NW+8}" y="${n.y+n.h/2+12}" font-size="12" fill="#4b5563">${n.win?f(n.v):'-'+f(n.v)}</text>`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Sankey of where wins came from" style="max-width:${W}px">
+    ${inFlows}${outFlows}
+    <rect x="${MX}" y="${mid.y}" width="${NW}" height="${mid.h}" fill="#1f2937" rx="2"/>
+    <text x="${MX+NW/2}" y="${T-6}" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">Wins before losses to luck and misses</text>
+    ${lNodes}${rNodes}
   </svg>`;
 }
 let _wfOwner = null, _wfYear = 'career';
@@ -104,7 +113,7 @@ function waterfallBodyHtml(){
   const yrs = [...new Set(rows.filter(r=>r.o===_wfOwner).map(r=>r.y))].sort();
   return `<div class="chart-toolbar" style="margin-bottom:8px"><label>Team <select onchange="wfSet('o',this.value)">${owners.map(o=>`<option value="${o}" ${o===_wfOwner?'selected':''}>${currentTeamName(o)}</option>`).join('')}</select></label>
     <label>Season <select onchange="wfSet('y',this.value)"><option value="career" ${_wfYear==='career'?'selected':''}>All seasons</option>${yrs.map(y=>`<option value="${y}" ${String(y)===String(_wfYear)?'selected':''}>${y}</option>`).join('')}</select></label></div>
-    ${waterfallSvg(parts)}
+    ${waterfallSvg(parts, mine.reduce((t,r)=>t+r.g,0)/2, mine.reduce((t,r)=>t+r.w,0))}
     <p class="note" style="margin:6px 0 8px">${currentTeamName(_wfOwner)}, ${_wfYear==='career'?'all seasons':_wfYear}: ${mine.reduce((t,r)=>t+r.w,0).toFixed(1)} wins in ${mine.reduce((t,r)=>t+r.g,0)} games, which is ${sum('total')>=0?'+':''}${sum('total').toFixed(1)} against an even record. Schedule luck is actual wins minus the wins the team's weekly scores would have earned against everyone. The rest is strength, split by where the points came from. One point of started production is worth ${(b*100).toFixed(2)} wins per 100 points across the league.</p>
     <div class="table-wrap"><table><thead><tr><th>Team</th><th>Games</th><th>Wins</th><th>Luck</th><th>Draft picks</th><th>Waiver pickups</th><th>Trade acquisitions</th><th>Everything else</th></tr></thead><tbody>
     ${owners.map(o=>{ const m = rows.filter(r=>r.o===o && (_wfYear==='career' || r.y===+_wfYear)); if(!m.length) return ''; const s = k=>qfSum(m.map(r=>r[k])), f = x=>(x>=0?'+':'')+x.toFixed(1);
@@ -113,7 +122,7 @@ function waterfallBodyHtml(){
 }
 function waterfallHtml(){
   return `<div id="jump-waterfall" class="section-title" style="margin-top:32px;">${iconSvg('timeline')}Where the Wins Came From <span class="sub">luck, draft, waivers, trades and everything else</span></div>
-  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Each bar adds to the one before it, ending at wins above an even record. Draft, waivers and trades are measured by the points those players produced in the lineup, against what the average team got from the same source that season. Free agents who were never added through the waiver log, kickers and defenses picked up late, and lineup choices all land in everything else. Treat each part as a guide, not an exact accounting: a player drafted and later traded counts under the draft while on the drafting team and under trades afterward.</p><div id="wfBody">${waterfallBodyHtml()}</div></div>`;
+  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Read left to right: an even record plus each source of extra wins flows into the middle; anything that cost wins leaves in red, and what is left are the actual wins. Draft, waivers and trades are measured by the points those players produced in the lineup, against what the average team got from the same source that season. Free agents who were never added through the waiver log, kickers and defenses picked up late, and lineup choices all land in everything else. Treat each part as a guide, not an exact accounting: a player drafted and later traded counts under the draft while on the drafting team and under trades afterward.</p><div id="wfBody">${waterfallBodyHtml()}</div></div>`;
 }
 function wfSet(k,v){ if(k==='o') _wfOwner = v; else _wfYear = v; const el = document.getElementById('wfBody'); if(el) el.innerHTML = waterfallBodyHtml(); }
 
