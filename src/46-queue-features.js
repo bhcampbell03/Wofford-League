@@ -3,11 +3,11 @@
 
 const QF_OWNERS = () => allOwnerIdsSorted().filter(id=>id!=='rm2');
 // Played regular-season games of one year: [{w, a, b, sa, sb}] with real owners on both sides.
-function qfRegularGames(year){
+function qfRegularGames(year, withRm2){
   const out = [];
   (MATCHUPS[year]||[]).filter(wk=>!wk.playoff).forEach(wk=>wk.g.forEach(([ta,sa,tb,sb])=>{
     const a = ownerForTeam(year,ta), b = ownerForTeam(year,tb);
-    if(!a || !b || a==='rm2' || b==='rm2' || (sa===0 && sb===0)) return;
+    if(!a || !b || (!withRm2 && (a==='rm2' || b==='rm2')) || (sa===0 && sb===0)) return;
     out.push({w:wk.w, a, b, sa, sb});
   }));
   return out;

@@ -4581,11 +4581,12 @@ function dynastyHtml(){
   const dot = p=> p.none ? '<span class="dy dy-none" title="not in league">&middot;</span>' : p.champ ? `<span class="dy dy-champ" title="${p.y}: champion">&#127942;</span>` : p.made ? `<span class="dy dy-in" title="${p.y}: made playoffs (finished #${p.rank})">&#9679;</span>` : p.last ? `<span class="dy dy-last" title="${p.y}: last place">&#9660;</span>` : `<span class="dy dy-out" title="${p.y}: missed playoffs (finished #${p.rank})">&#9675;</span>`;
   const rows = d.map(r=>`<tr><td class="team-name">${currentTeamName(r.id)}</td><td class="num-cell">${r.titles}</td><td class="num-cell">${r.lastTitle?r.lastTitle:'&mdash;'}</td><td class="num-cell">${r.drought==null?'never won':r.drought===0?'reigning':r.drought+' yr'+(r.drought>1?'s':'')}</td><td class="num-cell">${r.cur}</td><td class="num-cell">${r.longest}</td><td class="num-cell">${r.trips}/${r.played}</td><td><span class="dy-strip">${r.per.map(dot).join('')}</span></td></tr>`).join('');
   const streak = d.slice().sort((a,b)=>b.cur-a.cur)[0], drought = d.filter(r=>r.drought!=null).sort((a,b)=>b.drought-a.drought)[0], never = d.filter(r=>r.titles===0 && r.played===years.length);
-  return `<div id="jump-dynasty" class="section-title" style="margin-top:32px">${iconSvg('timeline')}Dynasty Tracker <span class="sub">playoff streaks and title droughts, ${FINAL_YEARS}</span></div>
+  return `<div id="jump-dynasty" class="section-title" style="margin-top:32px">${iconSvg('timeline')}Dynasty Tracker <span class="sub">playoff streaks, title droughts and a scorecard, ${FINAL_YEARS}</span></div>
   <div class="card" style="padding:12px 16px">
     <p style="margin:0 0 8px">${streak.cur>0?`<b>${currentTeamName(streak.id)}</b> has the longest active playoff run at ${streak.cur} season${streak.cur>1?'s':''}. `:''}${drought?`<b>${currentTeamName(drought.id)}</b> last won a title in ${drought.lastTitle}, ${drought.drought===0?'the most recent season':drought.drought+' season'+(drought.drought>1?'s':'')+' ago'}. `:''}${never.length?`${never.length} team${never.length>1?'s have':' has'} played every season without a title.`:''}</p>
     <div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Titles</th><th class="num-cell">Last title</th><th class="num-cell">Drought</th><th class="num-cell">Active streak</th><th class="num-cell">Longest streak</th><th class="num-cell">Playoffs</th><th><span class="dy-strip">${years.map(y=>`<span class="dy dy-h">${y}</span>`).join('')}</span></th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="note" style="margin:8px 0 0">&#127942; champion &nbsp; &#9679; playoffs &nbsp; &#9675; missed &nbsp; &#9660; last place. Completed seasons only; ${currentSeasonInProgressYear()||'the current season'} joins once it ends.</p>
+    ${dynastyScorecardHtml(d)}
   </div>`;
 }
 
@@ -16291,7 +16292,7 @@ function applyGlossaryTips(root){
 }
 
 const GLOSSARY = [
-  {term:"PF+ and PA+", def:"Points for and points against indexed to the league average, in the style of baseball's plus stats. PF+ = 100 \u00d7 a team's points per game \u00f7 the league's points per game that season. PA+ = 100 \u00d7 the league's points per game \u00f7 the points the team allowed per game, so above 100 is better on both. 100 is average; a PF+ of 112 means 12% more scoring than average. Regular season only, games against Ryan Methot's team excluded. Career figures weight each season by games played. PA+ is mostly the opponents' own scoring, so it reads as schedule."},
+  {term:"PF+ and PA+", def:"Points for and points against indexed to the league average, in the style of baseball's plus stats. PF+ = 100 \u00d7 a team's points per game \u00f7 the league's points per game that season. PA+ = 100 \u00d7 the league's points per game \u00f7 the points the team allowed per game, so above 100 is better on both. 100 is average; a PF+ of 112 means 12% more scoring than average. Regular season only; games against Ryan Methot's team count for the other teams, and his own team is not listed. Career figures weight each season by games played. PA+ is mostly the opponents' own scoring, so it reads as schedule."},
   {term:"Elo rating", def:"A running strength score for each owner. Every team starts at 1500; after each game it moves toward the result, by more when the win was unexpected, and the margin of victory adds a little. The All-Time Strength chart plots it week by week across every season."},
   {term:"Noll-Scully ratio", def:"The spread of the league's win percentages divided by the spread that coin-flip results would produce over the same number of games. 1.00 means records look like pure chance; the higher it is, the more real talent gaps there are."},
   {term:"Brier score", def:"A grade for win probabilities: the average squared gap between the probability given and what happened (1 for a win, 0 for a loss). Lower is better. Always calling 50% scores 0.250."},
@@ -18757,6 +18758,50 @@ function projLineupSdTest(year){
   } finally { projSetMode(keep); }
   return res;
 }
+//@@ src/46-dynasty-scorecard.js
+/* ============ DYNASTY SCORECARD : one combined score per owner, ranked, added to the Dynasty Tracker ============ */
+// Score (0-100) = 35% titles + 25% playoff rate + 15% finish consistency + 25% Elo strength.
+// Titles and strength are scaled against the best owner, so the leader sits at 100 on each. Completed seasons, like the tracker above it.
+let _dsCache = null;
+function dynastyEloBySeason(){
+  if(_dsCache) return _dsCache;
+  const S = strengthSeries(), out = {};
+  S.years.forEach(y=>{ const last = S.pts.filter(p=>p.year===y).pop(); if(last) out[y] = last.r; });
+  return _dsCache = out;
+}
+function dynastyScorecardData(d){
+  const elo = dynastyEloBySeason(), eys = Object.keys(elo).map(Number).sort((a,b)=>a-b);
+  const rows = d.map(r=>{
+    const ranks = r.per.filter(p=>!p.none).map(p=>p.rank), mean = ranks.reduce((a,b)=>a+b,0)/(ranks.length||1);
+    const sd = Math.sqrt(ranks.reduce((a,b)=>a+(b-mean)*(b-mean),0)/(ranks.length||1));
+    const path = eys.map(y=>elo[y][r.id]).filter(v=>v!=null), now = path.length ? path[path.length-1] : null;
+    return {id:r.id, d:r, titleRate:r.titles/(r.played||1), playoffRate:r.trips/(r.played||1), sd, avgRank:mean, path, now, peak:path.length?Math.max(...path):null, delta:path.length>1?path[path.length-1]-path[path.length-2]:null};
+  });
+  const maxTitle = Math.max(...rows.map(r=>r.titleRate), 0.0001), eMax = Math.max(...rows.map(r=>r.now||0)), eMin = Math.min(...rows.map(r=>r.now==null?Infinity:r.now));
+  rows.forEach(r=>{
+    r.sTitles = 100*r.titleRate/maxTitle;
+    r.sPlayoffs = 100*r.playoffRate;
+    r.sConsistency = Math.max(0, 100*(1 - r.sd/4.5));
+    r.sStrength = r.now==null || eMax===eMin ? 50 : 100*(r.now-eMin)/(eMax-eMin);
+    r.score = 0.35*r.sTitles + 0.25*r.sPlayoffs + 0.15*r.sConsistency + 0.25*r.sStrength;
+  });
+  return rows.sort((a,b)=>b.score-a.score);
+}
+function dynastySpark(path){
+  if(path.length<2) return '';
+  const W = 84, H = 22, lo = Math.min(...path), hi = Math.max(...path), X = i=>2+i*(W-4)/(path.length-1), Y = v=>hi===lo?H/2:H-3-(v-lo)*(H-6)/(hi-lo);
+  const d = path.map((v,i)=>`${i?'L':'M'}${X(i).toFixed(1)} ${Y(v).toFixed(1)}`).join('');
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="vertical-align:middle" aria-hidden="true"><path d="${d}" fill="none" stroke="#2e7d32" stroke-width="1.6"/><circle cx="${X(path.length-1).toFixed(1)}" cy="${Y(path[path.length-1]).toFixed(1)}" r="2.4" fill="#2e7d32"/></svg>`;
+}
+function dynastyScorecardHtml(d){
+  const rows = dynastyScorecardData(d); if(!rows.length) return '';
+  const bar = v=>`<span style="display:inline-block;width:46px;height:7px;background:#e6e6e6;border-radius:4px;vertical-align:middle;margin-right:5px"><span style="display:block;width:${Math.round(v)}%;height:7px;background:#2e7d32;border-radius:4px;opacity:.8"></span></span>${v.toFixed(0)}`;
+  const arrow = x=>x==null?'':x>=0?`<span class="luck-pos">&#9650;${x.toFixed(0)}</span>`:`<span class="luck-neg">&#9660;${Math.abs(x).toFixed(0)}</span>`;
+  const body = rows.map((r,i)=>`<tr><td class="num-cell">${i+1}</td><td class="team-name">${currentTeamName(r.id)}</td><td class="num-cell"><b>${r.score.toFixed(0)}</b></td><td>${bar(r.sTitles)}</td><td>${bar(r.sPlayoffs)}</td><td>${bar(r.sConsistency)}</td><td>${bar(r.sStrength)}</td><td class="num-cell">${r.avgRank.toFixed(1)} <span class="note" style="margin:0">&plusmn;${r.sd.toFixed(1)}</span></td><td class="num-cell">${r.now==null?'&mdash;':r.now.toFixed(0)} ${arrow(r.delta)}</td><td>${dynastySpark(r.path)}</td></tr>`).join('');
+  return `<div class="section-title minor" style="margin-top:16px">Dynasty scorecard <span class="sub">one score per owner, 0 to 100</span></div>
+    <div class="table-wrap"><table class="table-compact sortable"><thead><tr><th class="num-cell">#</th><th>Team</th><th class="num-cell" data-tip="35% titles, 25% playoff rate, 15% finish consistency, 25% current strength.">Score</th><th data-tip="Titles per season played, scaled so the best owner is 100.">Titles</th><th data-tip="Share of seasons that ended in the playoffs.">Playoffs</th><th data-tip="100 minus the spread of final finishes; a team that always lands in the same place scores high.">Steady</th><th data-tip="Elo rating after the latest regular-season games on record (2026 included), scaled from the lowest owner (0) to the highest (100).">Strength</th><th class="num-cell" data-tip="Average final finish, with the season-to-season spread after the plus-minus sign.">Avg finish</th><th class="num-cell" data-tip="Elo after the latest regular season played and its change from the end of the season before.">Elo</th><th data-tip="Elo at the end of each season.">Trend</th></tr></thead><tbody>${body}</tbody></table></div>
+    <p class="note" style="margin:8px 0 0">Score = 35% titles + 25% playoff rate + 15% finish consistency + 25% end-of-season Elo. Titles and Elo are scaled against the league's best, so the leader on each reads 100. Elo is taken after each season's last regular-season week (the in-progress year counts), and the trend line runs oldest to newest.</p>`;
+}
 //@@ src/46-matchup-center.js
 /* ============ MATCHUP CENTER: the games on deck, with history, model odds, key players and what is at stake ============ */
 // Returns {year, label, kind:'reg'|'playoff', games:[{a,b,week,pa,projA,projB,seedA,seedB,stake,state,sa,sb}]} or null.
@@ -19500,14 +19545,14 @@ function playoffExtStats(id){
 //@@ src/46-plus-stats.js
 /* ============ PF+ AND PA+ : points for and against indexed to the league average (100 = average) ============ */
 // PF+ = 100 x (team points per game / league points per game). PA+ = 100 x (league points per game / team points allowed per game), so above 100 is better on both.
-// Regular season only, per game, the league average taken from that season's own games. Games against Ryan Methot's team are left out, like the rest of the analytics.
+// Regular season only, per game, the league average taken from that season's own games. Games against Ryan Methot's team count toward everyone else's numbers and the league average, but his own team is never listed.
 const _plusCache = {};
 function plusStats(year){
-  const games = qfRegularGames(year), key = year+':'+games.length; if(_plusCache[key]) return _plusCache[key];
+  const games = qfRegularGames(year, true), key = year+':'+games.length; if(_plusCache[key]) return _plusCache[key];
   const t = {}; let pf = 0;
   games.forEach(g=>{ [[g.a,g.sa,g.sb],[g.b,g.sb,g.sa]].forEach(([o,f,p])=>{ const r = t[o] || (t[o] = {g:0, pf:0, pa:0}); r.g++; r.pf += f; r.pa += p; pf += f; }); });
   const lg = games.length ? pf/(games.length*2) : 0, out = {};
-  Object.keys(t).forEach(o=>{ const r = t[o]; out[o] = {g:r.g, ppg:r.pf/r.g, apg:r.pa/r.g, lg, pfp:lg&&r.pf?100*(r.pf/r.g)/lg:null, pap:lg&&r.pa?100*lg/(r.pa/r.g):null}; });
+  Object.keys(t).filter(o=>o!=='rm2').forEach(o=>{ const r = t[o]; out[o] = {g:r.g, ppg:r.pf/r.g, apg:r.pa/r.g, lg, pfp:lg&&r.pf?100*(r.pf/r.g)/lg:null, pap:lg&&r.pa?100*lg/(r.pa/r.g):null}; });
   return _plusCache[key] = out;
 }
 function plusCareer(owner){
@@ -19538,7 +19583,7 @@ function plusBodyHtml(){
 }
 function plusStatsHtml(){
   return `<div id="jump-plusstats" class="section-title" style="margin-top:32px;">${iconSvg('standings')}PF+ and PA+ <span class="sub">points for and against, indexed to the league average</span></div>
-  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Borrowed from baseball's plus stats: 100 is the league average for that season, so a 112 PF+ means 12% more scoring than the average team. Because it compares each team with its own season, a 115 in 2023 and a 115 in 2025 mean the same thing. Regular season only; games against Ryan Methot's team are excluded.</p><div id="plusBody">${plusBodyHtml()}</div></div>`;
+  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Borrowed from baseball's plus stats: 100 is the league average for that season, so a 112 PF+ means 12% more scoring than the average team. Because it compares each team with its own season, a 115 in 2023 and a 115 in 2025 mean the same thing. Regular season only; games against Ryan Methot's team count for the other teams, and his own team is not listed.</p><div id="plusBody">${plusBodyHtml()}</div></div>`;
 }
 
 // PF+ and PA+ for an owner over a set of seasons, game-weighted.
@@ -19555,11 +19600,11 @@ const plusTd = r => `<td class="num-cell ${plusCls(r.pfp)}">${r.pfp==null?'&mdas
 
 const QF_OWNERS = () => allOwnerIdsSorted().filter(id=>id!=='rm2');
 // Played regular-season games of one year: [{w, a, b, sa, sb}] with real owners on both sides.
-function qfRegularGames(year){
+function qfRegularGames(year, withRm2){
   const out = [];
   (MATCHUPS[year]||[]).filter(wk=>!wk.playoff).forEach(wk=>wk.g.forEach(([ta,sa,tb,sb])=>{
     const a = ownerForTeam(year,ta), b = ownerForTeam(year,tb);
-    if(!a || !b || a==='rm2' || b==='rm2' || (sa===0 && sb===0)) return;
+    if(!a || !b || (!withRm2 && (a==='rm2' || b==='rm2')) || (sa===0 && sb===0)) return;
     out.push({w:wk.w, a, b, sa, sb});
   }));
   return out;

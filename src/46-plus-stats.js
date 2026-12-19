@@ -1,13 +1,13 @@
 /* ============ PF+ AND PA+ : points for and against indexed to the league average (100 = average) ============ */
 // PF+ = 100 x (team points per game / league points per game). PA+ = 100 x (league points per game / team points allowed per game), so above 100 is better on both.
-// Regular season only, per game, the league average taken from that season's own games. Games against Ryan Methot's team are left out, like the rest of the analytics.
+// Regular season only, per game, the league average taken from that season's own games. Games against Ryan Methot's team count toward everyone else's numbers and the league average, but his own team is never listed.
 const _plusCache = {};
 function plusStats(year){
-  const games = qfRegularGames(year), key = year+':'+games.length; if(_plusCache[key]) return _plusCache[key];
+  const games = qfRegularGames(year, true), key = year+':'+games.length; if(_plusCache[key]) return _plusCache[key];
   const t = {}; let pf = 0;
   games.forEach(g=>{ [[g.a,g.sa,g.sb],[g.b,g.sb,g.sa]].forEach(([o,f,p])=>{ const r = t[o] || (t[o] = {g:0, pf:0, pa:0}); r.g++; r.pf += f; r.pa += p; pf += f; }); });
   const lg = games.length ? pf/(games.length*2) : 0, out = {};
-  Object.keys(t).forEach(o=>{ const r = t[o]; out[o] = {g:r.g, ppg:r.pf/r.g, apg:r.pa/r.g, lg, pfp:lg&&r.pf?100*(r.pf/r.g)/lg:null, pap:lg&&r.pa?100*lg/(r.pa/r.g):null}; });
+  Object.keys(t).filter(o=>o!=='rm2').forEach(o=>{ const r = t[o]; out[o] = {g:r.g, ppg:r.pf/r.g, apg:r.pa/r.g, lg, pfp:lg&&r.pf?100*(r.pf/r.g)/lg:null, pap:lg&&r.pa?100*lg/(r.pa/r.g):null}; });
   return _plusCache[key] = out;
 }
 function plusCareer(owner){
@@ -38,7 +38,7 @@ function plusBodyHtml(){
 }
 function plusStatsHtml(){
   return `<div id="jump-plusstats" class="section-title" style="margin-top:32px;">${iconSvg('standings')}PF+ and PA+ <span class="sub">points for and against, indexed to the league average</span></div>
-  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Borrowed from baseball's plus stats: 100 is the league average for that season, so a 112 PF+ means 12% more scoring than the average team. Because it compares each team with its own season, a 115 in 2023 and a 115 in 2025 mean the same thing. Regular season only; games against Ryan Methot's team are excluded.</p><div id="plusBody">${plusBodyHtml()}</div></div>`;
+  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Borrowed from baseball's plus stats: 100 is the league average for that season, so a 112 PF+ means 12% more scoring than the average team. Because it compares each team with its own season, a 115 in 2023 and a 115 in 2025 mean the same thing. Regular season only; games against Ryan Methot's team count for the other teams, and his own team is not listed.</p><div id="plusBody">${plusBodyHtml()}</div></div>`;
 }
 
 // PF+ and PA+ for an owner over a set of seasons, game-weighted.
