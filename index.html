@@ -19969,13 +19969,13 @@ function waterfallData(){
   rows.forEach(r=>{ r.strength = r.xw-r.g/2; r.luck = r.w-r.xw; r.cDraft = b*r.dDraft; r.cWaiver = b*r.dWaiver; r.cTrade = b*r.dTrade; r.cOther = r.strength-r.cDraft-r.cWaiver-r.cTrade; r.total = r.w-r.g/2; });
   return _qfWF = {rows, b};
 }
-// Sankey: all of a team's wins on the left, split to the right into draft, moves (which splits again into trades and waivers), luck, everything else and the even-record baseline.
-// Band width is the size of each part. A part that cost wins is drawn red, and a block that mixes the two shows its net value in the label.
+// Sankey: all of a team's wins on the left, split to the right by where the production came from: the draft, moves (which split again into trades and waivers) and everything else.
+// Each team-season's wins are shared out in proportion to the started points each source produced.
 const WF_COLORS = {'Even record':'#9ca3af','Luck of the schedule':'#7c6cc4','Draft picks':'hsl(210 55% 45%)','Moves':'#c27c2c','Waiver pickups':'hsl(140 50% 38%)','Trade acquisitions':'hsl(35 85% 50%)','Everything else':'#8a6e4b'};
 function waterfallSvg(d){
   const W = 800, H = 400, T = 22, B = 14, GAP = 10, NW = 14, LX = 140, MX = 380, RX = 590, SLOT = 20;
   const abs = Math.abs, sgn = x=>(x>=0?'+':'-')+abs(x).toFixed(1);
-  const leaves = [{k:'Draft picks', v:d.draft},{k:'Trade acquisitions', v:d.trade, mv:true},{k:'Waiver pickups', v:d.waiver, mv:true},{k:'Luck of the schedule', v:d.luck},{k:'Everything else', v:d.other},{k:'Even record', v:d.base, base:true}];
+  const leaves = [{k:'Draft picks', v:d.draft},{k:'Trade acquisitions', v:d.trade, mv:true},{k:'Waiver pickups', v:d.waiver, mv:true},{k:'Everything else', v:d.other}];
   const tot = leaves.reduce((a,n)=>a+abs(n.v),0); if(tot<=0) return '<p class="note">Not enough games yet.</p>';
   const sc = (H-T-B-(leaves.length-1)*GAP)/tot, hh = w=>Math.max(2,w*sc);
   let y = T; leaves.forEach(n=>{ n.h = hh(abs(n.v)); n.slot = Math.max(n.h,SLOT); n.y = y+(n.slot-n.h)/2; y += n.slot+GAP; });
@@ -19990,9 +19990,9 @@ function waterfallSvg(d){
   });
   let my = mvY; [tr,wv].forEach(n=>{ flows += band(MX+NW, my, RX, n.y, n.h, colr(n)); my += n.h; });
   leaves.forEach(n=>{
-    nodes += `<rect x="${RX}" y="${n.y}" width="${NW}" height="${n.h}" fill="${colr(n)}" rx="2"/><text x="${RX+NW+8}" y="${n.y+n.h/2+4}" font-size="12" font-weight="600" fill="#1f2937">${n.k} <tspan font-weight="400" fill="#4b5563">${n.base?n.v.toFixed(1):sgn(n.v)}</tspan></text>`;
+    nodes += `<rect x="${RX}" y="${n.y}" width="${NW}" height="${n.h}" fill="${colr(n)}" rx="2"/><text x="${RX+NW+8}" y="${n.y+n.h/2+4}" font-size="12" font-weight="600" fill="#1f2937">${n.k} <tspan font-weight="400" fill="#4b5563">${n.v.toFixed(1)}</tspan></text>`;
   });
-  nodes += `<rect x="${MX}" y="${mvY}" width="${NW}" height="${mvH}" fill="${WF_COLORS.Moves}" rx="2"/><text x="${MX+NW/2}" y="${mvY-6}" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">Moves <tspan font-weight="400" fill="#4b5563">${sgn(mvNet)} net</tspan></text>`;
+  nodes += `<rect x="${MX}" y="${mvY}" width="${NW}" height="${mvH}" fill="${WF_COLORS.Moves}" rx="2"/><text x="${MX+NW/2}" y="${mvY-6}" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">Moves <tspan font-weight="400" fill="#4b5563">${mvNet.toFixed(1)}</tspan></text>`;
   nodes += `<rect x="${LX}" y="${root.y}" width="${NW}" height="${root.h}" fill="#1f2937" rx="2"/><text x="${LX-8}" y="${root.y+root.h/2-2}" text-anchor="end" font-size="13" font-weight="700" fill="#1f2937">Wins</text><text x="${LX-8}" y="${root.y+root.h/2+14}" text-anchor="end" font-size="13" fill="#4b5563">${d.wins.toFixed(1)}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Sankey of where wins came from" style="max-width:${W}px">${flows}${nodes}</svg>`;
 }
@@ -20002,20 +20002,21 @@ function waterfallBodyHtml(){
   if(!_wfOwner || !owners.includes(_wfOwner)) _wfOwner = owners[0];
   const mine = rows.filter(r=>r.o===_wfOwner && (_wfYear==='career' || r.y===+_wfYear));
   const sum = k=>qfSum(mine.map(r=>r[k]));
-  const parts = [{k:'Luck of the schedule', v:sum('luck')},{k:'Draft picks', v:sum('cDraft')},{k:'Waiver pickups', v:sum('cWaiver')},{k:'Trade acquisitions', v:sum('cTrade')},{k:'Everything else', v:sum('cOther')}];
+  const share = r=>{ const known = r.draft+r.waiver+r.trade, oth = Math.max(0, r.pf-known), tot = known+oth || 1; return {draft:r.draft/tot, waiver:r.waiver/tot, trade:r.trade/tot, other:oth/tot}; };
+  const wSum = (rs,k)=>qfSum(rs.map(r=>r.w*share(r)[k]));
   const yrs = [...new Set(rows.filter(r=>r.o===_wfOwner).map(r=>r.y))].sort();
   return `<div class="chart-toolbar" style="margin-bottom:8px"><label>Team <select onchange="wfSet('o',this.value)">${owners.map(o=>`<option value="${o}" ${o===_wfOwner?'selected':''}>${currentTeamName(o)}</option>`).join('')}</select></label>
     <label>Season <select onchange="wfSet('y',this.value)"><option value="career" ${_wfYear==='career'?'selected':''}>All seasons</option>${yrs.map(y=>`<option value="${y}" ${String(y)===String(_wfYear)?'selected':''}>${y}</option>`).join('')}</select></label></div>
-    ${waterfallSvg({wins:mine.reduce((t,r)=>t+r.w,0), base:mine.reduce((t,r)=>t+r.g,0)/2, luck:sum('luck'), draft:sum('cDraft'), waiver:sum('cWaiver'), trade:sum('cTrade'), other:sum('cOther')})}
-    <p class="note" style="margin:6px 0 8px">${currentTeamName(_wfOwner)}, ${_wfYear==='career'?'all seasons':_wfYear}: ${mine.reduce((t,r)=>t+r.w,0).toFixed(1)} wins in ${mine.reduce((t,r)=>t+r.g,0)} games, which is ${sum('total')>=0?'+':''}${sum('total').toFixed(1)} against an even record. Schedule luck is actual wins minus the wins the team's weekly scores would have earned against everyone. The rest is strength, split by where the points came from. One point of started production is worth ${(b*100).toFixed(2)} wins per 100 points across the league.</p>
-    <div class="table-wrap"><table><thead><tr><th>Team</th><th>Games</th><th>Wins</th><th>Luck</th><th>Draft picks</th><th>Waiver pickups</th><th>Trade acquisitions</th><th>Everything else</th></tr></thead><tbody>
-    ${owners.map(o=>{ const m = rows.filter(r=>r.o===o && (_wfYear==='career' || r.y===+_wfYear)); if(!m.length) return ''; const s = k=>qfSum(m.map(r=>r[k])), f = x=>(x>=0?'+':'')+x.toFixed(1);
-      return `<tr><td>${currentTeamName(o)}</td><td>${s('g')}</td><td>${s('w').toFixed(1)}</td><td>${f(s('luck'))}</td><td>${f(s('cDraft'))}</td><td>${f(s('cWaiver'))}</td><td>${f(s('cTrade'))}</td><td>${f(s('cOther'))}</td></tr>`; }).join('')}
+    ${waterfallSvg({wins:mine.reduce((t,r)=>t+r.w,0), draft:wSum(mine,'draft'), waiver:wSum(mine,'waiver'), trade:wSum(mine,'trade'), other:wSum(mine,'other')})}
+    <p class="note" style="margin:6px 0 8px">${currentTeamName(_wfOwner)}, ${_wfYear==='career'?'all seasons':_wfYear}: ${mine.reduce((t,r)=>t+r.w,0).toFixed(1)} wins in ${mine.reduce((t,r)=>t+r.g,0)} games. Each season's wins are shared out by the points that season's started players produced: the share from drafted players, from waiver pickups, from players acquired by trade, and from everything else.</p>
+    <div class="table-wrap"><table><thead><tr><th>Team</th><th>Games</th><th>Wins</th><th>Draft picks</th><th>Waiver pickups</th><th>Trade acquisitions</th><th>Everything else</th></tr></thead><tbody>
+    ${owners.map(o=>{ const m = rows.filter(r=>r.o===o && (_wfYear==='career' || r.y===+_wfYear)); if(!m.length) return ''; const w = qfSum(m.map(r=>r.w)), c = k=>wSum(m,k), f = x=>`${x.toFixed(1)} <span class="note" style="margin:0">(${w?Math.round(100*x/w):0}%)</span>`;
+      return `<tr><td>${currentTeamName(o)}</td><td>${qfSum(m.map(r=>r.g))}</td><td>${w.toFixed(1)}</td><td>${f(c('draft'))}</td><td>${f(c('waiver'))}</td><td>${f(c('trade'))}</td><td>${f(c('other'))}</td></tr>`; }).join('')}
     </tbody></table></div>`;
 }
 function waterfallHtml(){
-  return `<div id="jump-waterfall" class="section-title" style="margin-top:32px;">${iconSvg('timeline')}Where the Wins Came From <span class="sub">luck, draft, waivers, trades and everything else</span></div>
-  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Read left to right: all of the team's wins flow to the right and split into the draft, moves (which split again into trades and waivers), schedule luck, everything else and the even-record baseline. Band width is the size of each part; red parts cost wins. Draft, waivers and trades are measured by the points those players produced in the lineup, against what the average team got from the same source that season. Free agents who were never added through the waiver log, kickers and defenses picked up late, and lineup choices all land in everything else. Treat each part as a guide, not an exact accounting: a player drafted and later traded counts under the draft while on the drafting team and under trades afterward.</p><div id="wfBody">${waterfallBodyHtml()}</div></div>`;
+  return `<div id="jump-waterfall" class="section-title" style="margin-top:32px;">${iconSvg('timeline')}Where the Wins Came From <span class="sub">draft, trades, waivers and everything else</span></div>
+  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Read left to right: all of the team's wins flow to the right and split by where the production came from: drafted players, moves (which split again into trades and waivers) and everything else. Each season's wins are shared out by the started points each source produced, so a team that got 60% of its started points from drafted players is credited with 60% of that season's wins. Free agents who were never added through the waiver log, kickers and defenses picked up late, and lineup choices land in everything else. A player drafted and later traded counts under the draft while on the drafting team and under trades afterward.</p><div id="wfBody">${waterfallBodyHtml()}</div></div>`;
 }
 function wfSet(k,v){ if(k==='o') _wfOwner = v; else _wfYear = v; const el = document.getElementById('wfBody'); if(el) el.innerHTML = waterfallBodyHtml(); }
 
@@ -22275,7 +22276,7 @@ function goToPage(pageName, anchorId, subTab){
 }
 
 const FEATURE_INDEX = [
-  {label:"Where the Wins Came From (Sankey)", page:"Analytics", keywords:["waterfall","sankey","luck","draft","waivers","trades","wins above .500","strength of schedule"]},
+  {label:"Where the Wins Came From (Sankey)", page:"Analytics", keywords:["waterfall","sankey","draft","waivers","trades","wins by source"]},
   {label:"Market Inefficiency", page:"Analytics", keywords:["reach","value picks","adp","overpaid","waiver timing","draft rounds"]},
   {label:"Roster Construction", page:"Analytics", keywords:["roster construction","rb heavy","qb heavy","zero rb","balanced","position share"]},
   {label:"Owner Personality Profiles", page:"Analytics", keywords:["owner profile","personality","trade appetite","bench regret","boom bust"]},
@@ -22686,7 +22687,7 @@ const AH_FEATURES = [
   {key:'dstyle',  icon:'draft',    title:'Draft Styles & Forecast', blurb:'Each draft labeled by strategy (early QB, Zero RB, RB heavy and so on) with its results, plus how well the draft-day forecast predicted the standings.', years:false, secs:[['jump-draftstyles','Draft Strategy Styles'],['jump-draftforecast','Draft-Day Forecast']]},
   {key:'csearch', icon:'target',   title:'Conditional Search', blurb:'Build conditions on team-seasons (points per game, finish, playoffs, grade) or player-seasons (position, points, starts, age) and list everything that matches.', years:false, secs:[['jump-condsearch','Conditional Search']]},
   {key:'plus', icon:'standings', title:'PF+ and PA+', blurb:'Points for and against indexed to the league average, 100 being average, for every team and season.', years:false, secs:[['jump-plusstats','PF+ and PA+']]},
-  {key:'waterfall', icon:'timeline', title:'Where the Wins Came From', blurb:'Pick a team and season and see its wins above .500 split into schedule luck, draft, waivers, trades and everything else.', years:false, secs:[['jump-waterfall','Where the Wins Came From']]},
+  {key:'waterfall', icon:'timeline', title:'Where the Wins Came From', blurb:'Pick a team and season and see how many of its wins came from drafted players, trades, waiver pickups and everything else.', years:false, secs:[['jump-waterfall','Where the Wins Came From']]},
   {key:'market', icon:'target', title:'Market Inefficiency', blurb:'Where the league overpays or gets a bargain: early reaches, positions, rounds and the best weeks to pick up players.', years:false, secs:[['jump-market','Market Inefficiency']]},
   {key:'construction', icon:'target', title:'Roster Construction', blurb:'Which position mixes (QB heavy, RB heavy, balanced and so on) have actually won in this league.', years:false, secs:[['jump-construction','Roster Construction']]},
   {key:'owners', icon:'target', title:'Owner Personality Profiles', blurb:'How each owner drafts, shops the wire, trades and sets a lineup, with a one-line read on each.', years:false, secs:[['jump-owners','Owner Profiles']]},
@@ -22735,7 +22736,7 @@ const AH_ABOUT = {
   dstyle:{text:"Labels each draft from its first rounds (early QB, early TE, Zero RB, RB heavy, WR heavy, balanced) and shows how each style finished. The forecast section values every pick at what players of his position and ADP rank have averaged per game, adds a lineup's worth for each team, and compares the resulting order to the final standings."},
   csearch:{text:"A condition builder for two lists: every team-season and every player-season on file. Add conditions such as points per game of 125 or more and finish of 4 or better, and all rows that meet every condition come back with links to the team or player page."},
   plus:{text:"PF+ is a team's points per game as a percentage of the league average that season; PA+ is the league average as a percentage of points allowed per game. 100 is average and above 100 is better on both."},
-  waterfall:{text:"Splits a team's wins above .500 into luck (actual wins minus the wins its weekly scores would earn against every team) and strength. Strength is divided by where the points came from: drafted players, waiver pickups, trade acquisitions, and everything else, each measured against the league average for that source and converted to wins at the league-wide rate."},
+  waterfall:{text:"Shows how a team's wins split by where its started points came from: drafted players, trade acquisitions, waiver pickups, and everything else. Each season's wins are shared out in proportion to the points each source produced."},
   market:{text:"Compares what each draft pick returned with what players at the same position and ADP rank return on average. Shows whether early reaches paid off, which positions and rounds are overpaid, and how waiver pickups perform by time of season."},
   construction:{text:"Describes each team-season by the share of started points from each position, labels it QB heavy, RB heavy, WR heavy, TE heavy or balanced, and shows how each type finished. Descriptive only: a high share can be a result of winning as much as a cause."},
   owners:{text:"One row per owner: usual draft style, reach versus ADP, waiver volume and timing, trade appetite and partners, weekly scoring spread and bench regret, with a short description of where each sits against the league median."},
@@ -22961,7 +22962,7 @@ const AH_MERGES = [
   {key:'owners', title:'Owners & Rosters', icon:'target', order:['owners','construction'], q:'How does each owner play the game, and what roster mix wins?',
    how:'Profiles count what each owner has done: draft style, waiver volume, trades, scoring spread and <a class="gloss-link" data-g="bench-regret">bench regret</a>. Roster Construction shows the share of started points by position and how each mix finished. Both describe the past; they do not prescribe a strategy.'},
   {key:'luck', title:'Luck & Close Calls', icon:'target', order:['luck','waterfall','swing','luckgames','beats','turning'], q:'Who got robbed, and who got help?',
-   how:'Negative luck means fewer wins than the weekly scores earned. <a class="gloss-link" data-g="schedule-swing">Schedule Swing</a> measures the opponents drawn, a separate effect. The Sankey splits a team\'s wins above .500 into luck, draft, waivers, trades and everything else, and the turning-point tab lists the games that moved playoff odds most.'},
+   how:'Negative luck means fewer wins than the weekly scores earned. <a class="gloss-link" data-g="schedule-swing">Schedule Swing</a> measures the opponents drawn, a separate effect. The Sankey splits a team\'s wins by where its points came from (draft, waivers, trades and everything else), and the turning-point tab lists the games that moved playoff odds most.'},
   {key:'whatif', title:'What-If Tools', icon:'trade', order:['whatif','replay','odds'], q:'What if one thing had gone the other way?',
    how:'Schedule What-If replays a season on another team\'s schedule. Season Replay reverses a game or undoes a waiver pickup or a trade and rebuilds the standings. Playoff Odds by Start counts how often teams with a given start reached the playoffs.'},
   {key:'pfinder', title:'Search Tools', icon:'target', order:['pfinder','csearch'], q:'Which players or seasons match what I am looking for?',

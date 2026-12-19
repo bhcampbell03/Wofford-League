@@ -79,13 +79,13 @@ function waterfallData(){
   rows.forEach(r=>{ r.strength = r.xw-r.g/2; r.luck = r.w-r.xw; r.cDraft = b*r.dDraft; r.cWaiver = b*r.dWaiver; r.cTrade = b*r.dTrade; r.cOther = r.strength-r.cDraft-r.cWaiver-r.cTrade; r.total = r.w-r.g/2; });
   return _qfWF = {rows, b};
 }
-// Sankey: all of a team's wins on the left, split to the right into draft, moves (which splits again into trades and waivers), luck, everything else and the even-record baseline.
-// Band width is the size of each part. A part that cost wins is drawn red, and a block that mixes the two shows its net value in the label.
+// Sankey: all of a team's wins on the left, split to the right by where the production came from: the draft, moves (which split again into trades and waivers) and everything else.
+// Each team-season's wins are shared out in proportion to the started points each source produced.
 const WF_COLORS = {'Even record':'#9ca3af','Luck of the schedule':'#7c6cc4','Draft picks':'hsl(210 55% 45%)','Moves':'#c27c2c','Waiver pickups':'hsl(140 50% 38%)','Trade acquisitions':'hsl(35 85% 50%)','Everything else':'#8a6e4b'};
 function waterfallSvg(d){
   const W = 800, H = 400, T = 22, B = 14, GAP = 10, NW = 14, LX = 140, MX = 380, RX = 590, SLOT = 20;
   const abs = Math.abs, sgn = x=>(x>=0?'+':'-')+abs(x).toFixed(1);
-  const leaves = [{k:'Draft picks', v:d.draft},{k:'Trade acquisitions', v:d.trade, mv:true},{k:'Waiver pickups', v:d.waiver, mv:true},{k:'Luck of the schedule', v:d.luck},{k:'Everything else', v:d.other},{k:'Even record', v:d.base, base:true}];
+  const leaves = [{k:'Draft picks', v:d.draft},{k:'Trade acquisitions', v:d.trade, mv:true},{k:'Waiver pickups', v:d.waiver, mv:true},{k:'Everything else', v:d.other}];
   const tot = leaves.reduce((a,n)=>a+abs(n.v),0); if(tot<=0) return '<p class="note">Not enough games yet.</p>';
   const sc = (H-T-B-(leaves.length-1)*GAP)/tot, hh = w=>Math.max(2,w*sc);
   let y = T; leaves.forEach(n=>{ n.h = hh(abs(n.v)); n.slot = Math.max(n.h,SLOT); n.y = y+(n.slot-n.h)/2; y += n.slot+GAP; });
@@ -100,9 +100,9 @@ function waterfallSvg(d){
   });
   let my = mvY; [tr,wv].forEach(n=>{ flows += band(MX+NW, my, RX, n.y, n.h, colr(n)); my += n.h; });
   leaves.forEach(n=>{
-    nodes += `<rect x="${RX}" y="${n.y}" width="${NW}" height="${n.h}" fill="${colr(n)}" rx="2"/><text x="${RX+NW+8}" y="${n.y+n.h/2+4}" font-size="12" font-weight="600" fill="#1f2937">${n.k} <tspan font-weight="400" fill="#4b5563">${n.base?n.v.toFixed(1):sgn(n.v)}</tspan></text>`;
+    nodes += `<rect x="${RX}" y="${n.y}" width="${NW}" height="${n.h}" fill="${colr(n)}" rx="2"/><text x="${RX+NW+8}" y="${n.y+n.h/2+4}" font-size="12" font-weight="600" fill="#1f2937">${n.k} <tspan font-weight="400" fill="#4b5563">${n.v.toFixed(1)}</tspan></text>`;
   });
-  nodes += `<rect x="${MX}" y="${mvY}" width="${NW}" height="${mvH}" fill="${WF_COLORS.Moves}" rx="2"/><text x="${MX+NW/2}" y="${mvY-6}" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">Moves <tspan font-weight="400" fill="#4b5563">${sgn(mvNet)} net</tspan></text>`;
+  nodes += `<rect x="${MX}" y="${mvY}" width="${NW}" height="${mvH}" fill="${WF_COLORS.Moves}" rx="2"/><text x="${MX+NW/2}" y="${mvY-6}" text-anchor="middle" font-size="12" font-weight="600" fill="#1f2937">Moves <tspan font-weight="400" fill="#4b5563">${mvNet.toFixed(1)}</tspan></text>`;
   nodes += `<rect x="${LX}" y="${root.y}" width="${NW}" height="${root.h}" fill="#1f2937" rx="2"/><text x="${LX-8}" y="${root.y+root.h/2-2}" text-anchor="end" font-size="13" font-weight="700" fill="#1f2937">Wins</text><text x="${LX-8}" y="${root.y+root.h/2+14}" text-anchor="end" font-size="13" fill="#4b5563">${d.wins.toFixed(1)}</text>`;
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Sankey of where wins came from" style="max-width:${W}px">${flows}${nodes}</svg>`;
 }
@@ -112,20 +112,21 @@ function waterfallBodyHtml(){
   if(!_wfOwner || !owners.includes(_wfOwner)) _wfOwner = owners[0];
   const mine = rows.filter(r=>r.o===_wfOwner && (_wfYear==='career' || r.y===+_wfYear));
   const sum = k=>qfSum(mine.map(r=>r[k]));
-  const parts = [{k:'Luck of the schedule', v:sum('luck')},{k:'Draft picks', v:sum('cDraft')},{k:'Waiver pickups', v:sum('cWaiver')},{k:'Trade acquisitions', v:sum('cTrade')},{k:'Everything else', v:sum('cOther')}];
+  const share = r=>{ const known = r.draft+r.waiver+r.trade, oth = Math.max(0, r.pf-known), tot = known+oth || 1; return {draft:r.draft/tot, waiver:r.waiver/tot, trade:r.trade/tot, other:oth/tot}; };
+  const wSum = (rs,k)=>qfSum(rs.map(r=>r.w*share(r)[k]));
   const yrs = [...new Set(rows.filter(r=>r.o===_wfOwner).map(r=>r.y))].sort();
   return `<div class="chart-toolbar" style="margin-bottom:8px"><label>Team <select onchange="wfSet('o',this.value)">${owners.map(o=>`<option value="${o}" ${o===_wfOwner?'selected':''}>${currentTeamName(o)}</option>`).join('')}</select></label>
     <label>Season <select onchange="wfSet('y',this.value)"><option value="career" ${_wfYear==='career'?'selected':''}>All seasons</option>${yrs.map(y=>`<option value="${y}" ${String(y)===String(_wfYear)?'selected':''}>${y}</option>`).join('')}</select></label></div>
-    ${waterfallSvg({wins:mine.reduce((t,r)=>t+r.w,0), base:mine.reduce((t,r)=>t+r.g,0)/2, luck:sum('luck'), draft:sum('cDraft'), waiver:sum('cWaiver'), trade:sum('cTrade'), other:sum('cOther')})}
-    <p class="note" style="margin:6px 0 8px">${currentTeamName(_wfOwner)}, ${_wfYear==='career'?'all seasons':_wfYear}: ${mine.reduce((t,r)=>t+r.w,0).toFixed(1)} wins in ${mine.reduce((t,r)=>t+r.g,0)} games, which is ${sum('total')>=0?'+':''}${sum('total').toFixed(1)} against an even record. Schedule luck is actual wins minus the wins the team's weekly scores would have earned against everyone. The rest is strength, split by where the points came from. One point of started production is worth ${(b*100).toFixed(2)} wins per 100 points across the league.</p>
-    <div class="table-wrap"><table><thead><tr><th>Team</th><th>Games</th><th>Wins</th><th>Luck</th><th>Draft picks</th><th>Waiver pickups</th><th>Trade acquisitions</th><th>Everything else</th></tr></thead><tbody>
-    ${owners.map(o=>{ const m = rows.filter(r=>r.o===o && (_wfYear==='career' || r.y===+_wfYear)); if(!m.length) return ''; const s = k=>qfSum(m.map(r=>r[k])), f = x=>(x>=0?'+':'')+x.toFixed(1);
-      return `<tr><td>${currentTeamName(o)}</td><td>${s('g')}</td><td>${s('w').toFixed(1)}</td><td>${f(s('luck'))}</td><td>${f(s('cDraft'))}</td><td>${f(s('cWaiver'))}</td><td>${f(s('cTrade'))}</td><td>${f(s('cOther'))}</td></tr>`; }).join('')}
+    ${waterfallSvg({wins:mine.reduce((t,r)=>t+r.w,0), draft:wSum(mine,'draft'), waiver:wSum(mine,'waiver'), trade:wSum(mine,'trade'), other:wSum(mine,'other')})}
+    <p class="note" style="margin:6px 0 8px">${currentTeamName(_wfOwner)}, ${_wfYear==='career'?'all seasons':_wfYear}: ${mine.reduce((t,r)=>t+r.w,0).toFixed(1)} wins in ${mine.reduce((t,r)=>t+r.g,0)} games. Each season's wins are shared out by the points that season's started players produced: the share from drafted players, from waiver pickups, from players acquired by trade, and from everything else.</p>
+    <div class="table-wrap"><table><thead><tr><th>Team</th><th>Games</th><th>Wins</th><th>Draft picks</th><th>Waiver pickups</th><th>Trade acquisitions</th><th>Everything else</th></tr></thead><tbody>
+    ${owners.map(o=>{ const m = rows.filter(r=>r.o===o && (_wfYear==='career' || r.y===+_wfYear)); if(!m.length) return ''; const w = qfSum(m.map(r=>r.w)), c = k=>wSum(m,k), f = x=>`${x.toFixed(1)} <span class="note" style="margin:0">(${w?Math.round(100*x/w):0}%)</span>`;
+      return `<tr><td>${currentTeamName(o)}</td><td>${qfSum(m.map(r=>r.g))}</td><td>${w.toFixed(1)}</td><td>${f(c('draft'))}</td><td>${f(c('waiver'))}</td><td>${f(c('trade'))}</td><td>${f(c('other'))}</td></tr>`; }).join('')}
     </tbody></table></div>`;
 }
 function waterfallHtml(){
-  return `<div id="jump-waterfall" class="section-title" style="margin-top:32px;">${iconSvg('timeline')}Where the Wins Came From <span class="sub">luck, draft, waivers, trades and everything else</span></div>
-  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Read left to right: all of the team's wins flow to the right and split into the draft, moves (which split again into trades and waivers), schedule luck, everything else and the even-record baseline. Band width is the size of each part; red parts cost wins. Draft, waivers and trades are measured by the points those players produced in the lineup, against what the average team got from the same source that season. Free agents who were never added through the waiver log, kickers and defenses picked up late, and lineup choices all land in everything else. Treat each part as a guide, not an exact accounting: a player drafted and later traded counts under the draft while on the drafting team and under trades afterward.</p><div id="wfBody">${waterfallBodyHtml()}</div></div>`;
+  return `<div id="jump-waterfall" class="section-title" style="margin-top:32px;">${iconSvg('timeline')}Where the Wins Came From <span class="sub">draft, trades, waivers and everything else</span></div>
+  <div class="card" style="padding:12px 16px"><p class="note" style="margin:0 0 8px">Read left to right: all of the team's wins flow to the right and split by where the production came from: drafted players, moves (which split again into trades and waivers) and everything else. Each season's wins are shared out by the started points each source produced, so a team that got 60% of its started points from drafted players is credited with 60% of that season's wins. Free agents who were never added through the waiver log, kickers and defenses picked up late, and lineup choices land in everything else. A player drafted and later traded counts under the draft while on the drafting team and under trades afterward.</p><div id="wfBody">${waterfallBodyHtml()}</div></div>`;
 }
 function wfSet(k,v){ if(k==='o') _wfOwner = v; else _wfYear = v; const el = document.getElementById('wfBody'); if(el) el.innerHTML = waterfallBodyHtml(); }
 
