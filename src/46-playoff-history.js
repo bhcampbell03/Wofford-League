@@ -49,13 +49,14 @@ function playoffResultsHtml(){
 function pagePlayoffHistory(){
   const ys = playoffHistoryYears(); if(!ys.length) return '<div class="section-title">Playoff History</div><p class="note">No playoffs on record yet.</p>';
   if(!_phYear || !ys.includes(_phYear)) _phYear = ys[0];
-  const tabs = `<div class="chart-toolbar" style="margin:6px 0 12px">${[["season","By Season"],["all","All-Time Results"]].map(([k,l])=>`<button type="button" class="toggle-btn${_phView===k?' active':''}" onclick="phSet('view','${k}')">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="chart-toolbar" style="margin:6px 0 12px">${[["season","By Season"],["all","All-Time Results"],["seeds","Seeds & Upsets"]].map(([k,l])=>`<button type="button" class="toggle-btn${_phView===k?' active':''}" onclick="phSet('view','${k}')">${l}</button>`).join('')}</div>`;
   const head = `<div class="section-title">Playoff History <span class="sub">${ys[ys.length-1]}&ndash;${ys[0]}, championship bracket</span></div>${tabs}`;
   if(_phView==='season'){
     const sel = `<label class="note">Season <select onchange="_phYear=+this.value;renderPage()">${ys.map(y=>`<option value="${y}" ${y===_phYear?'selected':''}>${y}</option>`).join('')}</select></label>`;
     const ch = CHAMPIONS.find(c=>c.year===_phYear);
     return `${head}${sel}${ch?`<p style="margin:8px 0 0">${_phYear} champion: <b>${currentTeamName(ch.owner)}</b></p>`:''}<div style="margin-top:8px">${renderBracketHtml(_phYear)}</div>`;
   }
+  if(_phView==='seeds') return `${head}${playoffSeedsHtml()}`;
   const rows = playoffOwnerRows().map(r=>`<tr><td class="team-name">${currentTeamName(r.id)}</td><td class="num-cell">${r.seasons}</td><td class="num-cell">${r.gw}-${r.gl}</td><td class="num-cell">${r.n?(r.gw/r.n*100).toFixed(0)+'%':'&mdash;'}</td><td class="num-cell">${r.n?(r.pf/r.n).toFixed(1):'&mdash;'}</td><td class="num-cell">${r.finals}</td><td class="num-cell">${r.titles||'&mdash;'}</td></tr>`).join('');
   return `${head}<div class="section-title minor" style="margin-top:6px">Playoff record by owner</div>
     <div class="card" style="padding:12px 16px"><div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Seasons</th><th class="num-cell">Game record</th><th class="num-cell">Win%</th><th class="num-cell">Avg score</th><th class="num-cell">Title games</th><th class="num-cell">Titles</th></tr></thead><tbody>${rows}</tbody></table></div></div>
@@ -83,4 +84,32 @@ function playoffExtStats(id){
   const x = _poxCache[id], m = a=>a.length ? a.reduce((p,q)=>p+q,0)/a.length : null, f1 = v=>v==null?'&mdash;':v.toFixed(1);
   if(!x) return {seasons:0, finals:0, avgF:'&mdash;', avgA:'&mdash;', hi:'&mdash;', lo:'&mdash;', bw:0, bl:0, seed:'&mdash;'};
   return {seasons:x.seasons, finals:x.finals, avgF:f1(m(x.f)), avgA:f1(m(x.a)), hi:x.f.length?Math.max(...x.f).toFixed(1):'&mdash;', lo:x.f.length?Math.min(...x.f).toFixed(1):'&mdash;', bw:x.bw, bl:x.bl, seed:f1(m(x.seeds))};
+}
+
+// Seeds & Upsets: who each owner has beaten and lost to by seed, plus step-ups (won as the lower seed) and drops (lost as the higher seed).
+function playoffSeedStats(){
+  const R = {}, get = o=>R[o]||(R[o]={id:o, beat:[], lost:[], fw:0, fl:0, uw:0, ul:0});
+  playoffGameRows().forEach(g=>{
+    if(!g.sw||!g.sl) return;
+    if(g.w!=='rm2'){ const x = get(g.w); x.beat.push(g.sl); if(g.sw<g.sl) x.fw++; else x.uw++; }
+    if(g.l!=='rm2'){ const x = get(g.l); x.lost.push(g.sw); if(g.sl<g.sw) x.fl++; else x.ul++; }
+  });
+  return Object.values(R);
+}
+function playoffSeedsHtml(){
+  const rs = playoffSeedStats(), av = a=>a.length ? a.reduce((x,y)=>x+y,0)/a.length : null, f = v=>v==null?'&mdash;':v.toFixed(1);
+  const rows = rs.map(r=>({...r, ab:av(r.beat), al:av(r.lost), aa:av([...r.beat,...r.lost]), w:r.beat.length, l:r.lost.length})).sort((a,b)=>(b.ab??-1)-(a.ab??-1)||b.w-a.w);
+  const t1 = rows.map((r,i)=>`<tr><td class="num-cell">${i+1}</td><td class="team-name">${currentTeamName(r.id)}</td><td class="num-cell">${f(r.ab)}</td><td class="num-cell">${f(r.al)}</td><td class="num-cell">${f(r.aa)}</td><td class="num-cell">${r.w}-${r.l}</td></tr>`).join('');
+  // step-ups: wins by the lower seed; drops: losses by the higher seed
+  const ups = rows.map(r=>({...r, net:r.uw-r.ul})).sort((a,b)=>b.net-a.net||b.uw-a.uw);
+  const t2 = ups.map(r=>`<tr><td class="team-name">${currentTeamName(r.id)}</td><td class="num-cell">${r.uw}</td><td class="num-cell">${r.ul}</td><td class="num-cell"><b>${r.net>0?'+':''}${r.net}</b></td><td class="num-cell">${r.fw}-${r.fl}</td><td class="num-cell">${r.uw}-${r.ul}</td></tr>`).join('');
+  const games = playoffGameRows().filter(g=>g.sw&&g.sl&&g.sw>g.sl).map(g=>({...g, gap:g.sw-g.sl})).sort((a,b)=>b.gap-a.gap||b.y-a.y);
+  const li = g=>`<li>${g.y} ${g.rn.toLowerCase()}: #${g.sw} ${currentTeamName(g.w)} beat #${g.sl} ${currentTeamName(g.l)}, ${g.ws.toFixed(1)}&ndash;${g.ls.toFixed(1)} <span class="note" style="margin:0">(${g.gap} seed${g.gap===1?'':'s'} apart)</span></li>`;
+  return `<div class="section-title minor" style="margin-top:6px">Seeds faced in the playoffs <span class="sub">click a column to sort</span></div>
+    <div class="card" style="padding:12px 16px"><div class="table-wrap"><table class="table-compact sortable"><thead><tr><th class="num-cell">#</th><th>Team</th><th class="num-cell" data-tip="Average seed of the opponents this team has beaten. Higher means it beat lower-ranked teams.">Avg seed beaten</th><th class="num-cell" data-tip="Average seed of the opponents this team has lost to. Lower means it lost to the top seeds.">Avg seed lost to</th><th class="num-cell" data-tip="Average seed across every playoff opponent, wins and losses.">Avg opponent seed</th><th class="num-cell">Playoff W-L</th></tr></thead><tbody>${t1}</tbody></table></div>
+    <p class="note" style="margin:6px 0 0">Championship bracket only. A 1 is the top seed. Averages with few games behind them swing a lot; most teams have one to four playoff wins.</p></div>
+    <div class="section-title minor" style="margin-top:18px">Playoff step-ups and drops</div>
+    <div class="card" style="padding:12px 16px"><div class="table-wrap"><table class="table-compact sortable"><thead><tr><th>Team</th><th class="num-cell" data-tip="Wins over a better seed.">Step-ups</th><th class="num-cell" data-tip="Losses to a worse seed.">Drops</th><th class="num-cell" data-tip="Step-ups minus drops.">Net</th><th class="num-cell" data-tip="Record against worse seeds.">As favorite</th><th class="num-cell" data-tip="Record against better seeds.">As underdog</th></tr></thead><tbody>${t2}</tbody></table></div>
+    <p class="note" style="margin:6px 0 0">A step-up is a win over a better seed; a drop is a loss to a worse seed. Net is step-ups minus drops, so a positive number means the team has beaten its seeding.</p>
+    <div style="margin-top:10px"><b>Biggest upsets</b> <span class="note" style="margin:0">a step-up for the winner and a drop for the loser</span><ul style="margin:6px 0 0;padding-left:18px;line-height:1.7">${games.slice(0,8).map(li).join('')||'<li>None yet</li>'}</ul></div></div>`;
 }
