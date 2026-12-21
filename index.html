@@ -8903,7 +8903,7 @@ function pointsBySourceData(year){
 }
 // A single stacked bar: parts = [{k,v,c}] in order; labels sit inside segments wide enough to hold them.
 function mixBarHtml(parts, total){
-  return `<div class="mixbar">${parts.filter(x=>x.v>0).map(x=>{ const pc = total ? x.v/total*100 : 0; return `<span style="width:${pc}%;background:${x.c}" title="${x.k}: ${pc.toFixed(0)}%">${pc>=7?Math.round(pc)+'%':''}</span>`; }).join('')}</div>`;
+  return `<div class="mixbar">${parts.filter(x=>x.v>0).map(x=>{ const pc = total ? x.v/total*100 : 0; return `<span style="width:${pc}%;background:${x.c}" title="${x.k}: ${pc.toFixed(0)}%">${pc>=10?Math.round(pc)+'%':''}</span>`; }).join('')}</div>`;
 }
 function mixLegendHtml(items){ return `<div class="mixlegend">${items.map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join('')}</div>`; }
 // Roster construction: where each team's starting points come from by position, against the league.
@@ -23216,6 +23216,39 @@ function applyGlossaryFullTips(root){
   }catch(e){}
 }
 function openDataChecks(){ goToPage('Analytics'); setTimeout(()=>{ if(window.analyticsHubFor) window.analyticsHubFor('jump-reconcile'); }, 120); return false; }
+//@@ src/50-mobile-polish.js
+/* ============ MOBILE POLISH: chart defaults for phones and edge fades on scrolling tables ============ */
+(function(){
+  const phone = ()=>window.matchMedia && matchMedia('(max-width:640px)').matches;
+  // Charts: bottom legends, smaller type, fewer ticks, taps that pick the nearest point.
+  try{
+    if(phone() && typeof Chart!=='undefined'){
+      const d = Chart.defaults;
+      d.font.size = 11;
+      d.plugins.legend.position = 'bottom';
+      Object.assign(d.plugins.legend.labels, {boxWidth:10, boxHeight:10, padding:8});
+      d.interaction = Object.assign(d.interaction||{}, {mode:'nearest', intersect:false});
+      d.elements.point.hitRadius = 14; d.elements.point.radius = Math.min(d.elements.point.radius||3, 3);
+      d.plugins.tooltip.padding = 8; d.plugins.tooltip.caretSize = 6;
+      ['category','linear'].forEach(k=>{ const sc = d.scales && d.scales[k]; if(sc){ sc.ticks = Object.assign(sc.ticks||{}, {maxTicksLimit:7, autoSkip:true, autoSkipPadding:10}); } });
+    }
+  }catch(e){}
+  // Tables that scroll sideways get a fade on the side that has more.
+  function wire(w){
+    if(w.dataset.fade) return; w.dataset.fade = '1';
+    const upd = ()=>{ const max = w.scrollWidth - w.clientWidth; w.classList.toggle('fade-r', max>4 && w.scrollLeft < max-4); w.classList.toggle('fade-l', max>4 && w.scrollLeft > 4); };
+    w.addEventListener('scroll', upd, {passive:true}); w._fadeUpd = upd; upd();
+  }
+  function run(){
+    if(!phone()) return;
+    document.querySelectorAll('#app .table-wrap').forEach(w=>{ wire(w); w._fadeUpd && w._fadeUpd(); });
+  }
+  let q = false;
+  const app = document.getElementById('app');
+  if(app && window.MutationObserver) new MutationObserver(()=>{ if(!q){ q = true; setTimeout(()=>{ q = false; run(); }, 200); } }).observe(app,{childList:true,subtree:true});
+  window.addEventListener('resize', ()=>setTimeout(run,100));
+  window.addEventListener('load', ()=>setTimeout(run,400));
+})();
 <!--@@ src/80-theme.html -->
 </script>
 <style id="site-theme">
@@ -23802,6 +23835,88 @@ function openDataChecks(){ goToPage('Analytics'); setTimeout(()=>{ if(window.ana
 :root:root table td{padding-top:4px;padding-bottom:4px}
 :root:root .table-wrap{margin-bottom:2px}
 :root:root .pair-row{gap:0 20px}
+</style>
+<!--@@ src/81-mobile.html -->
+<style id="mobile-polish">
+/* Phone layer: loads after the theme so it wins. Everything here is inside the 640px query; desktop is untouched. */
+@media (max-width:640px){
+  html{-webkit-tap-highlight-color:transparent}
+  button,a,select,.toggle-btn,.filter-chip,.m-chip{touch-action:manipulation}
+
+  /* less chrome above the content */
+  .holiday-strip{display:none !important}
+  .holiday-ribbon{padding:3px 0 !important;font-size:9.5px !important;letter-spacing:.16em !important}
+  .mode-ribbon{padding:6px 12px !important;font-size:10.5px !important;letter-spacing:.07em !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;border-bottom-width:2px !important}
+  .mode-ribbon u{display:none !important}
+  .topbar{padding:8px 12px !important;gap:10px !important}
+  #brandText{font-size:15px}
+  .search-wrap input{padding:9px 12px;font-size:16px}
+  header.top{border-bottom-width:2px}
+
+  /* page frame and type */
+  .wrap{padding:0 14px !important}
+  main.wrap{padding-top:6px}
+  .section-title{font-size:18px;margin-bottom:12px;padding-bottom:6px}
+  .section-title .sub{font-size:12px}
+  .card{padding:12px !important}
+  .grid{gap:12px}
+  p.note{font-size:13px;line-height:1.5}
+
+  /* controls: 16px inputs stop the iOS zoom, 40px targets */
+  select,input[type=text],input[type=number],input[type=search]{font-size:16px !important;min-height:40px}
+  .toggle-btn,.filter-chip,.cols-toggle{min-height:38px;padding-top:7px;padding-bottom:7px}
+  .chart-toolbar{padding:8px 10px;margin-bottom:10px;-webkit-overflow-scrolling:touch}
+  .m-chips{padding:8px 12px 6px;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent)}
+  .m-chip{padding:9px 15px}
+
+  /* tables: denser type, scrolling tables fade at the edge that has more */
+  .table-wrap{margin-left:-2px;margin-right:-2px;border-radius:8px}
+  .table-wrap.fade-r{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 26px),transparent)}
+  .table-wrap.fade-l{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 26px),transparent)}
+  .table-wrap.fade-l.fade-r{-webkit-mask-image:linear-gradient(to right,transparent,#000 26px,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(to right,transparent,#000 26px,#000 calc(100% - 26px),transparent)}
+  table{font-size:12.5px}
+  table th,table td{padding:7px 8px}
+  table th{font-size:10.5px;letter-spacing:.03em}
+  .division-table td.team-name,.division-table th.team-col{max-width:38vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .division-table th,.division-table td{padding:6px 5px;font-size:11.5px}
+
+  /* stacked cards: two columns so a row takes half the height */
+  table.m-stack tr{display:grid !important;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:2px 14px;padding:9px 12px;margin-bottom:8px;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.07)}
+  table.m-stack td{display:block !important;text-align:left !important;padding:2px 0 !important;min-width:0;overflow-wrap:anywhere}
+  table.m-stack td::before{display:block !important;max-width:none !important;margin-bottom:1px;font-size:.66rem}
+  table.m-stack td:first-child{grid-column:1 / -1;font-size:14px;padding-bottom:6px !important;margin-bottom:4px}
+  table.m-stack td:first-child::before{display:none !important}
+
+  /* record book and other label/value tables */
+  .record-group .card{overflow-x:auto}
+  .record-group table,.record-group tbody,.record-group tr,.record-group td{display:block;width:100%}
+  .record-group tr{padding:8px 2px;border-bottom:1px solid var(--line)}
+  .record-group td{padding:1px 0 !important;white-space:normal !important}
+  .record-group td:first-child{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);padding-right:0 !important}
+
+  /* points-mix style bars: room for names, no clipped percentages */
+  .mixrow{grid-template-columns:104px 1fr 40px !important;gap:6px;font-size:12px}
+  .mixname{white-space:normal !important;line-height:1.15;overflow:visible !important;text-overflow:clip !important}
+  .mixbar{height:24px}
+  .mixbar span{font-size:10.5px}
+
+  /* charts */
+  .chart-wrap{height:270px;padding:6px 6px;border-radius:10px}
+  .chart-wrap canvas{max-width:100%}
+
+  /* analytics hub */
+  .ah-bar{padding:10px 12px}
+  .ah-bar .ah-subs{gap:6px;padding-top:8px}
+  .ah-bar .ah-subs .filter-chip.chip-sm{padding:9px 13px;font-size:13px;border-width:1.5px}
+  .ah-bar .ah-more{position:static}
+  .ah-bar .ah-more-menu{left:12px;right:12px;min-width:0;max-height:55vh;overflow-y:auto}
+  .ah-tile{padding:14px}
+
+  /* bottom bar: respect the home indicator */
+  body{padding-bottom:calc(62px + env(safe-area-inset-bottom,0px)) !important}
+  .mobile-tabbar{padding-bottom:env(safe-area-inset-bottom,0px)}
+  #backToTop{width:38px;height:38px;bottom:calc(72px + env(safe-area-inset-bottom,0px)) !important;opacity:.9}
+}
 </style>
 <!--@@ src/90-tail.html -->
 <script>

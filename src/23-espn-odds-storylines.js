@@ -77,7 +77,7 @@ function pointsBySourceData(year){
 }
 // A single stacked bar: parts = [{k,v,c}] in order; labels sit inside segments wide enough to hold them.
 function mixBarHtml(parts, total){
-  return `<div class="mixbar">${parts.filter(x=>x.v>0).map(x=>{ const pc = total ? x.v/total*100 : 0; return `<span style="width:${pc}%;background:${x.c}" title="${x.k}: ${pc.toFixed(0)}%">${pc>=7?Math.round(pc)+'%':''}</span>`; }).join('')}</div>`;
+  return `<div class="mixbar">${parts.filter(x=>x.v>0).map(x=>{ const pc = total ? x.v/total*100 : 0; return `<span style="width:${pc}%;background:${x.c}" title="${x.k}: ${pc.toFixed(0)}%">${pc>=10?Math.round(pc)+'%':''}</span>`; }).join('')}</div>`;
 }
 function mixLegendHtml(items){ return `<div class="mixlegend">${items.map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join('')}</div>`; }
 // Roster construction: where each team's starting points come from by position, against the league.
