@@ -1008,10 +1008,9 @@ const FEATURE_INDEX = [
   {label:"Market Inefficiency", page:"Analytics", keywords:["reach","value picks","adp","overpaid","waiver timing","draft rounds"]},
   {label:"Roster Construction", page:"Analytics", keywords:["roster construction","rb heavy","qb heavy","zero rb","balanced","position share"]},
   {label:"Owner Personality Profiles", page:"Analytics", keywords:["owner profile","personality","trade appetite","bench regret","boom bust"]},
-  {label:"Season Replay", page:"Analytics", keywords:["replay","what if","undo trade","undo waiver","reverse game"]},
   {label:"Source Reconciliation", page:"Analytics", keywords:["reconciliation","nflverse","espn","scoring check","data accuracy"]},
   {label:"Parity and Competitive Balance", page:"Analytics", keywords:["parity","noll scully","competitive balance","luck vs skill"]},
-  {label:"Close Games", page:"Analytics", keywords:["close games","one score","clutch"]},
+  {label:"Close-Game Record", page:"History", subTab:"Records & Awards", keywords:["close games","one score","clutch"]},
   {label:"Draft Strategy Styles", page:"Analytics", keywords:["draft styles","early qb","zero rb","draft strategy"]},
   {label:"Draft Room", page:"Transactions", subTab:"Draft Room", keywords:["draft room","mock draft","draft prep","cheat sheet"]},
   {label:"Season Calendar", page:"Home", keywords:["calendar","deadlines","lineup lock","schedule dates"]},
@@ -1024,7 +1023,10 @@ const FEATURE_INDEX = [
   {label:"Waiver Timing", page:"Transactions", subTab:"Waivers", keywords:["waiver timing","best week to add","pickup timing","early adds"]},
   {label:"Dynasty Tracker", page:"History", keywords:["dynasty","playoff streak","title drought"]},
   {label:"Waiver Value", page:"Transactions", subTab:"Waivers", keywords:["waiver value","best pickups","waiver skill"]},
-  {label:"Worst Beats & Best Steals", page:"Analytics", keywords:["worst beat","best steal","unlucky loss"]},
+  {label:"Worst Beats & Best Steals", page:"History", subTab:"Records & Awards", keywords:["worst beat","best steal","unlucky loss"]},
+  {label:"Top 20 Scoring Games", page:"History", subTab:"Records & Awards", keywords:["highest scoring games","top scores","best games ever"]},
+  {label:"Turning-Point Games", page:"History", subTab:"Records & Awards", keywords:["turning point","playoff odds swing","biggest swing"]},
+  {label:"Milestones & Records at Risk", page:"History", subTab:"Records & Awards", keywords:["milestone","50th win","10,000 points","records at risk"]},
   {label:"Player Hall of Fame", page:"Hall of Fame", keywords:["hall of fame","hof","inducted","ballot"]},
   {label:"Season Awards", page:"History", subTab:"Season Awards", keywords:["awards","player of the year","all-league"]},
   {label:"Trades", page:"Transactions", keywords:["trade","trades","trade partner map"]},
@@ -1047,7 +1049,6 @@ const FEATURE_INDEX = [
   {label:"Team Scoring Range (Boom/Bust)", page:"Analytics", keywords:["boom","bust","range","variance","consistency"]},
   {label:"Points For vs. Points Against", page:"Analytics", keywords:["pf","pa","quadrant","scatter"]},
   {label:"Strength of Schedule", page:"History", keywords:["sos","schedule difficulty"]},
-  {label:"Playoff Odds by Start", page:"Analytics", keywords:["playoff odds","started 1-0","started 0-1","win loss record","historical odds"]},
   {label:"Standings by Week", page:"Analytics", keywords:["weekly rank","rank over time"]},
   {label:"Team Profile Radar", page:"Analytics", keywords:["radar","win%","luck","sos","playoff wins"]},
   {label:"Draft Position, Skill & Final Standing", page:"Analytics", keywords:["draft position","draft slot","scatter","draft skill"]},
@@ -1276,7 +1277,7 @@ function renderMobileChips(){
       html = items.map(([pg,l])=>`<button type="button" class="m-chip${pg===currentPage?' on':''}" data-mpage="${pg}">${l}</button>`).join('');
     } else if(currentPage==='Analytics' && typeof AH_FEATURES!=="undefined"){
       const open = window.AH && window.AH.open;
-      html = `<button type="button" class="m-chip${!open?' on':''}" data-mah="">All</button>` + AH_FEATURES.filter(f=>!['lab','finder'].includes(f.key)).map(f=>`<button type="button" class="m-chip${open===f.key?' on':''}" data-mah="${f.key}">${f.title}</button>`).join('');
+      html = `<button type="button" class="m-chip${!open?' on':''}" data-mah="">All</button>` + AH_FEATURES.filter(f=>!['lab','finder','reconcile'].includes(f.key)).map(f=>`<button type="button" class="m-chip${open===f.key?' on':''}" data-mah="${f.key}">${f.title}</button>`).join('');
     }
   }
   el.innerHTML = html; el.style.display = html ? 'flex' : 'none';
@@ -1392,7 +1393,6 @@ const AH_FEATURES = [
   {key:'scoring', icon:'standings',title:'Scoring & Luck',    blurb:'Where the points came from and how much was luck: expected wins, margins, primetime games, weekly highs and lows, and points left on the bench.', years:true,  secs:[['jump-scoringluck','Scoring & Luck']]},
   {key:'luck',    icon:'target',   title:'Luck',              blurb:'Who has been robbed and who has been gifted: career totals, the best and worst single seasons, and a running total week by week. Negative means bad luck.', years:false, secs:[['jump-luck','Luck']]},
   {key:'strength', icon:'timeline', title:'All-Time Strength', blurb:'One Elo line per owner across every week of every season: who built a dynasty, who collapsed, and when the gap opened.', years:false, secs:[['jump-strength','All-Time Strength']]},
-  {key:'milestones', icon:'target', title:'Milestones & Records at Risk', blurb:'Round-number career marks owners are about to hit (wins, games, points) and the league records this season is chasing.', years:false, secs:[['jump-milestones','Milestones & Records at Risk']]},
   {key:'agecurve', icon:'chart', title:'Age Curves', blurb:'PPR points per game by age for QB, RB, WR and TE: where each position peaks and when production falls off.', years:false, secs:[['jump-agecurve','Age Curves']]},
   {key:'stacks', icon:'standings', title:'Team Stacks', blurb:'How often each team started two or more players from the same NFL team, and whether stacked starters outscored the rest.', years:false, secs:[['jump-stacks','Team Stacks']]},
   {key:'missed', icon:'target', title:'Games Missed Cost', blurb:'Starters who never took the field and the points that cost, by team and by player.', years:false, secs:[['jump-missed','Games Missed Cost']]},
@@ -1405,13 +1405,10 @@ const AH_FEATURES = [
   {key:'draft',   icon:'draft',    title:'Draft Value',       blurb:'How well the league drafts: best and worst picks, draft skill by team, draft slot history, and a report for every team.', years:false,
      secs:[['jump-pickrank','Best & Worst All Time'],['jump-curve','Value Curve'],['jump-skill','Draft Skill'],['jump-slots','Draft Slots'],['jump-hitrate','Hit Rate by Round'],['jump-phase','By Phase'],['jump-position','By Position'],['jump-adpvalue','ADP vs Finish'],['jump-draftgrade','Draft Grade vs Finish'],['jump-bestworst','Best & Worst Picks'],['jump-teamreports','Team Reports']]},
   {key:'injury',  icon:'bench',    title:'Injury Impact',     blurb:'The points each team lost to missed games, and which teams were hurt most by injuries.',                                                 years:false, secs:[['jump-injury','Injury Impact']]},
-  {key:'odds',    icon:'odds',     title:'Playoff Odds by Start', blurb:'Enter a record after any number of weeks, like 1-0 or 0-2, and see how often teams that started that way made the playoffs.',               years:false, secs:[['jump-oddscalc','Playoff Odds by Start']]},
   {key:'whatif',  icon:'trade',    title:'Schedule What-If',  blurb:'Replay a season on any other team\'s schedule and see which records came from the schedule and which from the team.', years:false, secs:[['jump-whatif','Schedule What-If']]},
+  {key:'pickvalue', icon:'draft', title:'Pick Value Curve', blurb:'Expected points per game at every overall pick, fitted per position, with a calculator for pick-for-pick and pick-for-player trades.', years:false, secs:[['jump-pickvalue','Pick Value Curve']]},
   {key:'slotcurve', icon:'draft',  title:'Draft Position Curve', blurb:'Where each draft slot finished: every team-season as a dot, the average by slot, and how strongly slot predicts the standings.', years:false, secs:[['jump-slotcurve','Draft Position Curve']]},
-  {key:'luckgames', icon:'target', title:'Worst Beats & Best Steals', blurb:'The highest scores that still lost and the lowest scores that still won, with where each score ranked that week.', years:false, secs:[['jump-luckgames','Worst Beats & Best Steals']]},
   {key:'pfinder', icon:'target', title:'Player Finder', blurb:'Search any player and total his points over any stretch of weeks, by season, position or team.', years:false, secs:[['jump-playerfinder','Player Finder']]},
-  {key:'close',   icon:'target',   title:'Close-Game Record', blurb:'Who wins the tight ones: each owner\'s record in games decided by a few points, set against the rest of the schedule, season by season.', years:false, secs:[['jump-closegames','Close-Game Record']]},
-  {key:'turning', icon:'timeline', title:'Turning-Point Games', blurb:'The games that moved a team\'s playoff odds the most in each season, with the odds before and after for both sides.', years:false, secs:[['jump-turning','Turning-Point Games']]},
   {key:'dstyle',  icon:'draft',    title:'Draft Styles & Forecast', blurb:'Each draft labeled by strategy (early QB, Zero RB, RB heavy and so on) with its results, plus how well the draft-day forecast predicted the standings.', years:false, secs:[['jump-draftstyles','Draft Strategy Styles'],['jump-draftforecast','Draft-Day Forecast']]},
   {key:'csearch', icon:'target',   title:'Conditional Search', blurb:'Build conditions on team-seasons (points per game, finish, playoffs, grade) or player-seasons (position, points, starts, age) and list everything that matches.', years:false, secs:[['jump-condsearch','Conditional Search']]},
   {key:'plus', icon:'standings', title:'PF+ and PA+', blurb:'Points for and against indexed to the league average, 100 being average, for every team and season.', years:false, secs:[['jump-plusstats','PF+ and PA+']]},
@@ -1419,7 +1416,6 @@ const AH_FEATURES = [
   {key:'market', icon:'target', title:'Market Inefficiency', blurb:'Where the league overpays or gets a bargain: early reaches, positions, rounds and the best weeks to pick up players.', years:false, secs:[['jump-market','Market Inefficiency']]},
   {key:'construction', icon:'target', title:'Roster Construction', blurb:'Which position mixes (QB heavy, RB heavy, balanced and so on) have actually won in this league.', years:false, secs:[['jump-construction','Roster Construction']]},
   {key:'owners', icon:'target', title:'Owner Personality Profiles', blurb:'How each owner drafts, shops the wire, trades and sets a lineup, with a one-line read on each.', years:false, secs:[['jump-owners','Owner Profiles']]},
-  {key:'replay', icon:'timeline', title:'Season Replay', blurb:'Reverse a game, undo a waiver pickup or a trade, and see how the standings and playoff field change.', years:false, secs:[['jump-replay','Season Replay']]},
   {key:'reconcile', icon:'target', title:'Source Reconciliation', blurb:'Does the league scoring agree with the public NFL stats? Every player-week and every defense, checked.', years:false, secs:[['jump-reconcile','Source Reconciliation']]},
   {key:'halves',  icon:'timeline', title:'First Half vs Second Half', blurb:'Which owners surge after the midpoint and which fade, by win percentage and points per game across every season.', years:false, secs:[['jump-halves','First Half vs Second Half']]},
   {key:'war',     icon:'power',    title:'WAR',               blurb:'Wins above replacement for every starter and every roster, on a baseball-style scale, with team totals built up week by week.', years:false, secs:[['jump-war','Player WAR'],['jump-warteam','Team WAR']]},
@@ -1481,6 +1477,7 @@ const AH_SUB_ABOUT = {
   'jump-draftgrade':"Ranks each team's draft by the average Jump of its picks and sets it against the regular-season finish, with a rank correlation for each season.",
   'jump-adpvalue':"Each pick set against FantasyPros ADP and the season that followed. Jump is the player's position rank in ADP minus his position rank in total points, so a positive number means he beat the room's expectation.",
   'jump-pickrank':"The best and worst individual picks ever made, ranked by how far a player's position rank jumped, plus points above replacement. Quarterbacks are discounted because they score more than other positions.",
+  'jump-pickvalue':"Fits points per game against the logarithm of the overall pick for every scored pick, for all positions and for QB, RB, WR and TE separately. The calculator compares any two slots or finds the slot equal to a given points-per-game average.",
   'jump-curve':"The league-wide value curve: average value by pick number, which shows how fast value falls off between early and late picks.",
   'jump-skill':"Draft skill by team: value gained compared with where the team picked, so a good pick from a bad slot counts for more.",
   'jump-slots':"Draft Slot History: for every first-round slot, who held it each year, the pick they made, and where that team finished. The right-hand column averages the finish of everyone who held the slot.",
@@ -1550,7 +1547,12 @@ function analyticsHubInit(app){
     const subId = (sub && f.secs.some(x=>x[0]===sub)) ? sub : f.secs[0][0];
     window.AH.sub = subId;
     bar.innerHTML = `<button type="button" class="filter-chip chip-sm ah-back">&larr; All features</button><span class="ah-bt">${f.title}</span>`
-      + (f.secs.length>1 ? `<div class="chip-row ah-subs">${f.secs.map(x=>`<span class="filter-chip chip-sm${x[0]===subId?' active':''}" data-sub="${x[0]}">${x[1]}</span>`).join('')}</div>` : '');
+      + (f.secs.length>1 ? (()=>{
+          const chip = x=>`<span class="filter-chip chip-sm${x[0]===subId?' active':''}" data-sub="${x[0]}">${x[1]}</span>`;
+          if(f.secs.length<=5) return `<div class="chip-row ah-subs">${f.secs.map(chip).join('')}</div>`;
+          const shown = f.secs.slice(0,4), rest = f.secs.slice(4), inRest = rest.find(x=>x[0]===subId);
+          return `<div class="chip-row ah-subs">${shown.map(chip).join('')}<span class="ah-more"><span class="filter-chip chip-sm ah-more-btn${inRest?' active':''}" role="button" aria-haspopup="true" aria-expanded="false">${inRest?inRest[1]:'More'} (${rest.length}) &#9662;</span><span class="ah-more-menu" hidden>${rest.map(chip).join('')}</span></span></div>`;
+        })() : '');
     f.secs.forEach(x=>{ const w = wraps[x[0]]; if(w) w.hidden = (x[0]!==subId); });
     { const ab = AH_ABOUT[f.key], sa = f.secs.length>1 ? AH_SUB_ABOUT[subId] : null;
       aboutEl.innerHTML = (ab ? `<details class="ah-howto" open><summary>How to read this</summary><p>${ab.text}</p>${sa&&f.secs.length>1?`<p class="ah-subnote"><b>${(f.secs.find(x=>x[0]===subId)||[,''])[1]}:</b> ${sa}</p>`:''}</details>` : (sa ? `<p class="ah-subnote"><b>${(f.secs.find(x=>x[0]===subId)||[,''])[1]}:</b> ${sa}</p>` : ''));
@@ -1560,14 +1562,18 @@ function analyticsHubInit(app){
       const body = t.nextElementSibling;
       if(body && body.classList.contains('sec-body')){ body.hidden = false; t.classList.add('sec-open'); }
     }
+    try{ if(window.visitCount) window.visitCount('/analytics/'+f.key+'/'+subId); }catch(e){}
     try{ if(window.modelOnShow) window.modelOnShow(subId); }catch(e){ console.error(e); }
     setTimeout(()=>{ try{ Object.values(_chartInstances).forEach(c=>c && c.resize && c.resize()); }catch(e){} window.dispatchEvent(new Event('resize')); }, 30);
   }
   hub.addEventListener('click', e=>{ const b = e.target.closest('.ah-tile'); if(b){ show(b.dataset.ah); window.scrollTo(0,0); } });
   bar.addEventListener('click', e=>{
     if(e.target.closest('.ah-back')){ show(null); window.scrollTo(0,0); return; }
+    const mb = e.target.closest('.ah-more-btn');
+    if(mb){ const m = mb.parentNode.querySelector('.ah-more-menu'); if(m){ m.hidden = !m.hidden; mb.setAttribute('aria-expanded', String(!m.hidden)); } return; }
     const c = e.target.closest('[data-sub]'); if(c) show(window.AH.open, c.dataset.sub);
   });
+  document.addEventListener('click', e=>{ if(e.target.closest && e.target.closest('.ah-more')) return; document.querySelectorAll('.ah-more-menu').forEach(m=>{ m.hidden = true; }); });
   function fitAhHub(){ const h = document.querySelector('.ah-hub'); if(h) h.style.height = ''; }   // grouped hub takes its natural height
   window.addEventListener('resize', fitAhHub);
   window.analyticsHubShow = show;
@@ -1606,7 +1612,7 @@ function analyticsHubInit(app){
 }
 function polishPage(app){
   app.classList.toggle('wrap-wide', currentPage==='Current Season');
-  collapseSections(app); if(currentPage==='Analytics') analyticsHubInit(app); mobilizeTables(app); collapseWideTables(app); renderMobileChips(); animateNumbers(app); updateJumpNavOffset(); updateJumpNavSpy();
+  collapseSections(app); if(currentPage==='Analytics') analyticsHubInit(app); if(typeof applyGlossaryFullTips==='function') applyGlossaryFullTips(app); mobilizeTables(app); collapseWideTables(app); renderMobileChips(); animateNumbers(app); updateJumpNavOffset(); updateJumpNavSpy();
 }
 (function(){
   let ticking=false;

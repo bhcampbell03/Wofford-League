@@ -343,7 +343,6 @@ function renderSiteMapContent(){
       {id:'jump-injury', label:'Injury Impact'},
       {id:'jump-bestworst', label:'Best/Worst'},
       {id:'jump-teamreports', label:'Team Reports'},
-      {id:'jump-oddscalc', label:'Playoff Odds by Start'},
       {id:'jump-whatif', label:'Schedule What-If'},
       {id:'jump-war', label:'Player WAR'},
       {id:'jump-warteam', label:'Team WAR'}

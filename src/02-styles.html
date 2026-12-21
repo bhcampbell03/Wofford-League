@@ -548,6 +548,10 @@
   .ah-bar .ah-subs .filter-chip.chip-sm{padding:10px 20px;font-size:14px;font-weight:800;letter-spacing:.01em;border:2px solid var(--gold-deep);border-radius:8px;background:var(--panel,#fff);color:var(--ink,inherit);box-shadow:0 1px 3px rgba(0,0,0,.12);cursor:pointer}
   .ah-bar .ah-subs .filter-chip.chip-sm:hover{background:rgba(184,137,43,.14);transform:translateY(-1px)}
   .ah-bar .ah-subs .filter-chip.chip-sm.active{background:var(--gold-deep);color:#fff;box-shadow:0 3px 8px rgba(0,0,0,.25)}
+  .ah-bar .ah-more{position:relative;display:inline-block}
+  .ah-bar .ah-more-menu{position:absolute;left:0;top:calc(100% + 6px);z-index:40;display:flex;flex-direction:column;gap:6px;min-width:220px;padding:10px;background:var(--panel,#fff);border:2px solid var(--gold-deep);border-radius:8px;box-shadow:0 8px 20px rgba(0,0,0,.22)}
+  .ah-bar .ah-more-menu[hidden]{display:none}
+  .ah-bar .ah-more-menu .filter-chip.chip-sm{white-space:nowrap}
   .ah-off{display:none !important}
   .ah-sec[hidden],.ah-hub[hidden],.ah-bar[hidden]{display:none !important}
   .jump-nav.ah-nav a:not([href^="#stack-"]){display:none}

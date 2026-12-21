@@ -10,7 +10,6 @@
     <div class="topbar-spacer"></div>
     <button type="button" class="m-menu" id="mobileMenuBtn" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/></svg></button>
     <a class="top-link" id="hofLink" href="#/hall-of-fame" onclick="currentPage='Hall of Fame';renderNav();renderPage();window.scrollTo(0,0);return false;">Hall of Fame</a>
-    <a class="top-link" id="glossaryLink" href="#/glossary" onclick="currentPage='Glossary';renderNav();renderPage();window.scrollTo(0,0);return false;">Glossary</a>
     <a class="top-link" id="bylawsLink" href="#/bylaws" onclick="currentPage='Bylaws';renderNav();renderPage();window.scrollTo(0,0);return false;">Bylaws</a>
     <div class="search-wrap">
       <input type="text" id="teamSearch" placeholder="Search the site" autocomplete="off">
@@ -27,6 +26,6 @@
 <nav class="mobile-tabbar" id="mobileTabbar"></nav>
 <div class="mobile-more-sheet" id="mobileMoreSheet"></div>
 
-<footer>Wofford League &middot; est. 2022 <span id="footerUpdated" class="footer-updated"></span> &middot; <a href="#" id="shareLink" onclick="return shareThisPage(event)">Copy share link</a></footer>
+<footer>Wofford League &middot; est. 2022 <span id="footerUpdated" class="footer-updated"></span> &middot; <a href="#" id="shareLink" onclick="return shareThisPage(event)">Copy share link</a> &middot; <a href="#/glossary" id="glossaryLink" onclick="currentPage='Glossary';renderNav();renderPage();window.scrollTo(0,0);return false;">Glossary</a> &middot; <a href="#" id="dataChecksLink" onclick="return openDataChecks()">Data checks</a></footer>
 
 <script>

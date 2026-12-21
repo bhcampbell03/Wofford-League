@@ -16,7 +16,8 @@ function pageBylaws(){
 }
 
 /* ============ SEASON AWARDS, HALL OF FAME, ACHIEVEMENTS ============ */
-let _awardsYear = null, _hofView = "awards";
+let _awardsYear = null, _hofView = "awards", _hofShow = "active";
+function hofSetShow(k){ _hofShow = k; window._hofTouched = true; renderPage(); }
 const HOF_CFG = {classSize:3, waitYears:3, minScore:85, minSeasons:5, starterSeasonMinStarts:6, posFactor:{K:0.75}, weights:{points:.35, war:.15, titles:.2, longevity:.2, playoffs:.1}};
 function awardsYears(){ return [...new Set([...Object.keys(SEASONS), ...Object.keys(MATCHUPS)].map(Number))].sort((a,b)=>b-a); }
 const nmOwner = id=>{ try{ return currentTeamName(id); }catch(e){ return id; } };
@@ -241,27 +242,32 @@ function pageHallOfFame(){
   const inducted = new Set(H.classes.flatMap(c=>c.players)), onBallot = new Set(H.ballot);
   const status = p=> inducted.has(p) ? `<b>Class of ${p.classYear}</b>` : onBallot.has(p) ? 'On the ballot' : `Eligible ${p.eligibleYear}`;
   const row = (p,i,w)=>`<tr><td class="num-cell">${i!=null?i+1:""}</td><td>${nm(p)}${p.active?' <span class="note">active</span>':''}</td><td class="num-cell">${p.firstYear===p.lastYear?p.firstYear:p.firstYear+"&ndash;"+String(p.lastYear).slice(-2)}</td>
-    <td class="num-cell">${p.age!=null?p.age:'&mdash;'}</td><td class="num-cell"><b>${p.score.toFixed(0)}</b></td><td class="num-cell">${p.starts}</td><td class="num-cell">${p.pts.toFixed(0)}</td><td class="num-cell">${p.starts?(p.pts/p.starts).toFixed(1):'&mdash;'}</td>
-    <td class="num-cell" style="line-height:1.3">${p.seasons[p.peakYear].pts.toFixed(0)} pts<br><span class="note" style="margin:0">${p.peakYear}${(()=>{ const r = hofSeasonRank(H,p,p.peakYear); return r?` &middot; #${r} ${p.pos}`:''; })()}</span></td><td class="num-cell">${p.bestWeek.toFixed(1)}</td><td class="num-cell">${p.titles||'&mdash;'}</td><td class="num-cell">${p.playoffApps||'&mdash;'}</td>
-    <td style="font-size:13px;min-width:150px">${hofAwardText(p)}</td>${w?`<td class="num-cell">${w.earliest}</td>`:`<td>${status(p)}</td>`}</tr>`;
+    <td class="num-cell">${p.age!=null?p.age:'&mdash;'}</td><td class="num-cell"><b>${p.score.toFixed(0)}</b></td><td class="num-cell">${p.starterSeasons}</td><td class="num-cell">${p.pts.toFixed(0)}</td><td class="num-cell">${p.war.toFixed(1)}</td>
+    <td class="num-cell">${p.titles||'&mdash;'}</td><td class="num-cell">${p.playoffApps||'&mdash;'}</td>
+    <td style="font-size:13px;min-width:150px">${hofAwardText(p)}</td><td style="font-size:13px">${w?`${w.status}<br><span class="note" style="margin:0">Earliest class ${w.earliest}</span>`:status(p)}</td></tr>`;
   const sh = (k,label,cls,tip)=>`<th class="${cls||""} sortable${_hofSort.key===k?" sorted":""}"${tip?` data-tip="${tip}"`:""} onclick="hofSort('${k}')">${label}${_hofSort.key===k?(_hofSort.dir<0?" &#9660;":" &#9650;"):""}</th>`;
-  const head = w=>`<thead><tr><th class="num-cell">#</th>${sh("name","Player","")}${sh("lastYear","Seasons","num-cell","Sorts by last season played.")}
-    ${sh("age","Age","num-cell","Age today, from public NFL birth dates.")}${sh("score","Hall<br>score","num-cell","The Hall score: points 35%, titles 20%, starter seasons 20%, WAR 15% and playoff appearances 10%, each against his position. 85 and 5 starter seasons are needed.")}${sh("starts","Starts","num-cell")}
+  const head = ()=>`<thead><tr><th class="num-cell">#</th>${sh("name","Player","")}${sh("lastYear","Seasons","num-cell","Sorts by last season played.")}
+    ${sh("age","Age","num-cell","Age today, from public NFL birth dates.")}${sh("score","Hall<br>score","num-cell","The Hall score: points 35%, titles 20%, starter seasons 20%, WAR 15% and playoff appearances 10%, each against his position. 85 and 5 starter seasons are needed.")}${sh("starterSeasons","Starter<br>seasons","num-cell","Seasons with enough starts to count. Five are needed.")}
     ${sh("pts","Points","num-cell","Total points scored while in a winners-bracket or regular-season starting lineup for a league owner.")}
-    ${sh("ppg","Pts per<br>start","num-cell","Points divided by starts.")}${sh("peakWar","Best<br>season","num-cell","The season with his highest WAR, with his points that year and where that season ranks among every season at his position in league history.")}
-    ${sh("bestWeek","Best<br>week","num-cell","Highest single-week score as a starter.")}
-    ${sh("titles","Titles","num-cell","Seasons in which an owner who started him in the winners bracket won the championship.")}${sh("playoffApps","Playoff<br>apps","num-cell","Seasons in which an owner who started him made the playoff bracket.")}<th>Awards</th>${w?`<th class="num-cell">Earliest</th>`:'<th>Status</th>'}</tr></thead>`;
+    ${sh("war","WAR","num-cell","Wins above replacement over his starts for league owners.")}
+    ${sh("titles","Titles","num-cell","Seasons in which an owner who started him in the winners bracket won the championship.")}${sh("playoffApps","Playoff<br>apps","num-cell","Seasons in which an owner who started him made the playoff bracket.")}<th>Awards</th><th>Status</th></tr></thead>`;
   const sortArr = arr=>{ const k = _hofSort.key; if(!k) return arr; const d = _hofSort.dir; return arr.slice().sort((a,b)=> typeof a[k]==="string" ? d*a[k].localeCompare(b[k]) : d*((a[k]||0)-(b[k]||0))); };
-  const table = (arr,numbered)=>`<div class="table-wrap no-collapse"><table class="table-compact hof-table">${head(false)}<tbody>${sortArr(arr).map((p,i)=>row(p,numbered?i:null)).join("")}</tbody></table></div>`;
-  const watchTable = rows=>{ const byP = new Map(rows.map(r=>[r.p,r])); rows.forEach(r=>{ r.p.pace = r.pace; r.p.left = r.left==null?-1:r.left; });
+  const table = (arr,numbered)=>`<div class="table-wrap no-collapse"><table class="table-compact hof-table">${head()}<tbody>${sortArr(arr).map((p,i)=>row(p,numbered?i:null)).join("")}</tbody></table></div>`;
+  const watchTable = rows=>{ const byP = new Map(rows.map(r=>[r.p,r]));
     const arr = _hofSort.key ? sortArr(rows.map(r=>r.p)) : rows.map(r=>r.p);
-    return `<div class="table-wrap no-collapse"><table class="table-compact hof-table">${head(true)}<tbody>${arr.map((p,i)=>row(p,i,byP.get(p))).join("")}</tbody></table></div>`; };
-  const tabs = [["awards","Player Awards"],["hall","Hall"],["watch","Hall Watch"]];
-  const body = _hofView==="awards" ? `<div id="paWrap">${playerAwardsHtml()}</div>${(setTimeout(paAfterRender,0),'')}`
-    : _hofView==="watch"
-    ? `<p class="note" style="max-width:820px;margin-bottom:8px">Active players, those inside the ${cfg.waitYears}-year wait and qualified players waiting for a class, ranked by how close they are to the two bars: a Hall score of ${cfg.minScore} and ${cfg.minSeasons} seasons as a starter. Earliest is the first class he could be in.</p>
-      ${watchTable(hofWatchRows(H).filter(r=>!_hofPos||r.p.pos===_hofPos).slice(0,25))}`
-    : `<p class="note" style="max-width:820px;margin-bottom:8px">${H.classes.length?`Inducted players, newest class first. Each class is the top ${cfg.classSize} on the ballot once a player has ${cfg.minSeasons}+ seasons as a starter, a Hall score of ${cfg.minScore}+ and a ${cfg.waitYears}-year wait after his last season.`:`No one has been elected yet. A player needs ${cfg.minSeasons}+ seasons as a starter and a Hall score of ${cfg.minScore}+, then a ${cfg.waitYears}-year wait after his last season. Candidates and their progress are on Hall Watch.`}</p>${H.classes.length ? table(H.classes.slice().reverse().flatMap(c=>c.players).filter(p=>!_hofPos||p.pos===_hofPos),true) : `<div class="table-wrap no-collapse"><table class="table-compact hof-table">${head(false)}<tbody><tr><td colspan="14" style="text-align:center;padding:22px;color:var(--soft)">No one has been elected yet.</td></tr></tbody></table></div>`}`;
+    return `<div class="table-wrap no-collapse"><table class="table-compact hof-table">${head()}<tbody>${arr.map((p,i)=>row(p,i,byP.get(p))).join("")}</tbody></table></div>`; };
+  const tabs = [["awards","Player Awards"],["hall","Hall"]];
+  if(_hofView==='watch') _hofView = 'hall';
+  const shows = [["active","Candidates"],["inducted","Inducted"],["all","All players"]];
+  const showBar = `<div class="chart-toolbar" style="margin-bottom:12px;align-items:center;gap:6px"><span class="note" style="margin:0">Show</span>${shows.map(([k,l])=>`<button type="button" class="toggle-btn${_hofShow===k?' active':''}" onclick="hofSetShow('${k}')">${l}</button>`).join('')}</div>`;
+  const posOk = p=>!_hofPos || p.pos===_hofPos;
+  const hallBody = _hofShow==='inducted'
+    ? `<p class="note" style="max-width:820px;margin-bottom:8px">${H.classes.length?`Inducted players, newest class first. Each class is the top ${cfg.classSize} on the ballot once a player has ${cfg.minSeasons}+ seasons as a starter, a Hall score of ${cfg.minScore}+ and a ${cfg.waitYears}-year wait after his last season.`:`No one has been elected yet. Switch to Candidates to see who is closest.`}</p>${H.classes.length ? table(H.classes.slice().reverse().flatMap(c=>c.players).filter(posOk),true) : `<div class="table-wrap no-collapse"><table class="table-compact hof-table">${head()}<tbody><tr><td colspan="12" style="text-align:center;padding:22px;color:var(--soft)">No one has been elected yet.</td></tr></tbody></table></div>`}`
+    : _hofShow==='all'
+    ? `<p class="note" style="max-width:820px;margin-bottom:8px">Every player judged, highest Hall score first (top 150 shown). Click a column to sort.</p>${table(H.list.filter(posOk).sort((a,b)=>b.score-a.score).slice(0,150),true)}`
+    : `<p class="note" style="max-width:820px;margin-bottom:8px">Active players, those inside the ${cfg.waitYears}-year wait and qualified players waiting for a class, ranked by how close they are to the two bars: a Hall score of ${cfg.minScore} and ${cfg.minSeasons} seasons as a starter. The status column says what is left, and the earliest class he could be in.</p>
+      ${watchTable(hofWatchRows(H).filter(r=>posOk(r.p)).slice(0,25))}`;
+  const body = _hofView==="awards" ? `<div id="paWrap">${playerAwardsHtml()}</div>${(setTimeout(paAfterRender,0),'')}` : `${showBar}${hallBody}`;
   const yopt = (sel)=>_hy.map(y=>`<option value="${y}"${y===sel?' selected':''}>${y}</option>`).join('');
   const rangeBar = `<div class="chart-toolbar" style="margin-bottom:12px;align-items:center;gap:8px"><span class="note" style="margin:0">Seasons</span>
       <select id="hofFrom" onchange="hofSetRange()">${yopt(H.from)}</select><span class="note" style="margin:0">to</span><select id="hofTo" onchange="hofSetRange()">${yopt(H.to)}</select>

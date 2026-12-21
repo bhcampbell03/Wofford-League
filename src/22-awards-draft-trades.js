@@ -392,6 +392,8 @@ function pageAwards(){
   ];
 
   return `
+    ${recordsFilterBarHtml()}
+    <div class="rec-block" data-rc="records"${recHidden('records')}>
     <div class="section-title">${iconSvg('grade')}Superlatives &amp; Awards <span class="sub">league records and leaders, ${DATA_YEARS}</span></div>
     <div class="grid cols-3">
       ${tieCard(ICON_TROPHY, "Most Championships", a.titleLeaders.map(id=>currentTeamName(id)), `${a.maxTitles} ring${a.maxTitles===1?'':'s'} each`)}
@@ -432,14 +434,14 @@ function pageAwards(){
     <div class="section-title" style="margin-top:36px">Losers Bracket Points <span class="sub">most points scored and allowed in the losers bracket</span></div>
     ${renderPlayoffPointsHtml('losers')}
 
+    ${milestonesSectionHtml()}
+    </div>
+    <div class="rec-block" data-rc="teams"${recHidden('teams')}>
     <div class="section-title" style="margin-top:36px">Best &amp; Worst Teams of All Time <span class="sub">every completed team-season, ${FINAL_YEARS}, ranked</span></div>
     ${renderSeasonGradesSection('awards')}
 
     <div class="section-title" style="margin-top:36px">Win &amp; Loss Profile <span class="sub">average score and margin in wins and in losses</span></div>
     ${renderWinLossProfileHtml()}
-
-    <div class="section-title" style="margin-top:36px">Facing Top Weeks <span class="sub">times played against a player's top-3 started week of the season</span></div>
-    ${renderTopWeekFacedHtml()}
 
     <div class="section-title" style="margin-top:36px">League Leaders by Position <span class="sub">top 5 at a position, by season or career</span></div>
     ${renderLeagueLeadersSectionHtml()}
@@ -458,6 +460,17 @@ function pageAwards(){
         </tr>`).join("")}
       </tbody>
     </table>
+    </div>
+
+    </div>
+    <div class="rec-block" data-rc="games"${recHidden('games')}>
+    ${topScoringGamesHtml()}
+    ${luckGamesHtml()}
+    ${closeGamesHtml()}
+    ${turningPointHtml()}
+    <div class="section-title" style="margin-top:36px">Facing Top Weeks <span class="sub">times played against a player's top-3 started week of the season</span></div>
+    ${renderTopWeekFacedHtml()}
+
     </div>
 
     <div class="footnotes">

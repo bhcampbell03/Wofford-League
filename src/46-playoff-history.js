@@ -49,14 +49,14 @@ function playoffResultsHtml(){
 function pagePlayoffHistory(){
   const ys = playoffHistoryYears(); if(!ys.length) return '<div class="section-title">Playoff History</div><p class="note">No playoffs on record yet.</p>';
   if(!_phYear || !ys.includes(_phYear)) _phYear = ys[0];
-  const tabs = `<div class="chart-toolbar" style="margin:6px 0 12px">${[["season","By Season"],["all","All-Time Results"],["seeds","Seeds & Upsets"]].map(([k,l])=>`<button type="button" class="toggle-btn${_phView===k?' active':''}" onclick="phSet('view','${k}')">${l}</button>`).join('')}</div>`;
+  const tabs = `<div class="chart-toolbar" style="margin:6px 0 12px">${[["season","By Season"],["all","All-Time Results"]].map(([k,l])=>`<button type="button" class="toggle-btn${_phView===k?' active':''}" onclick="phSet('view','${k}')">${l}</button>`).join('')}</div>`;
   const head = `<div class="section-title">Playoff History <span class="sub">${ys[ys.length-1]}&ndash;${ys[0]}, championship bracket</span></div>${tabs}`;
+  if(_phView==='seeds') _phView = 'season';
   if(_phView==='season'){
     const sel = `<label class="note">Season <select onchange="_phYear=+this.value;renderPage()">${ys.map(y=>`<option value="${y}" ${y===_phYear?'selected':''}>${y}</option>`).join('')}</select></label>`;
     const ch = CHAMPIONS.find(c=>c.year===_phYear);
-    return `${head}${sel}${ch?`<p style="margin:8px 0 0">${_phYear} champion: <b>${currentTeamName(ch.owner)}</b></p>`:''}<div style="margin-top:8px">${renderBracketHtml(_phYear)}</div>`;
+    return `${head}${sel}${ch?`<p style="margin:8px 0 0">${_phYear} champion: <b>${currentTeamName(ch.owner)}</b></p>`:''}<div style="margin-top:8px">${renderBracketHtml(_phYear)}</div><div style="height:22px"></div>${playoffSeedsHtml()}`;
   }
-  if(_phView==='seeds') return `${head}${playoffSeedsHtml()}`;
   const rows = playoffOwnerRows().map(r=>`<tr><td class="team-name">${currentTeamName(r.id)}</td><td class="num-cell">${r.seasons}</td><td class="num-cell">${r.gw}-${r.gl}</td><td class="num-cell">${r.n?(r.gw/r.n*100).toFixed(0)+'%':'&mdash;'}</td><td class="num-cell">${r.n?(r.pf/r.n).toFixed(1):'&mdash;'}</td><td class="num-cell">${r.finals}</td><td class="num-cell">${r.titles||'&mdash;'}</td></tr>`).join('');
   return `${head}<div class="section-title minor" style="margin-top:6px">Playoff record by owner</div>
     <div class="card" style="padding:12px 16px"><div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Seasons</th><th class="num-cell">Game record</th><th class="num-cell">Win%</th><th class="num-cell">Avg score</th><th class="num-cell">Title games</th><th class="num-cell">Titles</th></tr></thead><tbody>${rows}</tbody></table></div></div>

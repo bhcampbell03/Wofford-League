@@ -230,10 +230,16 @@ function reportCardHtml(year, W){
       <div class="table-wrap" style="margin-top:12px"><table class="table-compact"><thead><tr><th>Week</th><th class="num-cell">Winners</th><th class="num-cell">Avg miss</th><th class="num-cell">Brier</th></tr></thead><tbody>
       ${d.perWeek.map(x=>`<tr${x.w===W?' style="font-weight:700"':''}><td>${x.w}</td><td class="num-cell">${x.right}/${x.calls}</td><td class="num-cell">${fm1(x.mae)}</td><td class="num-cell">${x.brier.toFixed(3)}</td></tr>`).join('')}
       <tr style="font-weight:700"><td>All</td><td class="num-cell">${right}/${calls}</td><td class="num-cell">${fm1(allMiss)}</td><td class="num-cell">${totBr.toFixed(3)}</td></tr></tbody></table></div></details>
-    <details class="rc-det"><summary>Input check table</summary>${rcInputCheck(year)}</details>
     <details class="rc-det"><summary>ESPN comparison</summary>${rcVsEspn(year, W)}${rcEspnPlayers(year)}</details>
-    <details class="rc-det"><summary>Live win probability and playoff odds</summary>${rcHourTable(year) || '<p class="note">Fills in as live scrapes are saved after each game window.</p>'}${rcOddsAccuracy(year)}</details>
-    <details class="rc-det"><summary>Tune-up log</summary><div class="table-wrap"><table class="table-compact"><thead><tr><th>Date</th><th>Change</th><th>Effect</th></tr></thead><tbody>${MODEL_TUNELOG.concat(((typeof MODEL_PARAMS!=='undefined'&&MODEL_PARAMS&&MODEL_PARAMS.log)||[]).map(r=>[r.d+' (auto refit)',r.c,r.e])).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div></details>`;
+    <details class="rc-det"><summary>Live win probability and playoff odds</summary>${rcHourTable(year) || '<p class="note">Fills in as live scrapes are saved after each game window.</p>'}${rcOddsAccuracy(year)}</details>`;
+}
+
+// Builder tools (input check, tune-up log, model monitor) sit behind one link so the report card shows the accuracy numbers first.
+function rcBuilderDetailsHtml(year){
+  return `<details class="rc-det rc-builder" style="margin-top:14px"><summary>Details for the model builder: input check, tune-up log, model monitor</summary>
+    <h3 class="rc-h">Input check table</h3>${rcInputCheck(year)}
+        <h3 class="rc-h">Tune-up log</h3><div><div class="table-wrap"><table class="table-compact"><thead><tr><th>Date</th><th>Change</th><th>Effect</th></tr></thead><tbody>${MODEL_TUNELOG.concat(((typeof MODEL_PARAMS!=='undefined'&&MODEL_PARAMS&&MODEL_PARAMS.log)||[]).map(r=>[r.d+' (auto refit)',r.c,r.e])).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('')}</tbody></table></div></div>
+    ${typeof modelMonitorHtml==='function'?modelMonitorHtml():''}</details>`;
 }
 let _rcCharts = [];
 function mountReportCharts(year, W){
@@ -256,7 +262,7 @@ function mountReportCharts(year, W){
 function mountReportCard(body){
   const y = modelYear(), weeks = modelPlayedWeeks(y).filter(w=>w>=3); if(!weeks.length){ body.innerHTML = '<p class="note">The report card starts after week 3.</p>'; return; }
   const W0 = weeks[weeks.length-1];
-  body.innerHTML = `<div class="chart-toolbar"><label style="font-size:13px">Week <select id="rcWeek">${weeks.slice().reverse().map(w=>`<option value="${w}">${w}</option>`).join('')}</select></label></div><div id="rcBody"></div>${typeof modelMonitorHtml==='function'?modelMonitorHtml():''}`;
+  body.innerHTML = `<div class="chart-toolbar"><label style="font-size:13px">Week <select id="rcWeek">${weeks.slice().reverse().map(w=>`<option value="${w}">${w}</option>`).join('')}</select></label></div><div id="rcBody"></div>${rcBuilderDetailsHtml(y)}`;
   const draw = W => { document.getElementById('rcBody').innerHTML = reportCardHtml(y, W); mountReportCharts(y, W); };
   document.getElementById('rcWeek').onchange = e=>draw(+e.target.value); draw(W0);
 }

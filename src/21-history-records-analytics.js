@@ -264,12 +264,14 @@ function dynastyHtml(){
   const d = dynastyData(); if(!d.length) return '';
   const years = Object.keys(SEASONS).map(Number).sort((a,b)=>a-b);
   const dot = p=> p.none ? '<span class="dy dy-none" title="not in league">&middot;</span>' : p.champ ? `<span class="dy dy-champ" title="${p.y}: champion">&#127942;</span>` : p.made ? `<span class="dy dy-in" title="${p.y}: made playoffs (finished #${p.rank})">&#9679;</span>` : p.last ? `<span class="dy dy-last" title="${p.y}: last place">&#9660;</span>` : `<span class="dy dy-out" title="${p.y}: missed playoffs (finished #${p.rank})">&#9675;</span>`;
-  const rows = d.map(r=>`<tr><td class="team-name">${currentTeamName(r.id)}</td><td class="num-cell">${r.titles}</td><td class="num-cell">${r.lastTitle?r.lastTitle:'&mdash;'}</td><td class="num-cell">${r.drought==null?'never won':r.drought===0?'reigning':r.drought+' yr'+(r.drought>1?'s':'')}</td><td class="num-cell">${r.cur}</td><td class="num-cell">${r.longest}</td><td class="num-cell">${r.trips}/${r.played}</td><td><span class="dy-strip">${r.per.map(dot).join('')}</span></td></tr>`).join('');
+  const _sc = (typeof dynastyScorecardData==='function') ? dynastyScorecardData(d) : [], _scBy = {}; _sc.forEach((x,i)=>{ _scBy[x.id] = {score:x.score, rank:i+1}; });
+  const _dOrd = _sc.length ? _sc.map(x=>x.d) : d;
+  const rows = _dOrd.map(r=>`<tr><td class="num-cell">${_scBy[r.id]?_scBy[r.id].rank:''}</td><td class="team-name">${currentTeamName(r.id)}</td><td class="num-cell"><b>${_scBy[r.id]?_scBy[r.id].score.toFixed(0):''}</b></td><td class="num-cell">${r.titles}</td><td class="num-cell">${r.lastTitle?r.lastTitle:'&mdash;'}</td><td class="num-cell">${r.drought==null?'never won':r.drought===0?'reigning':r.drought+' yr'+(r.drought>1?'s':'')}</td><td class="num-cell">${r.cur}</td><td class="num-cell">${r.longest}</td><td class="num-cell">${r.trips}/${r.played}</td><td><span class="dy-strip">${r.per.map(dot).join('')}</span></td></tr>`).join('');
   const streak = d.slice().sort((a,b)=>b.cur-a.cur)[0], drought = d.filter(r=>r.drought!=null).sort((a,b)=>b.drought-a.drought)[0], never = d.filter(r=>r.titles===0 && r.played===years.length);
   return `<div id="jump-dynasty" class="section-title" style="margin-top:32px">${iconSvg('timeline')}Dynasty Tracker <span class="sub">playoff streaks, title droughts and a scorecard, ${FINAL_YEARS}</span></div>
   <div class="card" style="padding:12px 16px">
     <p style="margin:0 0 8px">${streak.cur>0?`<b>${currentTeamName(streak.id)}</b> has the longest active playoff run at ${streak.cur} season${streak.cur>1?'s':''}. `:''}${drought?`<b>${currentTeamName(drought.id)}</b> last won a title in ${drought.lastTitle}, ${drought.drought===0?'the most recent season':drought.drought+' season'+(drought.drought>1?'s':'')+' ago'}. `:''}${never.length?`${never.length} team${never.length>1?'s have':' has'} played every season without a title.`:''}</p>
-    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Team</th><th class="num-cell">Titles</th><th class="num-cell">Last title</th><th class="num-cell">Drought</th><th class="num-cell">Active streak</th><th class="num-cell">Longest streak</th><th class="num-cell">Playoffs</th><th><span class="dy-strip">${years.map(y=>`<span class="dy dy-h">${y}</span>`).join('')}</span></th></tr></thead><tbody>${rows}</tbody></table></div>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th class="num-cell">#</th><th>Team</th><th class="num-cell" data-tip="One score per owner: 35% titles, 25% playoff rate, 15% finish consistency, 25% end-of-season Elo.">Dynasty<br>score</th><th class="num-cell">Titles</th><th class="num-cell">Last title</th><th class="num-cell">Drought</th><th class="num-cell">Active streak</th><th class="num-cell">Longest streak</th><th class="num-cell">Playoffs</th><th><span class="dy-strip">${years.map(y=>`<span class="dy dy-h">${y}</span>`).join('')}</span></th></tr></thead><tbody>${rows}</tbody></table></div>
     <p class="note" style="margin:8px 0 0">&#127942; champion &nbsp; &#9679; playoffs &nbsp; &#9675; missed &nbsp; &#9660; last place. Completed seasons only; ${currentSeasonInProgressYear()||'the current season'} joins once it ends.</p>
     ${dynastyScorecardHtml(d)}
   </div>`;
@@ -1679,7 +1681,6 @@ function pageAnalytics(){
       {id:'jump-luck', label:'Luck'},
       {id:'jump-swing', label:'Schedule Swing'},
       {id:'jump-strength', label:'All-Time Strength'},
-      {id:'jump-milestones', label:'Milestones'},
       {id:'jump-agecurve', label:'Age Curves'},
       {id:'jump-stacks', label:'Team Stacks'},
       {id:'jump-missed', label:'Games Missed'},
@@ -1691,6 +1692,7 @@ function pageAnalytics(){
       {id:'jump-finder', label:'Finder'},
       {id:'jump-pickrank', label:'Best/Worst All Time'},
       {id:'jump-curve', label:'Value Curve'},
+      {id:'jump-pickvalue', label:'Pick Value Curve'},
       {id:'jump-skill', label:'Draft Skill'},
       {id:'jump-slots', label:'Draft Slots'},
       {id:'jump-hitrate', label:'Hit Rate by Round'},
@@ -1699,12 +1701,9 @@ function pageAnalytics(){
       {id:'jump-injury', label:'Injury Impact'},
       {id:'jump-bestworst', label:'Best/Worst'},
       {id:'jump-teamreports', label:'Team Reports'},
-      {id:'jump-oddscalc', label:'Playoff Odds by Start'},
       {id:'jump-whatif', label:'Schedule What-If'},
       {id:'jump-slotcurve', label:'Draft Position Curve'},
       {id:'jump-halves', label:'First vs Second Half'},
-      {id:'jump-closegames', label:'Close-Game Record'},
-      {id:'jump-turning', label:'Turning-Point Games'},
       {id:'jump-draftstyles', label:'Draft Strategy Styles'},
       {id:'jump-draftforecast', label:'Draft-Day Forecast'},
       {id:'jump-plusstats', label:'PF+ and PA+'},
@@ -1713,9 +1712,7 @@ function pageAnalytics(){
       {id:'jump-construction', label:'Roster Construction'},
       {id:'jump-reconcile', label:'Source Reconciliation'},
       {id:'jump-owners', label:'Owner Profiles'},
-      {id:'jump-replay', label:'Season Replay'},
       {id:'jump-condsearch', label:'Conditional Search'},
-      {id:'jump-luckgames', label:'Worst Beats & Steals'},
       {id:'jump-playerfinder', label:'Player Finder'},
       {id:'jump-war', label:'Player WAR'},
       {id:'jump-warteam', label:'Team WAR'},
@@ -1806,7 +1803,6 @@ function pageAnalytics(){
     ${swingSectionHtml()}
     ${strengthSectionHtml()}
 
-    ${milestonesSectionHtml()}
     ${ageCurveSectionHtml()}
     ${stacksSectionHtml()}
     ${missedSectionHtml()}
@@ -1906,21 +1902,13 @@ function pageAnalytics(){
 
 
     ${renderDraftValueHtml()}
-
-    <div id="jump-oddscalc" class="section-title" style="margin-top:32px;">${iconSvg('odds')}Playoff Odds by Start</div>
-    <div class="chart-toolbar">
-      <select id="oddsWins">${Array.from({length:9},(_,i)=>i).map(n=>`<option value="${n}" ${n===1?'selected':''}>${n} win${n===1?'':'s'}</option>`).join("")}</select>
-      <select id="oddsLosses">${Array.from({length:9},(_,i)=>i).map(n=>`<option value="${n}">${n} loss${n===1?'':'es'}</option>`).join("")}</select>
-    </div>
-    <div id="oddsResult">${renderPlayoffOddsHtml(1,0)}</div>
+    ${pickValueCurveHtml()}
 
     <div id="jump-whatif" class="section-title" style="margin-top:32px;">${iconSvg('trade')}Schedule What-If <span class="sub">replay a season on another team's schedule</span></div>
     ${renderScheduleWhatIfHtml()}
 
     ${slotCurveHtml()}
     ${halvesHtml()}
-    ${closeGamesHtml()}
-    ${turningPointHtml()}
     ${draftStylesHtml()}
     ${draftForecastHtml()}
     ${plusStatsHtml()}
@@ -1929,9 +1917,7 @@ function pageAnalytics(){
     ${rosterConstructionHtml()}
     ${reconcileHtml()}
     ${ownerProfilesHtml()}
-    ${replayHtml()}
     ${condSearchHtml()}
-    ${luckGamesHtml()}
     ${playerFinderHtml()}
     <div id="jump-war" class="section-title" style="margin-top:32px;">${iconSvg('power')}Player WAR <span class="sub">wins above replacement by player season</span></div>
     ${renderWarPlayersHtml()}
@@ -1947,7 +1933,6 @@ function pageAnalytics(){
       <p><b>Standings by Week:</b> cumulative rank after each regular-season week (ties broken by points for). Rank 1 is the top of the chart. The current top three teams are shown by default &mdash; click a name in the legend to add or hide a line.</p>
       <p><b>Team Profile:</b> each axis is scaled 0&ndash;100 relative to the other 11 teams (100 = best in the league on that measure). Every axis covers each completed season from 2022 on. Consistency rewards a lower week-to-week scoring swing, not higher scoring.</p>
       <p><b>Draft Position, Skill &amp; Final Standing:</b> one point per team-season (every completed draft, 2022 onward), not averaged by slot. Horizontal position is draft slot, vertical position is final standing, and color is that team's own average draft value-over-baseline that year (red=below the league baseline, green=above). Lets you compare draft position against draft skill as predictors of where a team actually finished.</p>
-      <p><b>Playoff Odds by Start:</b> checks every team, in every season with weekly data on record, that had exactly the picked record after that many games, and shows how many went on to make the playoffs. Small samples (especially past 2-3 games) can swing hard on just one or two teams &mdash; the sample size shown lets you judge how much to trust it.</p>
       <p><b>Leaderboards:</b> scope is Career, a single season, or a custom multi-season range. Team Grade, Draft Grade, and Manager Grade are career-spanning formulas with no multi-season-subset version, so they're Career-only.</p>
       <p><b>Draft Value:</b> every stat is scored against the league's own draft history, not a national ranking &mdash; a pick "wins" if it outperformed what picks at that same slot have actually returned in the Wofford League across the drafts on record (2024 onward). The comparison with FantasyPros ADP is on the Draft page. A player's PPG only counts weeks real scoring data exists for them, regardless of which team's roster they sat on that week. Where a pick's value comes from a small number of games (shown as "Xgm"), treat it with extra caution &mdash; it may reflect an injury or a short stint more than the pick itself.</p>
       <p><b>League-Wide Draft Value Curve:</b> average points-per-game returned by picks at each draft slot, pooled across both drafts &mdash; the baseline every other number on this page is measured against. Color scales from red (lowest PPG) to green (highest).</p>
