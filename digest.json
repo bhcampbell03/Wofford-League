@@ -1,11 +1,11 @@
 {
- "from": "2026-12-10",
- "to": "2026-12-16",
+ "from": "2026-12-14",
+ "to": "2026-12-20",
  "trades": [],
- "moveCount": 27,
+ "moveCount": 16,
  "busiest": {
-  "team": "Drunk Sentinel",
-  "moves": 8
+  "team": "Team Tully",
+  "moves": 5
  },
  "topBids": []
 }
