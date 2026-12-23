@@ -93,7 +93,7 @@ function wireSubTabBar(groupClass, getActive, setActive){
 function pageHistoryHub(){
   return `
     ${renderSubTabBarHtml("history", ["Timeline","Season Recap","Playoffs","Records & Awards","Season Awards","Season Race"], _historySubTab)}
-    ${_historySubTab==="Timeline" ? pageHistory() : _historySubTab==="Season Recap" ? pageSeasonRecap() : _historySubTab==="Playoffs" ? pagePlayoffHistory() : _historySubTab==="Season Awards" ? pageSeasonAwards() : _historySubTab==="Season Race" ? pageSeasonRace() : pageAwards()}
+    ${_historySubTab==="Timeline" ? pageHistory()+pickInjurySectionHistory() : _historySubTab==="Season Recap" ? pageSeasonRecap() : _historySubTab==="Playoffs" ? pagePlayoffHistory() : _historySubTab==="Season Awards" ? pageSeasonAwards() : _historySubTab==="Season Race" ? pageSeasonRace() : pageAwards()}
   `;
 }
 

@@ -1214,7 +1214,7 @@ function pageLiveSeason(){
       ...(playoffRaceLive(year) ? [{id:'jump-cs-scenarios',label:'Scenarios'},{id:'jump-cs-milestones',label:'Milestones'},...lgxJump(year),{id:'jump-cs-tiers',label:'Contender Tiers'}] : []),
       {id:'jump-matchups',label:'Matchups'},{id:'jump-cs-mix',label:'Points Mix'},{id:'jump-cs-power',label:'Power Rankings'},{id:'jump-cs-positional',label:'Roster Strength'},
       {id:'jump-cup',label:"Commissioner's Cup"},{id:'jump-cs-schedule',label:'Schedule'},
-      {id:'jump-cs-bench',label:'Bench'},{id:'jump-cs-rosters',label:'Rosters'}
+      {id:'jump-cs-bench',label:'Bench'},...(pickInjuryRows(year).length?[{id:'jump-cs-pickinj',label:'Early Picks Injured'}]:[]),{id:'jump-cs-rosters',label:'Rosters'}
     ])}
     <div id="jump-cs-standings" class="section-title">${iconSvg('standings')}Standings <span class="sub">record, points and playoff position</span></div>
     ${asOfHtml()}
@@ -1372,6 +1372,8 @@ function pageLiveSeason(){
 
     <div id="jump-cs-bench" class="section-title" style="margin-top:24px;">${iconSvg('bench')}Bench Management <span class="sub">points left on the bench this season</span></div>
     ${renderBenchManagementHtml(year)}
+
+    ${pickInjurySectionCS(year)}
 
     <div id="jump-cs-rosters" class="section-title" style="margin-top:24px;">${iconSvg('roster')}Team Rosters <span class="sub">current lineups by team</span></div>
     ${renderRostersHtml(year)}
