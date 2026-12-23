@@ -47,31 +47,66 @@ function playoffSeeds(year){
   const seed = {}; order.forEach((o,i)=>seed[o]=i+1); return seed;
 }
 const HOME_FIELD_START = 2025; // the +5 bonus was added for the 2025 season
+/* Lineup audit for one team in one playoff week. Starters' points are the raw score (the recorded
+   score carries the +5 for the higher seed, so recorded minus lineup shows it). `gain` is what greedy
+   same-position swaps (RB/WR/TE share the flex) from the bench would have added: points left on the bench. */
+function lineupAudit(year, week, teamName){
+  const roster = ((PLAYER_SCORES[year]||{})[week]||{})[teamName]; if(!roster || !roster.length) return null;
+  const st = roster.filter(p=>!p.bench).map(p=>({pos:p.pos, pts:p.pts, used:false}));
+  const bn = roster.filter(p=>p.bench).slice().sort((a,b)=>b.pts-a.pts);
+  const flex = pos=>pos==='RB'||pos==='WR'||pos==='TE';
+  const lineup = st.reduce((a,p)=>a+p.pts,0); let gain = 0;
+  bn.forEach(b=>{
+    const cand = st.filter(p=>!p.used && p.pts<b.pts && (p.pos===b.pos || (flex(p.pos)&&flex(b.pos)))).sort((a,c)=>a.pts-c.pts)[0];
+    if(cand){ gain += b.pts-cand.pts; cand.used = true; }
+  });
+  return {lineup, gain};
+}
+/* The +5 decided a game only if the higher seed won with it, lost without it, and the benching did not
+   make the difference: when either side's best lineup would have changed who led before the bonus, the
+   result is credited to lineup decisions (a bench move, including benching a player to lock a score),
+   not to the +5 rule. */
+function hfeVerdict(y, wk, g, hiIsA){
+  const aud = (name)=>wk!=null ? lineupAudit(y, wk, name) : null;
+  const hiN = hiIsA?g.tA:g.tB, loN = hiIsA?g.tB:g.tA;
+  const hi = aud(hiN), lo = aud(loN);
+  if(!hi || !lo) return {raw:null, status:'nodata'};
+  const raw = hi.lineup - lo.lineup, best = (hi.lineup+hi.gain) - (lo.lineup+lo.gain);
+  const hiScore = hiIsA?g.sA:g.sB, loScore = hiIsA?g.sB:g.sA, hiWon = hiScore>loScore;
+  if(!hiWon) return {raw, best, status:'lowwon'};
+  if(raw>=0) return {raw, best, status:'clear'};                        // higher seed led on points: the +5 was not needed
+  if(best<0) return {raw, best, status:'bonus'};                         // lower seed led on points even with best lineups: the +5 decided it
+  return {raw, best, status:'lineup'};                                    // higher seed would have led with a bench move: credited to the lineup
+}
 function homeFieldEdgeHtml(){
   const rows = [];
   Object.keys(PLAYOFF_QUALIFIERS).map(Number).filter(y=>y>=HOME_FIELD_START).sort((a,b)=>a-b).forEach(y=>{
     let seed; try{ seed = playoffSeeds(y); }catch(e){ return; }
-    const path = buildChampionshipPath(y);
+    const path = buildChampionshipPath(y), pw = (MATCHUPS[y]||[]).filter(w=>w.playoff);
     path.rounds.forEach(r=>r.games.forEach(g=>{
       if(!seed[g.oA] || !seed[g.oB] || seed[g.oA]===seed[g.oB]) return;
       const hiA = seed[g.oA] < seed[g.oB];
       const hi = hiA?g.oA:g.oB, lo = hiA?g.oB:g.oA, sh = hiA?g.sA:g.sB, sl = hiA?g.sB:g.sA;
-      rows.push({y, round:r.label, hi, lo, sh, sl, hs:seed[hi], ls:seed[lo], m:sh-sl});
+      const wkRec = pw.find(w=>w.g.some(x=>x[0]===g.tA && x[2]===g.tB)); 
+      const v = hfeVerdict(y, wkRec?wkRec.w:null, g, hiA);
+      rows.push({y, round:r.label, hi, lo, sh, sl, hs:seed[hi], ls:seed[lo], m:sh-sl, v});
     }));
   });
   if(!rows.length) return '';
   const hiWon = rows.filter(r=>r.m>0).length;
-  const closeHi = rows.filter(r=>r.m>0 && r.m<5), closeLo = rows.filter(r=>r.m<0 && r.m>-5);
+  const decided = rows.filter(r=>r.v.status==='bonus'), lineupG = rows.filter(r=>r.v.status==='lineup');
   const nm = id=>currentTeamName(id);
+  const flagOf = r=> r.v.status==='bonus' ? '<span class="hfe-a">Decided by the +5</span>'
+                   : r.v.status==='lineup' ? '<span class="hfe-b">Bench move, not counted</span>' : '';
   const body = rows.map(r=>{
-    const flag = r.m>0 && r.m<5 ? '<span class="hfe-a">Higher seed won by under 5</span>' : r.m<0 && r.m>-5 ? '<span class="hfe-b">Lower seed won by under 5</span>' : '';
-    return `<tr><td>${r.y} ${r.round}</td><td>#${r.hs} ${nm(r.hi)} <span class="note">${r.sh.toFixed(2)}</span></td><td>#${r.ls} ${nm(r.lo)} <span class="note">${r.sl.toFixed(2)}</span></td><td class="num-cell">${r.m>0?'+':''}${r.m.toFixed(2)}</td><td>${flag}</td></tr>`;
+    const raw = r.v.raw!=null ? `${r.v.raw>0?'+':''}${r.v.raw.toFixed(2)}` : '&mdash;';
+    return `<tr><td>${r.y} ${r.round}</td><td>#${r.hs} ${nm(r.hi)} <span class="note">${r.sh.toFixed(2)}</span></td><td>#${r.ls} ${nm(r.lo)} <span class="note">${r.sl.toFixed(2)}</span></td><td class="num-cell">${r.m>0?'+':''}${r.m.toFixed(2)}</td><td class="num-cell">${raw}</td><td>${flagOf(r)}</td></tr>`;
   }).join('');
   return `<div id="jump-homefield" class="section-title" style="margin-top:24px">Home-Field Edge <span class="sub">${rows.length} playoff games, ${Math.min(...rows.map(r=>r.y))}&ndash;${Math.max(...rows.map(r=>r.y))}</span></div>
   <div class="card" style="padding:12px 16px">
-    <p class="ask-lead">The higher seed won <b>${hiWon} of ${rows.length}</b> bracket games. <b>${closeHi.length}</b> higher-seed win${closeHi.length===1?'':'s'} came by fewer than 5 points, and <b>${closeLo.length}</b> lower-seed win${closeLo.length===1?'':'s'} did.</p>
-    <p class="note" style="margin:4px 0 8px">How to read it: seeds here come from regular-season wins, then points for, among that year's qualifiers (division placement is not in the data). Margin is the higher seed's recorded score minus the lower seed's. The data does not say whether the recorded scores already contain the +5. If they do, a higher-seed win by under 5 is a game the bonus decided. If they do not, a lower-seed win by under 5 is a game the bonus would have flipped. Games in either band are flagged, and those two counts are the most the bonus could have changed.</p>
-    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Game</th><th>Higher seed</th><th>Lower seed</th><th class="num-cell">Margin</th><th>Within the bonus</th></tr></thead><tbody>${body}</tbody></table></div>
+    <p class="ask-lead">The higher seed won <b>${hiWon} of ${rows.length}</b> bracket games. The +5 decided <b>${decided.length}</b> of them${lineupG.length?`, and <b>${lineupG.length}</b> more turned on a bench move and are not counted`:''}.</p>
+    <p class="note" style="margin:4px 0 8px">How to read it: seeds come from regular-season wins, then points for, among that year's qualifiers (division placement is not in the data). The recorded score for the higher seed already carries the +5, so the Margin column includes it and the Without +5 column removes it (starters' points only). A game counts as decided by the +5 only when the higher seed won, lost on points without it, and would still have lost with each team's best bench swaps. If a bench move is what separates the two outcomes, including benching a player to lock a score, the game is credited to the lineup, not the rule.</p>
+    <div class="table-wrap"><table class="table-compact"><thead><tr><th>Game</th><th>Higher seed</th><th>Lower seed</th><th class="num-cell">Margin</th><th class="num-cell">Without +5</th><th>Verdict</th></tr></thead><tbody>${body}</tbody></table></div>
   </div>`;
 }
 
