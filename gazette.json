@@ -1,6 +1,6 @@
 {
- "mode": "recap",
- "at": "2026-12-22T17:56:51.516Z",
+ "mode": "preview",
+ "at": "2026-12-24T19:29:11.813Z",
  "phase": {
   "key": "playoffs",
   "label": "Playoffs",
@@ -199,49 +199,49 @@
    "team": "Team Keim",
    "playoffs": 100,
    "bye": 100,
-   "title": 41.8,
+   "title": 41.7,
    "projWins": 9
   },
   {
    "team": "OJ Simpson Fanclub",
    "playoffs": 100,
    "bye": 0,
-   "title": 15.9,
+   "title": 15.2,
    "projWins": 6
   },
   {
    "team": "Team Tully",
    "playoffs": 100,
    "bye": 0,
-   "title": 13.2,
+   "title": 13.5,
    "projWins": 8
   },
   {
    "team": "Wide Receiver U",
    "playoffs": 100,
    "bye": 0,
-   "title": 8.5,
+   "title": 8.7,
    "projWins": 8
   },
   {
    "team": "Bed Bath and Bijan",
    "playoffs": 100,
    "bye": 0,
-   "title": 8.2,
+   "title": 7.8,
    "projWins": 8
-  },
-  {
-   "team": "Bottom Dwellers",
-   "playoffs": 100,
-   "bye": 0,
-   "title": 6.2,
-   "projWins": 7
   },
   {
    "team": "Two-Phone Baby Him",
    "playoffs": 100,
    "bye": 0,
-   "title": 6.2,
+   "title": 6.5,
+   "projWins": 7
+  },
+  {
+   "team": "Bottom Dwellers",
+   "playoffs": 100,
+   "bye": 0,
+   "title": 6.5,
    "projWins": 7
   },
   {
@@ -288,17 +288,17 @@
    "name": "CeeDee Lamb",
    "pos": "WR",
    "team": "Team Tully",
-   "proj": 20.5,
+   "proj": 20.4,
    "actual": 4.1,
-   "miss": 16.4
+   "miss": 16.3
   },
   "boom": {
    "name": "Caleb Williams",
    "pos": "QB",
    "team": null,
-   "proj": 18.7,
+   "proj": 19.1,
    "actual": 32.5,
-   "beat": 13.9
+   "beat": 13.5
   },
   "closestCall": {
    "a": "Team Moore",
@@ -328,21 +328,21 @@
     "b": "Two-Phone Baby Him",
     "aSeed": 4,
     "bSeed": 5,
-    "aWinPct": 42.6,
-    "aProj": 97.3,
-    "bProj": 118.3,
+    "aWinPct": 41.6,
+    "aProj": 97.4,
+    "bProj": 118.4,
     "stake": "Winner advances to the semifinal; the loser's season ends.",
     "series": "Two-Phone Baby Him lead 6-5 over 11 games",
     "last": "2026 week 5: Two-Phone Baby Him won 134.3-125.5",
     "watchA": [
-     "Ja'Marr Chase (WR, 21.8)",
-     "Jordan Love (QB, 20.6)",
-     "Matthew Golden (WR, 16.9)"
+     "Ja'Marr Chase (WR, 21.9)",
+     "Jordan Love (QB, 20.5)",
+     "Matthew Golden (WR, 16.8)"
     ],
     "watchB": [
-     "Josh Jacobs (RB, 18.3)",
+     "Josh Jacobs (RB, 18.2)",
      "Kirk Cousins (QB, 16.6)",
-     "George Pickens (WR, 14.7)"
+     "George Pickens (WR, 14.8)"
     ]
    },
    {
@@ -350,21 +350,21 @@
     "b": "OJ Simpson Fanclub",
     "aSeed": 2,
     "bSeed": 7,
-    "aWinPct": 44.2,
-    "aProj": 118.6,
-    "bProj": 134.5,
+    "aWinPct": 43.2,
+    "aProj": 118.3,
+    "bProj": 134.4,
     "stake": "Winner advances to the semifinal; the loser's season ends.",
     "series": "Bed Bath and Bijan lead 2-1 over 3 games",
     "last": "2026 week 12: Bed Bath and Bijan won 147.2-115.5",
     "watchA": [
-     "Patrick Mahomes (QB, 17.4)",
-     "D'Andre Swift (RB, 15.1)",
-     "Drake London (WR, 14.6)"
+     "Patrick Mahomes (QB, 17.3)",
+     "D'Andre Swift (RB, 15.2)",
+     "Drake London (WR, 14.3)"
     ],
     "watchB": [
-     "Josh Allen (QB, 22)",
-     "Jonah Coleman (RB, 18.1)",
-     "Bijan Robinson (RB, 17.9)"
+     "Josh Allen (QB, 22.2)",
+     "Bijan Robinson (RB, 18)",
+     "Jonah Coleman (RB, 17.9)"
     ]
    },
    {
@@ -372,21 +372,21 @@
     "b": "Bottom Dwellers",
     "aSeed": 3,
     "bSeed": 6,
-    "aWinPct": 53.3,
-    "aProj": 127,
-    "bProj": 117.9,
+    "aWinPct": 53.7,
+    "aProj": 126.3,
+    "bProj": 117.1,
     "stake": "Winner advances to the semifinal; the loser's season ends.",
     "series": "Team Tully lead 3-2 over 5 games",
     "last": "2026 week 2: Team Tully won 119.4-102.0",
     "watchA": [
      "Brock Purdy (QB, 23.6)",
-     "CeeDee Lamb (WR, 20.5)",
-     "Tony Pollard (RB, 19.5)"
+     "CeeDee Lamb (WR, 20.4)",
+     "Tony Pollard (RB, 19.3)"
     ],
     "watchB": [
-     "Chuba Hubbard (RB, 22.2)",
-     "Bo Nix (QB, 19.8)",
-     "Amon-Ra St. Brown (WR, 17.2)"
+     "Chuba Hubbard (RB, 22.3)",
+     "Bo Nix (QB, 19.6)",
+     "Amon-Ra St. Brown (WR, 17)"
     ]
    }
   ]
@@ -490,5 +490,5 @@
   "year": 2024,
   "week": 4
  },
- "wire": "- 27 waiver and free-agent moves; busiest was Drunk Sentinel with 8."
+ "wire": "- 20 waiver and free-agent moves; busiest was Team Tully with 6."
 }

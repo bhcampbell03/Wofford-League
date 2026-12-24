@@ -1,6 +1,6 @@
-# Gazette package (recap)
+# Gazette package (preview)
 
-Generated 2026-12-22T17:56Z. Playoffs: The 2026 playoffs are under way.
+Generated 2026-12-24T19:29Z. Playoffs: The 2026 playoffs are under way.
 
 ## Last week (playoffs week 15)
 - Bed Bath and Bijan 110.2, Wide Receiver U 102.4
@@ -12,12 +12,12 @@ Generated 2026-12-22T17:56Z. Playoffs: The 2026 playoffs are under way.
 - Biggest margin: OJ Simpson Fanclub over Drunk Sentinel by 29.3.
 
 ## Matchup Center (Wild Card)
-- #4 Wide Receiver U vs #5 Two-Phone Baby Him: Wide Receiver U 42.6% (proj 97.3-118.3). Winner advances to the semifinal; the loser's season ends. Series: Two-Phone Baby Him lead 6-5 over 11 games. Last: 2026 week 5: Two-Phone Baby Him won 134.3-125.5
-  - To watch: Ja'Marr Chase (WR, 21.8), Jordan Love (QB, 20.6), Matthew Golden (WR, 16.9) | Josh Jacobs (RB, 18.3), Kirk Cousins (QB, 16.6), George Pickens (WR, 14.7)
-- #2 Bed Bath and Bijan vs #7 OJ Simpson Fanclub: Bed Bath and Bijan 44.2% (proj 118.6-134.5). Winner advances to the semifinal; the loser's season ends. Series: Bed Bath and Bijan lead 2-1 over 3 games. Last: 2026 week 12: Bed Bath and Bijan won 147.2-115.5
-  - To watch: Patrick Mahomes (QB, 17.4), D'Andre Swift (RB, 15.1), Drake London (WR, 14.6) | Josh Allen (QB, 22), Jonah Coleman (RB, 18.1), Bijan Robinson (RB, 17.9)
-- #3 Team Tully vs #6 Bottom Dwellers: Team Tully 53.3% (proj 127-117.9). Winner advances to the semifinal; the loser's season ends. Series: Team Tully lead 3-2 over 5 games. Last: 2026 week 2: Team Tully won 119.4-102.0
-  - To watch: Brock Purdy (QB, 23.6), CeeDee Lamb (WR, 20.5), Tony Pollard (RB, 19.5) | Chuba Hubbard (RB, 22.2), Bo Nix (QB, 19.8), Amon-Ra St. Brown (WR, 17.2)
+- #4 Wide Receiver U vs #5 Two-Phone Baby Him: Wide Receiver U 41.6% (proj 97.4-118.4). Winner advances to the semifinal; the loser's season ends. Series: Two-Phone Baby Him lead 6-5 over 11 games. Last: 2026 week 5: Two-Phone Baby Him won 134.3-125.5
+  - To watch: Ja'Marr Chase (WR, 21.9), Jordan Love (QB, 20.5), Matthew Golden (WR, 16.8) | Josh Jacobs (RB, 18.2), Kirk Cousins (QB, 16.6), George Pickens (WR, 14.8)
+- #2 Bed Bath and Bijan vs #7 OJ Simpson Fanclub: Bed Bath and Bijan 43.2% (proj 118.3-134.4). Winner advances to the semifinal; the loser's season ends. Series: Bed Bath and Bijan lead 2-1 over 3 games. Last: 2026 week 12: Bed Bath and Bijan won 147.2-115.5
+  - To watch: Patrick Mahomes (QB, 17.3), D'Andre Swift (RB, 15.2), Drake London (WR, 14.3) | Josh Allen (QB, 22.2), Bijan Robinson (RB, 18), Jonah Coleman (RB, 17.9)
+- #3 Team Tully vs #6 Bottom Dwellers: Team Tully 53.7% (proj 126.3-117.1). Winner advances to the semifinal; the loser's season ends. Series: Team Tully lead 3-2 over 5 games. Last: 2026 week 2: Team Tully won 119.4-102.0
+  - To watch: Brock Purdy (QB, 23.6), CeeDee Lamb (WR, 20.4), Tony Pollard (RB, 19.3) | Chuba Hubbard (RB, 22.3), Bo Nix (QB, 19.6), Amon-Ra St. Brown (WR, 17)
 
 ## Strength (Elo)
 - Top: Wide Receiver U 107, #TeamBen 106.7, Team Keim 105.1. Bottom: Azz n TDs 91.3, Team Campbell 90.3.
@@ -56,13 +56,13 @@ Generated 2026-12-22T17:56Z. Playoffs: The 2026 playoffs are under way.
 - Mover: Bottom Dwellers climbed 3 spots to 5th after week 14.
 
 ## Playoff picture (20,000 simulated seasons)
-- Team Keim: playoffs 100%, bye 100%, title 41.8%, projected wins 9
-- OJ Simpson Fanclub: playoffs 100%, bye 0%, title 15.9%, projected wins 6
-- Team Tully: playoffs 100%, bye 0%, title 13.2%, projected wins 8
-- Wide Receiver U: playoffs 100%, bye 0%, title 8.5%, projected wins 8
-- Bed Bath and Bijan: playoffs 100%, bye 0%, title 8.2%, projected wins 8
-- Bottom Dwellers: playoffs 100%, bye 0%, title 6.2%, projected wins 7
-- Two-Phone Baby Him: playoffs 100%, bye 0%, title 6.2%, projected wins 7
+- Team Keim: playoffs 100%, bye 100%, title 41.7%, projected wins 9
+- OJ Simpson Fanclub: playoffs 100%, bye 0%, title 15.2%, projected wins 6
+- Team Tully: playoffs 100%, bye 0%, title 13.5%, projected wins 8
+- Wide Receiver U: playoffs 100%, bye 0%, title 8.7%, projected wins 8
+- Bed Bath and Bijan: playoffs 100%, bye 0%, title 7.8%, projected wins 8
+- Two-Phone Baby Him: playoffs 100%, bye 0%, title 6.5%, projected wins 7
+- Bottom Dwellers: playoffs 100%, bye 0%, title 6.5%, projected wins 7
 - #TeamBen: playoffs 0%, bye 0%, title 0%, projected wins 0
 - Azz n TDs: playoffs 0%, bye 0%, title 0%, projected wins 6
 - Drunk Sentinel: playoffs 0%, bye 0%, title 0%, projected wins 6
@@ -71,8 +71,8 @@ Generated 2026-12-22T17:56Z. Playoffs: The 2026 playoffs are under way.
 
 ## Model recap (week 15)
 - The model's pregame picks: 4 of 5 right.
-- Biggest boom: Caleb Williams (QB, null) scored 32.5 against a 18.7 projection, +13.9.
-- Biggest bust: CeeDee Lamb (WR, Team Tully) scored 4.1 against a 20.5 projection, -16.4.
+- Biggest boom: Caleb Williams (QB, null) scored 32.5 against a 19.1 projection, +13.5.
+- Biggest bust: CeeDee Lamb (WR, Team Tully) scored 4.1 against a 20.4 projection, -16.3.
 - Closest call for the model: Team Moore vs Azz n TDs, leaning Team Moore at 50.6%. It missed (93-100.2).
 - Biggest upset: the model had Team Moore at 50.6% and was wrong (93-100.2).
 
@@ -86,4 +86,4 @@ Generated 2026-12-22T17:56Z. Playoffs: The 2026 playoffs are under way.
 - Playoff round 3: scores final: Tue, Jan 5, 9:00 AM ET
 
 ## Around the wire
-- 27 waiver and free-agent moves; busiest was Drunk Sentinel with 8.
+- 20 waiver and free-agent moves; busiest was Team Tully with 6.
