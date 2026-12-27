@@ -64,16 +64,20 @@ const data = await get(`${base}?scoringPeriodId=${week}&view=mRoster&view=mTeam`
 let all = {};
 if (existsSync(FILE)) { try { all = JSON.parse(readFileSync(FILE, 'utf8').replace(/^[\s\S]*?const ESPN_PROJ\s*=\s*/, '').replace(/;\s*$/, '')); } catch { all = {}; } }
 const cur = ((all[SEASON] ||= {})[week] ||= { asOf: now.toISOString(), p: {} });
-let updated = 0, locked = 0;
+let updated = 0, locked = 0, found = 0;
 (data.teams || []).forEach(t => (t.roster?.entries || []).forEach(e => {
   const p = e.playerPoolEntry?.player; if (!p) return;
   const st = (p.stats || []).find(x => x.scoringPeriodId === week && x.statSourceId === 1);
   const k = kickoff[p.proTeamId];
   // a team on bye has no kickoff: its projection is 0, which is real information for the model
   if (k != null && new Date(k).getTime() <= now.getTime()) { locked++; return; }
-  cur.p[p.id] = r2(st?.appliedTotal || 0); updated++;
+  cur.p[p.id] = r2(st?.appliedTotal || 0); updated++; if (st) found++;
 }));
 cur.asOf = now.toISOString();
-if (updated < 50) { console.error(`ERROR: only ${updated} players had a projection; nothing written.`); process.exit(1); }
+// GitHub can start a run hours late, when most teams have already kicked off. That is not a failure. Too few players on the
+// rosters at all, or no projection for any of the players still to play, means ESPN sent bad data.
+if (updated + locked < 50) { console.error(`ERROR: ESPN returned only ${updated + locked} rostered players; nothing written.`); process.exit(1); }
+if (updated && !found) { console.error(`ERROR: ESPN sent no projections for the ${updated} players still to play; nothing written.`); process.exit(1); }
+if (!updated) { console.log(`Week ${week}: all ${locked} players have already kicked off; nothing to update.`); process.exit(0); }
 writeFileSync(FILE, '// Written by tools/espn_projections.mjs: ESPN\'s last projection for each rostered player before his game.\nconst ESPN_PROJ = ' + JSON.stringify(all) + ';\n');
 console.log(`Week ${week}: ${updated} projections saved, ${locked} already kicked off and left as they were.`);
