@@ -1,14 +1,15 @@
 name: ESPN projections
 
 # Saves ESPN's projection for every rostered player before games start, so the site can blend it with its own
-# numbers and grade both. Tuesday 8am (week ahead), Thursday 5pm (before the night game), Sunday 11am and 12:45pm
-# (after the inactives and before the 1pm games). A player's number stops changing once his team kicks off.
+# numbers and grade both. GitHub has been starting these runs 3 to 5 hours late, so Thursday and Sunday are set about
+# 5 hours before they are needed: Tuesday 8am (week ahead), Thursday noon (before the night game), Sunday 6am and 7:45am
+# (before the 1pm games). A player's number stops changing once his team kicks off.
 on:
   schedule:
     - { cron: '0 8 * 9-12,1 2', timezone: 'America/New_York' }
-    - { cron: '0 17 * 9-12,1 4', timezone: 'America/New_York' }
-    - { cron: '0 11 * 9-12,1 0', timezone: 'America/New_York' }
-    - { cron: '45 12 * 9-12,1 0', timezone: 'America/New_York' }
+    - { cron: '0 12 * 9-12,1 4', timezone: 'America/New_York' }
+    - { cron: '0 6 * 9-12,1 0', timezone: 'America/New_York' }
+    - { cron: '45 7 * 9-12,1 0', timezone: 'America/New_York' }
   workflow_dispatch:
     inputs:
       seasons: { description: 'Seasons to backfill, space separated (blank = current)', required: false }
