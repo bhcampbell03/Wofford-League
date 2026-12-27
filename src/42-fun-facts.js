@@ -1212,7 +1212,7 @@ function pageLiveSeason(){
     ${renderJumpNav([
       {id:'jump-cs-standings',label:'Standings'},
       ...(playoffRaceLive(year) ? [{id:'jump-cs-scenarios',label:'Scenarios'},{id:'jump-cs-milestones',label:'Milestones'},...lgxJump(year),{id:'jump-cs-tiers',label:'Contender Tiers'}] : []),
-      {id:'jump-matchups',label:'Matchups'},{id:'jump-cs-mix',label:'Points Mix'},{id:'jump-cs-power',label:'Power Rankings'},{id:'jump-cs-positional',label:'Roster Strength'},
+      {id:'jump-matchups',label:'Matchups'},{id:'jump-cs-mix',label:'Points Mix'},{id:'jump-cs-power',label:'Power Rankings'},{id:'jump-cs-quad',label:'Quadrant Charts'},{id:'jump-cs-positional',label:'Roster Strength'},
       {id:'jump-cup',label:"Commissioner's Cup"},{id:'jump-cs-schedule',label:'Schedule'},
       {id:'jump-cs-bench',label:'Bench'},...(pickInjuryRows(year).length?[{id:'jump-cs-pickinj',label:'Early Picks Injured'}]:[]),{id:'jump-cs-rosters',label:'Rosters'}
     ])}
@@ -1366,6 +1366,8 @@ function pageLiveSeason(){
     </div><div class="pair-col">
     ${renderCommissionersCupHtml(year)}
     </div></div>
+
+    ${quadrantSection('jump-cs-quad',{year})}
 
     <div id="jump-cs-schedule" class="section-title" style="margin-top:24px;">${iconSvg('schedule')}Season Schedule <span class="sub">every game, with rivalry flags</span></div>
     <details class="th-collapse"><summary>Show schedule</summary>${renderSeasonScheduleHtml(year)}</details>
