@@ -63,9 +63,9 @@ function computeSeasonSnapshot(year){
   const luck = standings.map(r=>({id:r.owner, lr:luckRating(r.owner, year)})).filter(x=>x.lr && x.lr.luck!=null)
     .sort((a,b)=>b.lr.luck-a.lr.luck);
   // weekly league average scoring
-  const weekAvg = regWeeks.map(w=>{
+  const weekAvg = (MATCHUPS[year]||[]).slice().sort((a,b)=>a.w-b.w).filter(w=>w.g.length).map(w=>{
     const s = w.g.flatMap(g=>[g[1],g[3]]);
-    return {w:w.w, avg:s.reduce((a,b)=>a+b,0)/s.length};
+    return {w:w.w, p:!!w.playoff, avg:s.reduce((a,b)=>a+b,0)/s.length};
   });
   const allScores = regWeeks.flatMap(w=>w.g.flatMap(g=>[g[1],g[3]]));
   const seasonAvg = allScores.reduce((a,b)=>a+b,0)/allScores.length;
@@ -148,19 +148,18 @@ function buildSeasonSnapshotParts(year){
     <div style="display:flex;align-items:center;gap:12px">
       <svg width="100%" height="${H}" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="League average score by week" style="flex:1;min-width:0;overflow:visible;font-family:var(--font-body,inherit)">
         <line x1="${padX-10}" x2="${W-padX+10}" y1="${avgY}" y2="${avgY}" stroke="var(--muted)" stroke-width="1" stroke-dasharray="4 4" opacity=".55"/>
-        <text x="${W-padX+10}" y="${(+avgY-4).toFixed(1)}" text-anchor="end" font-size="9.5" fill="var(--muted)">season avg ${s.seasonAvg.toFixed(1)}</text>
         ${vals.map((v,i)=>`<line x1="${px(i).toFixed(1)}" x2="${px(i).toFixed(1)}" y1="${py(v).toFixed(1)}" y2="${axisY-6}" stroke="var(--line)" stroke-width="1"/>`).join('')}
         <polyline points="${pts}" fill="none" stroke="var(--gold-deep)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
         ${vals.map((v,i)=>{ const isLast = i===vals.length-1; return `<circle cx="${px(i).toFixed(1)}" cy="${py(v).toFixed(1)}" r="${isLast?4.6:3.6}" fill="${isLast?'var(--gold-deep)':'var(--panel)'}" stroke="var(--gold-deep)" stroke-width="1.8"><title>Week ${s.weekAvg[i].w}: ${v.toFixed(1)}</title></circle>
           <text x="${px(i).toFixed(1)}" y="${(py(v)-9).toFixed(1)}" text-anchor="middle" font-size="11" font-weight="${isLast?800:700}" fill="currentColor">${v.toFixed(1)}</text>
-          <text x="${px(i).toFixed(1)}" y="${H-4}" text-anchor="middle" font-size="10.5" font-weight="700" letter-spacing=".03em" fill="var(--muted)">WK ${s.weekAvg[i].w}</text>`; }).join('')}
+          <text x="${px(i).toFixed(1)}" y="${H-4}" text-anchor="middle" font-size="10.5" font-weight="700" letter-spacing=".03em" fill="var(--muted)">WK ${s.weekAvg[i].w}${s.weekAvg[i].p?' P':''}</text>`; }).join('')}
       </svg>
       <div style="flex:none;text-align:right">
         <div style="font-family:var(--font-display);font-weight:900;font-size:19px;line-height:1">${last.toFixed(1)}</div>
         <div style="font-size:10.5px;font-weight:700;color:${d==null?'var(--muted)':d>=0?'var(--green)':'var(--red)'}">${d==null?'&nbsp;':(d>=0?'&#9650; +':'&#9660; ')+d.toFixed(1)+' vs wk '+s.weekAvg[s.weekAvg.length-2].w}</div>
       </div>
     </div>
-    <p class="note" style="margin-top:4px;font-size:10.5px">average team score in each regular-season week</p>
+    <p class="note" style="margin-top:4px;font-size:10.5px">average team score in each week &middot; P = playoff week &middot; dashed line is the regular-season average (${s.seasonAvg.toFixed(1)})</p>
   </div>`;
 
   // East vs West split bar
@@ -487,6 +486,7 @@ function pageDashboard(){
     const sn = buildSeasonSnapshotParts(year), pn = buildDashboardPanelParts(year);
     if(!sn || !pn) return `<div class="section-title">Dashboard</div><p class="note">Not enough data yet.</p>`;
     const ko = asOfLatest ? nextKickoffInfo(year, sel) : null;
+    const dashPo = (()=>{ try{ return renderDashPlayoffsHtml(year); }catch(e){ return null; } })();
     const topBar = ko ? `<div class="dash-asof"><div class="dash-asof-clock" id="dashCountdown" data-info='${JSON.stringify(ko)}'>${dashCountdownText(ko)}</div></div>` : '';
     const bar = `<div class="dash-asof" style="border-bottom:0;border-top:1px solid var(--line);margin-top:14px">
       <div class="dash-asof-stamp">As of Week ${sel}${asOfLatest?"":" <span class=\"dash-asof-old\">(past view)</span>"}</div>
@@ -503,9 +503,11 @@ function pageDashboard(){
       <div class="dg d5" id="jump-dash-panels">${pn.leaders}</div>
 
       <div class="dg d4">${pn.luck}</div>
-      <div class="dg d4"><div class="card dash-panel" style="padding:10px 14px">
+      ${dashPo ? `<div class="dg d4"><div class="card dash-panel" style="padding:10px 14px">
+        <div id="jump-dash-playoffs" class="section-title minor" style="margin-bottom:8px">${iconSvg('star')}Playoffs <span class="sub">results and next round</span></div>
+        ${dashPo}</div></div>` : `<div class="dg d4"><div class="card dash-panel" style="padding:10px 14px">
         <div id="jump-dash-playoffrace" class="section-title minor" style="margin-bottom:8px">${iconSvg('rise')}Playoff Race <span class="sub">chance to make the top ${CURRENT_SEASON_PLAYOFF_SPOTS} and the top 4</span></div>
-        ${asOfHtml()}<div id="dashPlayoffRace"><p class="note">Running the simulation&hellip;</p></div></div></div>
+        ${asOfHtml()}<div id="dashPlayoffRace"><p class="note">Running the simulation&hellip;</p></div></div></div>`}
       <div class="dg d4"><div class="card dash-panel" style="padding:10px 14px">
         <div id="jump-dash-lastplace" class="section-title minor" style="margin-bottom:8px">${iconSvg('target')}Last-Place Race <span class="sub">who finishes with the worst record</span></div>
         <div id="dashLastPlace"><p class="note">Running the simulation&hellip;</p></div></div></div>
@@ -527,7 +529,7 @@ function pageDashboard(){
       </div></div>
     </div></div>${bar}`;
     // the two simulation panels fill in a moment later; compute them now while the week filter is on
-    const raceA = (()=>{ try{ return renderPlayoffRaceStripHtml(year); }catch(e){ return '<p class="note">Playoff race unavailable.</p>'; } })();
+    const raceA = dashPo ? '' : (()=>{ try{ return renderPlayoffRaceStripHtml(year); }catch(e){ return '<p class="note">Playoff race unavailable.</p>'; } })();
     const raceB = (()=>{ try{ return renderLastPlaceRaceHtml(year); }catch(e){ return '<p class="note">Last-place race unavailable.</p>'; } })();
     setTimeout(()=>{ const a=document.getElementById('dashPlayoffRace'), b=document.getElementById('dashLastPlace'); if(a) a.innerHTML=raceA; if(b) b.innerHTML=raceB; }, 60);
     dashStartClock();

@@ -888,7 +888,8 @@ function bylawAmendmentLogHtml(log){
 const ALIAS = {
   2023:{"Team Ben":"of"},
   2024:{"Team Ben":"of"}, // exact SEASON team names used in matchups except case
-  2025:{"#TeamBen":"of","Team Ben":"of"}
+  2025:{"#TeamBen":"of","Team Ben":"of"},
+  2026:{"The Champ":"of","#TeamBen":"of"} // ESPN name since the playoffs began; TEAM_IDS only holds 2026, so it cannot link the rename on its own
 };
 
 // Ryan Methot's franchise (rm2) is excluded from all analytics (shown on History only).
