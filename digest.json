@@ -1,11 +1,11 @@
 {
- "from": "2026-12-17",
- "to": "2026-12-23",
+ "from": "2026-12-20",
+ "to": "2026-12-26",
  "trades": [],
- "moveCount": 20,
+ "moveCount": 17,
  "busiest": {
-  "team": "Team Tully",
-  "moves": 6
+  "team": "The Champ",
+  "moves": 5
  },
  "topBids": []
 }
