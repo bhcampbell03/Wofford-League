@@ -1,18 +1,18 @@
-# Gazette package (preview)
+# Gazette package (recap)
 
-Generated 2026-12-24T19:29Z. Playoffs: The 2026 playoffs are under way.
+Generated 2026-12-29T18:44Z. Playoffs: The 2026 playoffs are under way.
 
-## Last week (playoffs week 15)
-- Bed Bath and Bijan 110.2, Wide Receiver U 102.4
-- Team Tully 98, Two-Phone Baby Him 94.4
-- OJ Simpson Fanclub 129.3, Drunk Sentinel 100
-- Azz n TDs 100.2, Team Moore 93
-- High score: OJ Simpson Fanclub (129.3). Low score: Team Moore (93).
-- Closest: Team Tully over Two-Phone Baby Him by 3.6.
-- Biggest margin: OJ Simpson Fanclub over Drunk Sentinel by 29.3.
+## Last week (playoffs week 16)
+- Team Keim 124.2, Bed Bath and Bijan 85
+- Two-Phone Baby Him 116, Wide Receiver U 93.7
+- Azz n TDs 130, OJ Simpson Fanclub 98.5
+- Team Campbell 114.8, Drunk Sentinel 92.7
+- High score: Azz n TDs (130). Low score: Bed Bath and Bijan (85).
+- Closest: Team Campbell over Drunk Sentinel by 22.
+- Biggest margin: Team Keim over Bed Bath and Bijan by 39.1.
 
 ## Matchup Center (Wild Card)
-- #4 Wide Receiver U vs #5 Two-Phone Baby Him: Wide Receiver U 41.6% (proj 97.4-118.4). Winner advances to the semifinal; the loser's season ends. Series: Two-Phone Baby Him lead 6-5 over 11 games. Last: 2026 week 5: Two-Phone Baby Him won 134.3-125.5
+- #4 Wide Receiver U vs #5 Two-Phone Baby Him: Wide Receiver U 41.6% (proj 97.4-118.4). Winner advances to the semifinal; the loser's season ends. Series: Two-Phone Baby Him lead 7-5 over 12 games. Last: 2026 week 16: Two-Phone Baby Him won 116.0-93.7
   - To watch: Ja'Marr Chase (WR, 21.9), Jordan Love (QB, 20.5), Matthew Golden (WR, 16.8) | Josh Jacobs (RB, 18.2), Kirk Cousins (QB, 16.6), George Pickens (WR, 14.8)
 - #2 Bed Bath and Bijan vs #7 OJ Simpson Fanclub: Bed Bath and Bijan 43.2% (proj 118.3-134.4). Winner advances to the semifinal; the loser's season ends. Series: Bed Bath and Bijan lead 2-1 over 3 games. Last: 2026 week 12: Bed Bath and Bijan won 147.2-115.5
   - To watch: Patrick Mahomes (QB, 17.3), D'Andre Swift (RB, 15.2), Drake London (WR, 14.3) | Josh Allen (QB, 22.2), Bijan Robinson (RB, 18), Jonah Coleman (RB, 17.9)
@@ -56,32 +56,30 @@ Generated 2026-12-24T19:29Z. Playoffs: The 2026 playoffs are under way.
 - Mover: Bottom Dwellers climbed 3 spots to 5th after week 14.
 
 ## Playoff picture (20,000 simulated seasons)
-- Team Keim: playoffs 100%, bye 100%, title 41.7%, projected wins 9
-- OJ Simpson Fanclub: playoffs 100%, bye 0%, title 15.2%, projected wins 6
-- Team Tully: playoffs 100%, bye 0%, title 13.5%, projected wins 8
-- Wide Receiver U: playoffs 100%, bye 0%, title 8.7%, projected wins 8
-- Bed Bath and Bijan: playoffs 100%, bye 0%, title 7.8%, projected wins 8
-- Two-Phone Baby Him: playoffs 100%, bye 0%, title 6.5%, projected wins 7
-- Bottom Dwellers: playoffs 100%, bye 0%, title 6.5%, projected wins 7
+- Team Keim: playoffs 100%, bye 100%, title 41.8%, projected wins 9
+- OJ Simpson Fanclub: playoffs 100%, bye 0%, title 15.1%, projected wins 6
+- Team Tully: playoffs 100%, bye 0%, title 11.2%, projected wins 8
+- Wide Receiver U: playoffs 100%, bye 0%, title 9%, projected wins 8
+- Bed Bath and Bijan: playoffs 100%, bye 0%, title 8.9%, projected wins 8
+- Two-Phone Baby Him: playoffs 100%, bye 0%, title 7%, projected wins 7
+- Bottom Dwellers: playoffs 100%, bye 0%, title 7%, projected wins 7
 - #TeamBen: playoffs 0%, bye 0%, title 0%, projected wins 0
 - Azz n TDs: playoffs 0%, bye 0%, title 0%, projected wins 6
 - Drunk Sentinel: playoffs 0%, bye 0%, title 0%, projected wins 6
 - Team Campbell: playoffs 0%, bye 0%, title 0%, projected wins 4
 - Team Moore: playoffs 0%, bye 0%, title 0%, projected wins 6
 
-## Model recap (week 15)
-- The model's pregame picks: 4 of 5 right.
-- Biggest boom: Caleb Williams (QB, null) scored 32.5 against a 19.1 projection, +13.5.
-- Biggest bust: CeeDee Lamb (WR, Team Tully) scored 4.1 against a 20.4 projection, -16.3.
-- Closest call for the model: Team Moore vs Azz n TDs, leaning Team Moore at 50.6%. It missed (93-100.2).
-- Biggest upset: the model had Team Moore at 50.6% and was wrong (93-100.2).
+## Model recap (week 16)
+- The model's pregame picks: 2 of 5 right.
+- Biggest boom: George Pickens (WR, Two-Phone Baby Him) scored 31.3 against a 16.2 projection, +15.1.
+- Biggest bust: Brock Purdy (QB, Team Tully) scored 2.6 against a 20.2 projection, -17.5.
+- Closest call for the model: Wide Receiver U vs Two-Phone Baby Him, leaning Wide Receiver U at 50.7%. It missed (93.7-116).
+- Biggest upset: the model had OJ Simpson Fanclub at 58.8% and was wrong (98.5-130).
 
 ## Worst beat on record
 - Azz n TDs scored 148 in 2024 week 4 and lost.
 
 ## Coming up
-- Playoff round 2: lineups lock: Thu, Dec 24, 8:15 PM ET
-- Playoff round 2: scores final: Tue, Dec 29, 9:00 AM ET
 - Playoff round 3: lineups lock: Thu, Dec 31, 8:15 PM ET
 - Playoff round 3: scores final: Tue, Jan 5, 9:00 AM ET
 

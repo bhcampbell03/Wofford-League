@@ -1,6 +1,6 @@
 {
- "mode": "preview",
- "at": "2026-12-24T19:29:11.813Z",
+ "mode": "recap",
+ "at": "2026-12-29T18:44:36.134Z",
  "phase": {
   "key": "playoffs",
   "label": "Playoffs",
@@ -9,14 +9,6 @@
  },
  "year": 2026,
  "events": [
-  {
-   "title": "Playoff round 2: lineups lock",
-   "when": "Thu, Dec 24, 8:15 PM ET"
-  },
-  {
-   "title": "Playoff round 2: scores final",
-   "when": "Tue, Dec 29, 9:00 AM ET"
-  },
   {
    "title": "Playoff round 3: lineups lock",
    "when": "Thu, Dec 31, 8:15 PM ET"
@@ -147,51 +139,51 @@
   }
  ],
  "lastWeek": {
-  "week": 15,
+  "week": 16,
   "playoff": true,
   "games": [
    {
-    "winner": "Bed Bath and Bijan",
+    "winner": "Team Keim",
+    "loser": "Bed Bath and Bijan",
+    "winScore": 124.2,
+    "loseScore": 85
+   },
+   {
+    "winner": "Two-Phone Baby Him",
     "loser": "Wide Receiver U",
-    "winScore": 110.2,
-    "loseScore": 102.4
-   },
-   {
-    "winner": "Team Tully",
-    "loser": "Two-Phone Baby Him",
-    "winScore": 98,
-    "loseScore": 94.4
-   },
-   {
-    "winner": "OJ Simpson Fanclub",
-    "loser": "Drunk Sentinel",
-    "winScore": 129.3,
-    "loseScore": 100
+    "winScore": 116,
+    "loseScore": 93.7
    },
    {
     "winner": "Azz n TDs",
-    "loser": "Team Moore",
-    "winScore": 100.2,
-    "loseScore": 93
+    "loser": "OJ Simpson Fanclub",
+    "winScore": 130,
+    "loseScore": 98.5
+   },
+   {
+    "winner": "Team Campbell",
+    "loser": "Drunk Sentinel",
+    "winScore": 114.8,
+    "loseScore": 92.7
    }
   ],
   "high": {
-   "team": "OJ Simpson Fanclub",
-   "score": 129.3
+   "team": "Azz n TDs",
+   "score": 130
   },
   "low": {
-   "team": "Team Moore",
-   "score": 93
+   "team": "Bed Bath and Bijan",
+   "score": 85
   },
   "closest": {
-   "winner": "Team Tully",
-   "loser": "Two-Phone Baby Him",
-   "margin": 3.6
+   "winner": "Team Campbell",
+   "loser": "Drunk Sentinel",
+   "margin": 22
   },
   "blowout": {
-   "winner": "OJ Simpson Fanclub",
-   "loser": "Drunk Sentinel",
-   "margin": 29.3
+   "winner": "Team Keim",
+   "loser": "Bed Bath and Bijan",
+   "margin": 39.1
   }
  },
  "odds": [
@@ -199,49 +191,49 @@
    "team": "Team Keim",
    "playoffs": 100,
    "bye": 100,
-   "title": 41.7,
+   "title": 41.8,
    "projWins": 9
   },
   {
    "team": "OJ Simpson Fanclub",
    "playoffs": 100,
    "bye": 0,
-   "title": 15.2,
+   "title": 15.1,
    "projWins": 6
   },
   {
    "team": "Team Tully",
    "playoffs": 100,
    "bye": 0,
-   "title": 13.5,
+   "title": 11.2,
    "projWins": 8
   },
   {
    "team": "Wide Receiver U",
    "playoffs": 100,
    "bye": 0,
-   "title": 8.7,
+   "title": 9,
    "projWins": 8
   },
   {
    "team": "Bed Bath and Bijan",
    "playoffs": 100,
    "bye": 0,
-   "title": 7.8,
+   "title": 8.9,
    "projWins": 8
   },
   {
    "team": "Two-Phone Baby Him",
    "playoffs": 100,
    "bye": 0,
-   "title": 6.5,
+   "title": 7,
    "projWins": 7
   },
   {
    "team": "Bottom Dwellers",
    "playoffs": 100,
    "bye": 0,
-   "title": 6.5,
+   "title": 7,
    "projWins": 7
   },
   {
@@ -281,42 +273,42 @@
   }
  ],
  "modelRecap": {
-  "week": 15,
-  "right": 4,
+  "week": 16,
+  "right": 2,
   "games": 5,
   "bust": {
-   "name": "CeeDee Lamb",
-   "pos": "WR",
+   "name": "Brock Purdy",
+   "pos": "QB",
    "team": "Team Tully",
-   "proj": 20.4,
-   "actual": 4.1,
-   "miss": 16.3
+   "proj": 20.2,
+   "actual": 2.6,
+   "miss": 17.5
   },
   "boom": {
-   "name": "Caleb Williams",
-   "pos": "QB",
-   "team": null,
-   "proj": 19.1,
-   "actual": 32.5,
-   "beat": 13.5
+   "name": "George Pickens",
+   "pos": "WR",
+   "team": "Two-Phone Baby Him",
+   "proj": 16.2,
+   "actual": 31.3,
+   "beat": 15.1
   },
   "closestCall": {
-   "a": "Team Moore",
-   "b": "Azz n TDs",
-   "pick": "Team Moore",
-   "conf": 50.6,
+   "a": "Wide Receiver U",
+   "b": "Two-Phone Baby Him",
+   "pick": "Wide Receiver U",
+   "conf": 50.7,
    "hit": false,
-   "scoreA": 93,
-   "scoreB": 100.2
+   "scoreA": 93.7,
+   "scoreB": 116
   },
   "biggestUpset": {
-   "a": "Team Moore",
+   "a": "OJ Simpson Fanclub",
    "b": "Azz n TDs",
-   "pick": "Team Moore",
-   "conf": 50.6,
+   "pick": "OJ Simpson Fanclub",
+   "conf": 58.8,
    "hit": false,
-   "scoreA": 93,
-   "scoreB": 100.2
+   "scoreA": 98.5,
+   "scoreB": 130
   }
  },
  "matchups": {
@@ -332,8 +324,8 @@
     "aProj": 97.4,
     "bProj": 118.4,
     "stake": "Winner advances to the semifinal; the loser's season ends.",
-    "series": "Two-Phone Baby Him lead 6-5 over 11 games",
-    "last": "2026 week 5: Two-Phone Baby Him won 134.3-125.5",
+    "series": "Two-Phone Baby Him lead 7-5 over 12 games",
+    "last": "2026 week 16: Two-Phone Baby Him won 116.0-93.7",
     "watchA": [
      "Ja'Marr Chase (WR, 21.9)",
      "Jordan Love (QB, 20.5)",
