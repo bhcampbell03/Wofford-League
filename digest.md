@@ -1,3 +1,3 @@
-# Around the Wire: 2026-12-20 to 2026-12-26
+# Around the Wire: 2026-12-24 to 2026-12-30
 
-- 17 waiver and free-agent moves; busiest was The Champ with 5.
+- 7 waiver and free-agent moves; busiest was The Champ with 3.
