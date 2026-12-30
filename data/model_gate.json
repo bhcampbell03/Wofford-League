@@ -1,9 +1,9 @@
 {
- "checked": "2026-12-23",
+ "checked": "2026-12-30",
  "ok": true,
  "reasons": [],
- "start": 5.8014,
- "end": 5.8014,
+ "start": 5.7718,
+ "end": 5.7718,
  "brier": 0.249,
- "prevBrier": 0.2503
+ "prevBrier": 0.249
 }
