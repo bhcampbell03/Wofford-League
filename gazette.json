@@ -1,6 +1,6 @@
 {
- "mode": "recap",
- "at": "2026-12-29T18:44:36.134Z",
+ "mode": "preview",
+ "at": "2026-12-31T20:29:21.057Z",
  "phase": {
   "key": "playoffs",
   "label": "Playoffs",
@@ -28,80 +28,80 @@
   },
   {
    "rank": 2,
+   "team": "The Champ",
+   "w": 9,
+   "l": 5,
+   "pf": 1629.8
+  },
+  {
+   "rank": 3,
    "team": "Team Tully",
    "w": 8,
    "l": 6,
    "pf": 1593.7
   },
   {
-   "rank": 3,
+   "rank": 4,
    "team": "Wide Receiver U",
    "w": 8,
    "l": 6,
    "pf": 1580.1
   },
   {
-   "rank": 4,
+   "rank": 5,
    "team": "Bed Bath and Bijan",
    "w": 8,
    "l": 6,
    "pf": 1559.1
   },
   {
-   "rank": 5,
+   "rank": 6,
    "team": "Two-Phone Baby Him",
    "w": 7,
    "l": 7,
    "pf": 1635.2
   },
   {
-   "rank": 6,
+   "rank": 7,
    "team": "Bottom Dwellers",
    "w": 7,
    "l": 7,
    "pf": 1567
   },
   {
-   "rank": 7,
+   "rank": 8,
    "team": "OJ Simpson Fanclub",
    "w": 6,
    "l": 8,
    "pf": 1758.2
   },
   {
-   "rank": 8,
+   "rank": 9,
    "team": "Drunk Sentinel",
    "w": 6,
    "l": 8,
    "pf": 1599.4
   },
   {
-   "rank": 9,
+   "rank": 10,
    "team": "Team Moore",
    "w": 6,
    "l": 8,
    "pf": 1593.2
   },
   {
-   "rank": 10,
+   "rank": 11,
    "team": "Azz n TDs",
    "w": 6,
    "l": 8,
    "pf": 1532.7
   },
   {
-   "rank": 11,
+   "rank": 12,
    "team": "Team Campbell",
    "w": 4,
    "l": 10,
    "pf": 1591.3
-  },
-  {
-   "rank": 12,
-   "team": "#TeamBen",
-   "w": 0,
-   "l": 0,
-   "pf": 0
   }
  ],
  "storylines": [
@@ -110,32 +110,32 @@
    "text": "OJ Simpson Fanclub has 6 wins and scoring worth about 9.5. Luck has not helped."
   },
   {
-   "tag": "Slider",
-   "text": "Team Moore fell 4 spots to 8th after week 14."
-  },
-  {
-   "tag": "Slider",
-   "text": "Drunk Sentinel fell 4 spots to 7th after week 14."
+   "tag": "Tough beat",
+   "text": "Two-Phone Baby Him had the No. 3 score of week 14, 125.8, and still lost to a 160.4."
   },
   {
    "tag": "Skid",
    "text": "Azz n TDs has lost 3 in a row."
   },
   {
-   "tag": "Slider",
-   "text": "Two-Phone Baby Him fell 3 spots to 9th after week 14."
+   "tag": "Streak",
+   "text": "The Champ has won 3 straight."
+  },
+  {
+   "tag": "Steal",
+   "text": "Team Keim won week 14 with 93.2, the No. 3 lowest score of the week."
   },
   {
    "tag": "Mover",
-   "text": "OJ Simpson Fanclub climbed 3 spots to 6th after week 14."
+   "text": "OJ Simpson Fanclub climbed 3 spots to 8th after week 14."
   },
   {
-   "tag": "Mover",
-   "text": "Wide Receiver U climbed 3 spots to 4th after week 14."
+   "tag": "Carried",
+   "text": "Jaxon Smith-Njigba produced 32% of The Champ's week 14 score, 42.1 of 132.2."
   },
   {
-   "tag": "Mover",
-   "text": "Bottom Dwellers climbed 3 spots to 5th after week 14."
+   "tag": "Carried",
+   "text": "Chuba Hubbard produced 34% of Bottom Dwellers' week 14 score, 39.5 of 117.1."
   }
  ],
  "lastWeek": {
@@ -147,6 +147,12 @@
     "loser": "Bed Bath and Bijan",
     "winScore": 124.2,
     "loseScore": 85
+   },
+   {
+    "winner": "The Champ",
+    "loser": "Team Tully",
+    "winScore": 144.2,
+    "loseScore": 87.2
    },
    {
     "winner": "Two-Phone Baby Him",
@@ -168,8 +174,8 @@
    }
   ],
   "high": {
-   "team": "Azz n TDs",
-   "score": 130
+   "team": "The Champ",
+   "score": 144.2
   },
   "low": {
    "team": "Bed Bath and Bijan",
@@ -181,9 +187,9 @@
    "margin": 22
   },
   "blowout": {
-   "winner": "Team Keim",
-   "loser": "Bed Bath and Bijan",
-   "margin": 39.1
+   "winner": "The Champ",
+   "loser": "Team Tully",
+   "margin": 57
   }
  },
  "odds": [
@@ -191,57 +197,50 @@
    "team": "Team Keim",
    "playoffs": 100,
    "bye": 100,
-   "title": 41.8,
+   "title": 57.8,
    "projWins": 9
   },
   {
-   "team": "OJ Simpson Fanclub",
+   "team": "The Champ",
    "playoffs": 100,
    "bye": 0,
-   "title": 15.1,
-   "projWins": 6
-  },
-  {
-   "team": "Team Tully",
-   "playoffs": 100,
-   "bye": 0,
-   "title": 11.2,
-   "projWins": 8
-  },
-  {
-   "team": "Wide Receiver U",
-   "playoffs": 100,
-   "bye": 0,
-   "title": 9,
-   "projWins": 8
+   "title": 42.2,
+   "projWins": 9
   },
   {
    "team": "Bed Bath and Bijan",
    "playoffs": 100,
    "bye": 0,
-   "title": 8.9,
+   "title": 0,
+   "projWins": 8
+  },
+  {
+   "team": "Bottom Dwellers",
+   "playoffs": 100,
+   "bye": 0,
+   "title": 0,
+   "projWins": 7
+  },
+  {
+   "team": "Team Tully",
+   "playoffs": 100,
+   "bye": 0,
+   "title": 0,
    "projWins": 8
   },
   {
    "team": "Two-Phone Baby Him",
    "playoffs": 100,
    "bye": 0,
-   "title": 7,
+   "title": 0,
    "projWins": 7
   },
   {
-   "team": "Bottom Dwellers",
+   "team": "Wide Receiver U",
    "playoffs": 100,
    "bye": 0,
-   "title": 7,
-   "projWins": 7
-  },
-  {
-   "team": "#TeamBen",
-   "playoffs": 0,
-   "bye": 0,
    "title": 0,
-   "projWins": 0
+   "projWins": 8
   },
   {
    "team": "Azz n TDs",
@@ -252,6 +251,13 @@
   },
   {
    "team": "Drunk Sentinel",
+   "playoffs": 0,
+   "bye": 0,
+   "title": 0,
+   "projWins": 6
+  },
+  {
+   "team": "OJ Simpson Fanclub",
    "playoffs": 0,
    "bye": 0,
    "title": 0,
@@ -277,26 +283,26 @@
   "right": 2,
   "games": 5,
   "bust": {
-   "name": "Brock Purdy",
-   "pos": "QB",
-   "team": "Team Tully",
-   "proj": 20.2,
-   "actual": 2.6,
-   "miss": 17.5
+   "name": "Bijan Robinson",
+   "pos": "RB",
+   "team": "OJ Simpson Fanclub",
+   "proj": 17.3,
+   "actual": 0,
+   "miss": 17.3
   },
   "boom": {
    "name": "George Pickens",
    "pos": "WR",
    "team": "Two-Phone Baby Him",
-   "proj": 16.2,
+   "proj": 16.1,
    "actual": 31.3,
-   "beat": 15.1
+   "beat": 15.2
   },
   "closestCall": {
    "a": "Wide Receiver U",
    "b": "Two-Phone Baby Him",
    "pick": "Wide Receiver U",
-   "conf": 50.7,
+   "conf": 50.4,
    "hit": false,
    "scoreA": 93.7,
    "scoreB": 116
@@ -313,72 +319,28 @@
  },
  "matchups": {
   "kind": "playoff",
-  "label": "Wild Card",
+  "label": "Championship",
   "games": [
    {
-    "a": "Wide Receiver U",
-    "b": "Two-Phone Baby Him",
-    "aSeed": 4,
-    "bSeed": 5,
-    "aWinPct": 41.6,
-    "aProj": 97.4,
-    "bProj": 118.4,
-    "stake": "Winner advances to the semifinal; the loser's season ends.",
-    "series": "Two-Phone Baby Him lead 7-5 over 12 games",
-    "last": "2026 week 16: Two-Phone Baby Him won 116.0-93.7",
+    "a": "Team Keim",
+    "b": "The Champ",
+    "aSeed": 1,
+    "bSeed": 2,
+    "aWinPct": 44.5,
+    "aProj": 122.2,
+    "bProj": 138.3,
+    "stake": "Winner is the 2026 champion.",
+    "series": "The Champ lead 7-2 over 9 games",
+    "last": "2026 week 6: The Champ won 119.2-59.0",
     "watchA": [
-     "Ja'Marr Chase (WR, 21.9)",
-     "Jordan Love (QB, 20.5)",
-     "Matthew Golden (WR, 16.8)"
+     "Jahmyr Gibbs (RB, 21.2)",
+     "Javonte Williams (RB, 17.6)",
+     "Sam Darnold (QB, 16.4)"
     ],
     "watchB": [
-     "Josh Jacobs (RB, 18.2)",
-     "Kirk Cousins (QB, 16.6)",
-     "George Pickens (WR, 14.8)"
-    ]
-   },
-   {
-    "a": "Bed Bath and Bijan",
-    "b": "OJ Simpson Fanclub",
-    "aSeed": 2,
-    "bSeed": 7,
-    "aWinPct": 43.2,
-    "aProj": 118.3,
-    "bProj": 134.4,
-    "stake": "Winner advances to the semifinal; the loser's season ends.",
-    "series": "Bed Bath and Bijan lead 2-1 over 3 games",
-    "last": "2026 week 12: Bed Bath and Bijan won 147.2-115.5",
-    "watchA": [
-     "Patrick Mahomes (QB, 17.3)",
-     "D'Andre Swift (RB, 15.2)",
-     "Drake London (WR, 14.3)"
-    ],
-    "watchB": [
-     "Josh Allen (QB, 22.2)",
-     "Bijan Robinson (RB, 18)",
-     "Jonah Coleman (RB, 17.9)"
-    ]
-   },
-   {
-    "a": "Team Tully",
-    "b": "Bottom Dwellers",
-    "aSeed": 3,
-    "bSeed": 6,
-    "aWinPct": 53.7,
-    "aProj": 126.3,
-    "bProj": 117.1,
-    "stake": "Winner advances to the semifinal; the loser's season ends.",
-    "series": "Team Tully lead 3-2 over 5 games",
-    "last": "2026 week 2: Team Tully won 119.4-102.0",
-    "watchA": [
-     "Brock Purdy (QB, 23.6)",
-     "CeeDee Lamb (WR, 20.4)",
-     "Tony Pollard (RB, 19.3)"
-    ],
-    "watchB": [
-     "Chuba Hubbard (RB, 22.3)",
-     "Bo Nix (QB, 19.6)",
-     "Amon-Ra St. Brown (WR, 17)"
+     "Kenneth Walker III (RB, 20.8)",
+     "Caleb Williams (QB, 19.8)",
+     "Jaxon Smith-Njigba (WR, 19.7)"
     ]
    }
   ]
@@ -386,55 +348,55 @@
  "strength": {
   "top": [
    {
+    "team": "The Champ",
+    "elo": 109.3,
+    "change": 9.7
+   },
+   {
     "team": "Wide Receiver U",
-    "elo": 107,
-    "change": 2.9
+    "elo": 107.1,
+    "change": 2.5
    },
    {
-    "team": "#TeamBen",
-    "elo": 106.7,
-    "change": 0
-   },
-   {
-    "team": "Team Keim",
-    "elo": 105.1,
-    "change": -3.7
+    "team": "Bed Bath and Bijan",
+    "elo": 105.9,
+    "change": 5.7
    }
   ],
   "bottom": [
    {
     "team": "Azz n TDs",
-    "elo": 91.3,
-    "change": -9.4
+    "elo": 92,
+    "change": -11.4
    },
    {
     "team": "Team Campbell",
-    "elo": 90.3,
-    "change": 0.2
+    "elo": 90.9,
+    "change": -0.1
    }
   ],
   "risers": [
    {
-    "team": "Drunk Sentinel",
-    "elo": 99.7,
-    "change": 7.4
+    "team": "The Champ",
+    "elo": 109.3,
+    "change": 9.7
    },
    {
-    "team": "Bed Bath and Bijan",
-    "elo": 104.8,
-    "change": 6
+    "team": "Drunk Sentinel",
+    "elo": 100.9,
+    "change": 7.9
    }
   ],
   "fallers": [
    {
     "team": "Azz n TDs",
-    "elo": 91.3,
-    "change": -9.4
+    "elo": 92,
+    "change": -11.4
    },
    {
     "team": "Two-Phone Baby Him",
-    "elo": 95.5,
-    "change": -3.8
+    "elo": 92.8,
+    "change": -6.6
    }
   ]
  },
@@ -477,10 +439,10 @@
   "Jahmyr Gibbs"
  ],
  "worstBeat": {
-  "team": "Azz n TDs",
-  "score": 148,
-  "year": 2024,
+  "team": "OJ Simpson Fanclub",
+  "score": 148.4,
+  "year": 2026,
   "week": 4
  },
- "wire": "- 20 waiver and free-agent moves; busiest was Team Tully with 6."
+ "wire": "- 7 waiver and free-agent moves; busiest was The Champ with 3."
 }
